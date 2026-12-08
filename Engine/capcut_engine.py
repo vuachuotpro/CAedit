@@ -2145,13 +2145,22 @@ def build_capcut_project(
             tseg["target_timerange"] = {"start": t_start_us, "duration": t_dur_us}
             tseg["render_index"] = 14000
             tseg["track_render_index"] = 2
+            # Calibrate native CapCut text scale on 16:9 landscape (CapCut renders native font_size ~1.78x larger on 1920px vs 1080px!)
+            plain_scale = text_scale
+            if not is_portrait_project and tspec.get("scale") is None:
+                if arch in ("lower_third", "emphasis_caption"):
+                    plain_scale = round(text_scale * 0.46, 4)
+                else:
+                    plain_scale = round(text_scale * 0.50, 4)
             plain_fp = resolved_font_path or str(tmat.get("font_path") or "")
             plain_pil_w = _measure_pil_max_line_w(txt_str, plain_fp, px_size=60)
-            plain_rendered_w = plain_pil_w * (font_size / 10.0) * text_scale
+            capcut_px_factor = (float(canvas_dims[0]) / 1080.0) * (1.22 if has_bg_pill else 1.08)
+            plain_rendered_w = plain_pil_w * (font_size / 10.0) * plain_scale * capcut_px_factor
             plain_half_w_norm = min(0.88, plain_rendered_w / float(canvas_dims[0]))
             safe_plain_x = _clamp_x_to_screen(x_pos, plain_half_w_norm)
-            tseg["clip"]["scale"] = {"x": text_scale, "y": text_scale}
-            tseg["clip"]["transform"] = {"x": safe_plain_x, "y": y_pos}
+            safe_plain_y = max(-0.84, min(0.82, y_pos)) if not is_portrait_project else y_pos
+            tseg["clip"]["scale"] = {"x": plain_scale, "y": plain_scale}
+            tseg["clip"]["transform"] = {"x": safe_plain_x, "y": safe_plain_y}
             _place_text_segment(tseg)
 
             # Text-SFX Coupling: use role-locked SFX (silent for lower_third, cooldown-guarded!)
