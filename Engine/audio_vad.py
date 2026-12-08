@@ -510,42 +510,90 @@ def transcribe_in_memory_mlx(
     fallback_texts: List[Tuple[int, int, str]] = []
 
     with _asr_lock:
-        asr_model, aligner_model = _get_qwen_asr_and_aligner()
-        print(f"[Qwen3-ASR] Transcribing {filename} ({len(pcm_chunks)} chunks, Qwen3-ASR-1.7B + ForcedAligner-0.6B) on Apple Silicon GPU...", flush=True)
-        for offset_ms, chunk_pcm in pcm_chunks:
-            stt_out = asr_model.generate(
-                chunk_pcm,
-                language="Vietnamese",
-                system_prompt=sys_prompt,
-                hotwords=hotwords,
-                temperature=0.0,
-            )
-            raw_chunk_text = str(getattr(stt_out, "text", "") or "").strip()
-            chunk_text = _clean_asr_chunk_text(raw_chunk_text, clean_hint=clean_hint)
-            if not chunk_text:
-                continue
+        if load_stt_model is None:
+            # Cross-platform Windows / CPU / CUDA fallback using faster-whisper with word_timestamps=True
+            try:
+                from faster_whisper import WhisperModel  # type: ignore
+                from platform_compat import get_models_dir
+                w_dir = get_models_dir() / "whisper"
+                w_dir.mkdir(parents=True, exist_ok=True)
+                global _asr_model_cache
+                if _asr_model_cache is None:
+                    print("[Whisper] Loading faster-whisper large-v3-turbo (cross-platform Windows/CPU)...", flush=True)
+                    _asr_model_cache = WhisperModel(
+                        "large-v3-turbo",
+                        device="auto",
+                        compute_type="int8",
+                        download_root=str(w_dir),
+                    )
+                print(f"[Whisper] Transcribing {filename} with word-level timestamps...", flush=True)
+                w_segs, _ = _asr_model_cache.transcribe(  # type: ignore[attr-defined]
+                    pcm,
+                    language="vi",
+                    initial_prompt=clean_hint or "Tiếng Việt, giữ chuẩn tên riêng.",
+                    word_timestamps=True,
+                    vad_filter=True,
+                )
+                for seg in w_segs:
+                    seg_words = list(getattr(seg, "words", None) or [])
+                    if seg_words:
+                        for w in seg_words:
+                            wt = str(getattr(w, "word", "") or "").strip()
+                            if wt:
+                                words.append({
+                                    "word": wt,
+                                    "start": float(getattr(w, "start", 0.0)),
+                                    "end": float(getattr(w, "end", 0.0)),
+                                })
+                    else:
+                        st_txt = str(getattr(seg, "text", "") or "").strip()
+                        if st_txt:
+                            fallback_texts.append((
+                                int(round(float(getattr(seg, "start", 0.0)) * 1000)),
+                                int(round(float(getattr(seg, "end", 0.0)) * 1000)),
+                                st_txt,
+                            ))
+            except Exception as exc:
+                raise RuntimeError(
+                    f"Không tìm thấy MLX-Audio (macOS) hoặc faster-whisper (Windows): {exc}"
+                ) from exc
+        else:
+            asr_model, aligner_model = _get_qwen_asr_and_aligner()
+            print(f"[Qwen3-ASR] Transcribing {filename} ({len(pcm_chunks)} chunks, Qwen3-ASR-1.7B + ForcedAligner-0.6B) on Apple Silicon GPU...", flush=True)
+            for offset_ms, chunk_pcm in pcm_chunks:
+                stt_out = asr_model.generate(
+                    chunk_pcm,
+                    language="Vietnamese",
+                    system_prompt=sys_prompt,
+                    hotwords=hotwords,
+                    temperature=0.0,
+                )
+                raw_chunk_text = str(getattr(stt_out, "text", "") or "").strip()
+                chunk_text = _clean_asr_chunk_text(raw_chunk_text, clean_hint=clean_hint)
+                if not chunk_text:
+                    continue
 
-            align_out = aligner_model.generate(
-                chunk_pcm,
-                text=chunk_text,
-                language="Vietnamese",
-            )
-            items = list(getattr(align_out, "items", []) or [])
-            if items:
-                offset_s = offset_ms / 1000.0
-                for it in items:
-                    w_txt = str(getattr(it, "text", "") or "").strip()
-                    if not w_txt:
-                        continue
-                    words.append({
-                        "word": w_txt,
-                        "start": offset_s + float(getattr(it, "start_time", 0.0)),
-                        "end": offset_s + float(getattr(it, "end_time", 0.0)),
-                    })
-            else:
-                dur_ms = int(round(len(chunk_pcm) * 1000.0 / 16000.0)) if hasattr(chunk_pcm, "__len__") else 0
-                if dur_ms > 0:
-                    fallback_texts.append((offset_ms, offset_ms + dur_ms, chunk_text))
+                align_out = aligner_model.generate(
+                    chunk_pcm,
+                    text=chunk_text,
+                    language="Vietnamese",
+                )
+                items = list(getattr(align_out, "items", []) or [])
+                if items:
+                    offset_s = offset_ms / 1000.0
+                    for it in items:
+                        w_txt = str(getattr(it, "text", "") or "").strip()
+                        if not w_txt:
+                            continue
+                        words.append({
+                            "word": w_txt,
+                            "start": offset_s + float(getattr(it, "start_time", 0.0)),
+                            "end": offset_s + float(getattr(it, "end_time", 0.0)),
+                        })
+                else:
+                    dur_ms = int(round(len(chunk_pcm) * 1000.0 / 16000.0)) if hasattr(chunk_pcm, "__len__") else 0
+                    if dur_ms > 0:
+                        fallback_texts.append((offset_ms, offset_ms + dur_ms, chunk_text))
 
     segments: List[SpeechSegment] = []
     if words:

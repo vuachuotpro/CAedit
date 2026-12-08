@@ -23,8 +23,12 @@ from typing import Any, Dict, List, Optional
 
 
 def get_app_root() -> Path:
-    if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS"):
-        return Path(sys._MEIPASS)  # type: ignore[attr-defined]
+    if getattr(sys, "frozen", False):
+        exe_dir = Path(sys.executable).resolve().parent
+        if (exe_dir / "Engine").is_dir():
+            return exe_dir
+        if hasattr(sys, "_MEIPASS"):
+            return Path(sys._MEIPASS)  # type: ignore[attr-defined]
     return Path(__file__).resolve().parent.parent
 
 
@@ -90,6 +94,10 @@ class CAeditBridge:
                 self.logs = self.logs[-300:]
 
     def _python_exe(self) -> str:
+        # 1. Bundled All-in-One portable Windows Python runtime right next to CAedit.exe!
+        bundled_py = APP_ROOT / "python_runtime" / ("python.exe" if IS_WIN else "bin/python3")
+        if bundled_py.is_file():
+            return str(bundled_py)
         if not getattr(sys, "frozen", False):
             return sys.executable
         for cand in ("python", "python3"):
@@ -101,6 +109,11 @@ class CAeditBridge:
     def _build_env(self, theme_pack_id: str = "auto") -> Dict[str, str]:
         env = dict(os.environ)
         models_dir = get_models_dir()
+        bundled_bin = APP_ROOT / "bin"
+        if bundled_bin.is_dir():
+            sep = ";" if IS_WIN else ":"
+            env["PATH"] = f"{bundled_bin}{sep}{env.get('PATH', '')}"
+        env["PYTHONPATH"] = str(ENGINE_DIR)
         env["PYTHONUNBUFFERED"] = "1"
         env["CAEDIT_DATA_DIR"] = str(self.data_root)
         env["CAEDIT_MODELS_DIR"] = str(models_dir)
@@ -385,6 +398,8 @@ Hãy đóng vai **Đạo diễn & Tổng biên tập dựng phim chuyên nghiệ
 def main() -> None:
     bridge = CAeditBridge()
     ui_html = APP_ROOT / "Windows" / "ui" / "index.html"
+    if not ui_html.is_file() and hasattr(sys, "_MEIPASS"):
+        ui_html = Path(sys._MEIPASS) / "Windows" / "ui" / "index.html"  # type: ignore[attr-defined]
     try:
         import webview  # type: ignore
         win = webview.create_window(

@@ -31,10 +31,17 @@ PRE_LUT_MAP = {
 
 
 def find_binary(name: str) -> Optional[str]:
-    """Locate ffmpeg/ffprobe across standard macOS Homebrew & system paths."""
-    found = shutil.which(name)
+    """Locate ffmpeg/ffprobe across bundled CAedit bin/, PATH, and standard macOS/Windows locations."""
+    exe_name = f"{name}.exe" if os.name == "nt" and not name.lower().endswith(".exe") else name
+    # 1. Bundled All-in-One binary inside CAedit app (macOS Contents/Resources/bin or Windows CAedit/bin)
+    bundled_bin = Path(__file__).resolve().parent.parent / "bin" / exe_name
+    if bundled_bin.is_file():
+        return str(bundled_bin)
+    # 2. System PATH
+    found = shutil.which(exe_name) or shutil.which(name)
     if found:
         return found
+    # 3. Standard macOS / Unix fallback prefixes
     for prefix in ("/opt/homebrew/bin", "/usr/local/bin", "/usr/bin"):
         candidate = os.path.join(prefix, name)
         if os.path.isfile(candidate) and os.access(candidate, os.X_OK):
