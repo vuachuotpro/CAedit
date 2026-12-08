@@ -179,11 +179,17 @@ cat > "$APP_BUNDLE/Contents/Info.plist" <<EOF
 </plist>
 EOF
 
+# Strip any accidental __pycache__ / .pyc / .DS_Store BEFORE signing so macOS sealed resources stay 100% valid
+find "$APP_BUNDLE" -name "__pycache__" -type d -exec rm -rf {} + 2>/dev/null || true
+find "$APP_BUNDLE" -name "*.pyc" -o -name ".DS_Store" -delete 2>/dev/null || true
+
 # Explicitly sign relocated binaries & dylibs (macOS arm64 requires valid signatures after install_name_tool)
 codesign --force --sign - "$PY_DST/Python" "$PY_DST/bin/python3.15" >/dev/null 2>&1 || true
 [ -x "$RES_DIR/bin/ffmpeg" ] && codesign --force --sign - "$RES_DIR/bin/ffmpeg" "$RES_DIR/bin/ffprobe" >/dev/null 2>&1 || true
 [ -x "$RES_DIR/Engine/bin/vision_ane" ] && codesign --force --sign - "$RES_DIR/Engine/bin/vision_ane" >/dev/null 2>&1 || true
 find "$PY_DST/lib" -type f \( -name "*.so" -o -name "*.dylib" \) -exec codesign --force --sign - {} + >/dev/null 2>&1 || true
-codesign --force --sign - "$APP_BUNDLE" >/dev/null 2>&1 || true
+find "$RES_DIR/python_site" -type f \( -name "*.so" -o -name "*.dylib" \) -exec codesign --force --sign - {} + >/dev/null 2>&1 || true
+codesign --force --sign - "$APP_BUNDLE"
+codesign --verify --strict "$APP_BUNDLE"
 rm -rf "$ICON_TMP_DIR"
-echo "[OK] Packaged Standalone All-in-One ${APP_NAME} v2.0.0 -> $APP_BUNDLE ($(du -sh "$APP_BUNDLE" | awk '{print $1}'))"
+echo "[OK] Packaged & Signature-Verified Standalone All-in-One ${APP_NAME} v2.0.0 -> $APP_BUNDLE ($(du -sh "$APP_BUNDLE" | awk '{print $1}'))"

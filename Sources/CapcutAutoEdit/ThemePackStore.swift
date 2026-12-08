@@ -570,10 +570,17 @@ final class ThemePackStore: ObservableObject {
         proc.arguments = args
         var env = ProcessInfo.processInfo.environment
         env["PYTHONUNBUFFERED"] = "1"
+        env["PYTHONDONTWRITEBYTECODE"] = "1"
         if let resURL = Bundle.main.resourceURL {
             let binDir = resURL.appendingPathComponent("bin").path
             let existing = env["PATH"] ?? "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"
             env["PATH"] = "\(binDir):/opt/homebrew/bin:/usr/local/bin:\(existing)"
+            let pyHome = resURL.appendingPathComponent("python_runtime")
+            if FileManager.default.fileExists(atPath: pyHome.appendingPathComponent("bin/python3.15").path) {
+                env["PYTHONHOME"] = pyHome.path
+                env["PYTHONPATH"] = "\(resURL.appendingPathComponent("python_site").path):\(resURL.appendingPathComponent("Engine").path)"
+                env["PYTHONNOUSERSITE"] = "1"
+            }
         }
         proc.environment = env
         let outPipe = Pipe()

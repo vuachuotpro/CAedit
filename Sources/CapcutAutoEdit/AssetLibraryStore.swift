@@ -135,6 +135,7 @@ final class AssetLibraryStore: ObservableObject {
                 env["PYTHONHOME"] = pyHome.path
                 env["PYTHONPATH"] = "\(res.appendingPathComponent("python_site").path):\(engineDir.path)"
                 env["PYTHONNOUSERSITE"] = "1"
+                env["PYTHONDONTWRITEBYTECODE"] = "1"
                 return (bundledPy, env)
             }
         }

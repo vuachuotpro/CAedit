@@ -943,6 +943,7 @@ final class AppViewModel: ObservableObject {
                 let engineDir = resURL.appendingPathComponent("Engine").path
                 env["PYTHONPATH"] = "\(pySite):\(engineDir)"
                 env["PYTHONNOUSERSITE"] = "1"
+                env["PYTHONDONTWRITEBYTECODE"] = "1"
             }
         }
         process.environment = env

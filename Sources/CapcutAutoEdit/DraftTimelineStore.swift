@@ -253,6 +253,7 @@ final class DraftTimelineStore: ObservableObject {
             env["PYTHONHOME"] = pyHome.path
             env["PYTHONPATH"] = "\(res.appendingPathComponent("python_site").path):\(engineDir.path)"
             env["PYTHONNOUSERSITE"] = "1"
+            env["PYTHONDONTWRITEBYTECODE"] = "1"
             pyURL = pyHome.appendingPathComponent("bin/python3.15")
         } else if fm.isExecutableFile(atPath: URL(fileURLWithPath: fm.currentDirectoryPath).appendingPathComponent(".venv/bin/python3").path) {
             env["PYTHONPATH"] = engineDir.path
