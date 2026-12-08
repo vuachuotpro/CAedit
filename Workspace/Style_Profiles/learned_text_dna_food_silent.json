@@ -1,0 +1,1220 @@
+{
+  "mode": "food_silent",
+  "trained_from_projects": [
+    "1125_tr (template.json.bak)",
+    "1126_tr (template.json.bak)"
+  ],
+  "total_text_samples_analyzed": 30,
+  "verified_animation_count": 13,
+  "copywriting_voice_samples": {
+    "food_hook": [
+      "Bánh ướt 100% từ gạo làm tại nhà",
+      "KatsuSan",
+      "Nhà hàng Tonkatsu ngon",
+      "POV: vô tình bắt gặp một góc quán mới mở\nsáng đèn xinh xỉu ngay Hoàng Sa"
+    ],
+    "food_callout_pill": [
+      "Chuyện là mình có nhận được tin nhắn chia sẻ\ncủa chị về quán, nên mình có ghé thử",
+      "Quán còn đang có CT tặng Kem Sữa Chua nè",
+      "Mình gọi phần 60k bao gồm: \nBánh ướt chả viên, thịt nướng",
+      "Trên lầu có view nhìn xuống đường siêu chill"
+    ],
+    "food_review_note": [
+      "Nước mắm được giữ nóng trong nồi chuyên dụng,\nnên k lo bị mặn mà ăn vẫn nóng hổi nè",
+      "Bánh ướt tự làm, thuần từ gạo, không pha trộn\ngì thêm mà chất vẫn bánh mềm, dai, có vị ngọt hậu,\n ăn cảm giác rất an tâm luôn",
+      "Không gian rộng rãi, ánh đèn ấm,\nngồi chill buổi tối siêu đã",
+      "Cold Me Mơ chua chua ngọt ngọt,\nthanh mát thơm nhẹ cafe, dễ uống lắm"
+    ],
+    "food_dish_price": [
+      "Menu chỉ 45k-60k",
+      "Mì Udon Tôm Chiên 229k",
+      "Set Katsu Tổng Hợp 249k",
+      "Cold Me Mơ 65k · Cacao Tiramisu 69k"
+    ],
+    "food_location_card": [
+      "Chi nhánh Quận 1: 09 Lê Thánh Tôn, \nphường Sài Gòn, TP. HCM\n⏰10:30 - 22:00",
+      "Góc Phủ Lý\n📍9 Đường Số 49, Bình Trưng,\n(Thủ Đức cũ)\n⏰6:20 - 19:30"
+    ]
+  },
+  "top_animations": [
+    {
+      "key": "in:7615639682503789838",
+      "count": 7,
+      "type": "in",
+      "name": "7615639682503789838",
+      "resource_id": "7615639682503789838",
+      "duration_ms": 1500,
+      "path": "/Users/macbookpro-dc9x/Movies/CapCut/User Data/Cache/effect/7615639682503789838/caa7b79aa253aa41960fc0a6ff01abc0"
+    },
+    {
+      "key": "in:7314651687149376001",
+      "count": 5,
+      "type": "in",
+      "name": "7314651687149376001",
+      "resource_id": "7314651687149376001",
+      "duration_ms": 1533,
+      "path": "/Users/macbookpro-dc9x/Movies/CapCut/User Data/Cache/effect/7314651687149376001/c21d4019453137cd76e0d847d5d8af96"
+    },
+    {
+      "key": "in:7631576455519931666",
+      "count": 3,
+      "type": "in",
+      "name": "Phóng to",
+      "resource_id": "7631576455519931666",
+      "duration_ms": 1933,
+      "path": "/Users/macbookpro-dc9x/Movies/CapCut/User Data/Cache/effect/7631576455519931666/f40c028819853847bac08bc89c31b1cf"
+    },
+    {
+      "key": "in:7095603601355051521",
+      "count": 2,
+      "type": "in",
+      "name": "7095603601355051521",
+      "resource_id": "7095603601355051521",
+      "duration_ms": 1033,
+      "path": "/Users/macbookpro-dc9x/Movies/CapCut/User Data/Cache/effect/7095603601355051521/f83eb09e4eebd66587abf023688739a5"
+    },
+    {
+      "key": "in:6724920636403094028",
+      "count": 2,
+      "type": "in",
+      "name": "6724920636403094028",
+      "resource_id": "6724920636403094028",
+      "duration_ms": 1466,
+      "path": "/Users/macbookpro-dc9x/Movies/CapCut/User Data/Cache/effect/6724920636403094028/8bd0b8cec591907fc2a56682d8e14274"
+    },
+    {
+      "key": "in:7613150184800816391",
+      "count": 1,
+      "type": "in",
+      "name": "7613150184800816391",
+      "resource_id": "7613150184800816391",
+      "duration_ms": 1333,
+      "path": "/Users/macbookpro-dc9x/Movies/CapCut/User Data/Cache/effect/7613150184800816391/b66805201c3e8b3558e404e71ff66b4b"
+    },
+    {
+      "key": "in:6724919499042066958",
+      "count": 1,
+      "type": "in",
+      "name": "6724919499042066958",
+      "resource_id": "6724919499042066958",
+      "duration_ms": 766,
+      "path": "/Users/macbookpro-dc9x/Movies/CapCut/User Data/Cache/effect/6724919499042066958/43a8026720374e330daf7b70a91ac7ce"
+    },
+    {
+      "key": "in:6724920249654710791",
+      "count": 1,
+      "type": "in",
+      "name": "6724920249654710791",
+      "resource_id": "6724920249654710791",
+      "duration_ms": 1066,
+      "path": "/Users/macbookpro-dc9x/Movies/CapCut/User Data/Cache/effect/6724920249654710791/c539514fc398e05a6cf4d7c196f78305"
+    },
+    {
+      "key": "in:7631495973352639760",
+      "count": 1,
+      "type": "in",
+      "name": "7631495973352639760",
+      "resource_id": "7631495973352639760",
+      "duration_ms": 900,
+      "path": "/Users/macbookpro-dc9x/Movies/CapCut/User Data/Cache/effect/7631495973352639760/3521d491b096eb804a6c54ba3b56bcec"
+    },
+    {
+      "key": "in:7555669730854538497",
+      "count": 1,
+      "type": "in",
+      "name": "7555669730854538497",
+      "resource_id": "7555669730854538497",
+      "duration_ms": 1133,
+      "path": "/Users/macbookpro-dc9x/Movies/CapCut/User Data/Cache/effect/7555669730854538497/9780895fd2b923c74f03766ade4bdb1c"
+    }
+  ],
+  "archetypes": {
+    "food_hook": {
+      "source_project": "1125_tr",
+      "template_name": "Static-(Tag tag) EN Life Notes",
+      "sample_text": "POV: giải cứu quán Bánh Ướt Phủ Lý\ncủa chị chủ siêu tâm huyế",
+      "default_y": 0.42,
+      "font_size": 15.0,
+      "font_name": "PlayfairDisplay-Italic-VariableFont_wght.ttf",
+      "check_flag": 47,
+      "style_dict": {
+        "fill": {
+          "content": {
+            "solid": {
+              "color": [
+                0.15294118225574493,
+                0.10980392247438431,
+                0.0235294122248888
+              ]
+            },
+            "render_type": "solid"
+          }
+        },
+        "strokes": null,
+        "shadows": null,
+        "effectStyle": {
+          "path": "/Users/macbookpro-dc9x/Movies/CapCut/User Data/Cache/effect/7582901827759344949/2d85c48878b40a37b359513ccf48be5d",
+          "id": "7582901827759344949",
+          "cache_verified": true
+        },
+        "font": {
+          "path": "/Users/macbookpro-dc9x/Movies/CapCut/User Data/Cache/effect/7200960247266021889/37cccf8069b4093f9f4b721aa841a92d/PlayfairDisplay-Italic-VariableFont_wght.ttf",
+          "id": "7200960247266021889",
+          "cache_verified": true
+        },
+        "useLetterColor": null
+      },
+      "text_color": "#271c06ff",
+      "background": {
+        "enabled": false,
+        "background_color": "",
+        "background_alpha": 1.0,
+        "background_style": 0,
+        "background_round_radius": 0.1,
+        "background_height": 0.14,
+        "background_width": 0.14
+      },
+      "animations": [
+        {
+          "id": "",
+          "type": "in",
+          "start": 0,
+          "duration": 1333333,
+          "path": "/Users/macbookpro-dc9x/Movies/CapCut/User Data/Cache/effect/7613150184800816391/b66805201c3e8b3558e404e71ff66b4b",
+          "platform": "all",
+          "resource_id": "7613150184800816391",
+          "third_resource_id": "",
+          "source_platform": 1,
+          "name": "",
+          "category_id": "",
+          "category_name": "",
+          "panel": "",
+          "material_type": "sticker",
+          "anim_adjust_params": null,
+          "request_id": "",
+          "cache_verified": true
+        }
+      ],
+      "variants": [
+        {
+          "source_project": "1125_tr",
+          "template_name": "Static-(Tag tag) EN Life Notes",
+          "sample_text": "POV: giải cứu quán Bánh Ướt Phủ Lý\ncủa chị chủ siêu tâm huyế",
+          "default_y": 0.42,
+          "font_size": 15.0,
+          "font_name": "PlayfairDisplay-Italic-VariableFont_wght.ttf",
+          "check_flag": 47,
+          "style_dict": {
+            "fill": {
+              "content": {
+                "solid": {
+                  "color": [
+                    0.15294118225574493,
+                    0.10980392247438431,
+                    0.0235294122248888
+                  ]
+                },
+                "render_type": "solid"
+              }
+            },
+            "strokes": null,
+            "shadows": null,
+            "effectStyle": {
+              "path": "/Users/macbookpro-dc9x/Movies/CapCut/User Data/Cache/effect/7582901827759344949/2d85c48878b40a37b359513ccf48be5d",
+              "id": "7582901827759344949",
+              "cache_verified": true
+            },
+            "font": {
+              "path": "/Users/macbookpro-dc9x/Movies/CapCut/User Data/Cache/effect/7200960247266021889/37cccf8069b4093f9f4b721aa841a92d/PlayfairDisplay-Italic-VariableFont_wght.ttf",
+              "id": "7200960247266021889",
+              "cache_verified": true
+            },
+            "useLetterColor": null
+          },
+          "text_color": "#271c06ff",
+          "background": {
+            "enabled": false,
+            "background_color": "",
+            "background_alpha": 1.0,
+            "background_style": 0,
+            "background_round_radius": 0.1,
+            "background_height": 0.14,
+            "background_width": 0.14
+          },
+          "animations": [
+            {
+              "id": "",
+              "type": "in",
+              "start": 0,
+              "duration": 1333333,
+              "path": "/Users/macbookpro-dc9x/Movies/CapCut/User Data/Cache/effect/7613150184800816391/b66805201c3e8b3558e404e71ff66b4b",
+              "platform": "all",
+              "resource_id": "7613150184800816391",
+              "third_resource_id": "",
+              "source_platform": 1,
+              "name": "",
+              "category_id": "",
+              "category_name": "",
+              "panel": "",
+              "material_type": "sticker",
+              "anim_adjust_params": null,
+              "request_id": "",
+              "cache_verified": true
+            }
+          ]
+        },
+        {
+          "source_project": "1125_tr",
+          "template_name": "Title EN - Highlight Text",
+          "sample_text": "Bánh ướt 100% từ gạo làm tại nhà",
+          "default_y": 0.42,
+          "font_size": 15.0,
+          "font_name": "Merriweather-BlackItalic.otf",
+          "check_flag": 47,
+          "style_dict": {
+            "fill": {
+              "content": {
+                "texture": {
+                  "range": 1,
+                  "scale": 1.159999966621399,
+                  "playSpeed": 1,
+                  "path": "textEffect/55707be34871f792145b72b9c1450188/1781986668371.gif"
+                },
+                "render_type": "texture"
+              }
+            },
+            "strokes": null,
+            "shadows": null,
+            "effectStyle": {
+              "path": "/Users/macbookpro-dc9x/Movies/CapCut/User Data/Cache/effect/7653572274334797073/55707be34871f792145b72b9c1450188",
+              "id": "7653572274334797073",
+              "cache_verified": true
+            },
+            "font": {
+              "path": "/Users/macbookpro-dc9x/Movies/CapCut/User Data/Cache/effect/6808050100057674247/ae24695bfd8da8b743f401257c417dfe/Merriweather-BlackItalic.otf",
+              "id": "6808050100057674247",
+              "cache_verified": true
+            },
+            "useLetterColor": null
+          },
+          "text_color": "#ffffffff",
+          "background": {
+            "enabled": false,
+            "background_color": "",
+            "background_alpha": 1.0,
+            "background_style": 0,
+            "background_round_radius": 0.1,
+            "background_height": 0.14,
+            "background_width": 0.14
+          },
+          "animations": [
+            {
+              "id": "",
+              "type": "in",
+              "start": 0,
+              "duration": 1133332,
+              "path": "/Users/macbookpro-dc9x/Movies/CapCut/User Data/Cache/effect/7555669730854538497/9780895fd2b923c74f03766ade4bdb1c",
+              "platform": "all",
+              "resource_id": "7555669730854538497",
+              "third_resource_id": "",
+              "source_platform": 1,
+              "name": "",
+              "category_id": "",
+              "category_name": "",
+              "panel": "",
+              "material_type": "sticker",
+              "anim_adjust_params": null,
+              "request_id": "",
+              "cache_verified": true
+            }
+          ]
+        }
+      ]
+    },
+    "food_callout_pill": {
+      "source_project": "1125_tr",
+      "template_name": "like you",
+      "sample_text": "Chuyện là mình có nhận được tin nhắn chia sẻ\ncủa chị về quán",
+      "default_y": 0.54,
+      "font_size": 15.0,
+      "font_name": "TikTok-Display-Medium.ttf",
+      "check_flag": 63,
+      "style_dict": {
+        "fill": {
+          "content": {
+            "solid": {
+              "color": [
+                0,
+                0,
+                0
+              ]
+            },
+            "render_type": "solid"
+          }
+        },
+        "strokes": null,
+        "shadows": null,
+        "effectStyle": null,
+        "font": {
+          "path": "/Users/macbookpro-dc9x/Movies/CapCut/User Data/Cache/effect/7291877133331206658/db445fa3da0c1ede16100ae398ee64c2/TikTok-Display-Medium.ttf",
+          "id": "7291877133331206658",
+          "cache_verified": true
+        },
+        "useLetterColor": true
+      },
+      "text_color": "#000000ff",
+      "background": {
+        "enabled": true,
+        "background_color": "#FBFBFDFF",
+        "background_alpha": 1.0,
+        "background_style": 2,
+        "background_round_radius": 0.5,
+        "background_height": 0.200000002980232,
+        "background_width": 0.259999990463257
+      },
+      "animations": [
+        {
+          "id": "",
+          "type": "in",
+          "start": 0,
+          "duration": 1033333,
+          "path": "/Users/macbookpro-dc9x/Movies/CapCut/User Data/Cache/effect/7095603601355051521/f83eb09e4eebd66587abf023688739a5",
+          "platform": "all",
+          "resource_id": "7095603601355051521",
+          "third_resource_id": "",
+          "source_platform": 1,
+          "name": "",
+          "category_id": "",
+          "category_name": "",
+          "panel": "",
+          "material_type": "sticker",
+          "anim_adjust_params": null,
+          "request_id": "",
+          "cache_verified": true
+        }
+      ],
+      "variants": [
+        {
+          "source_project": "1125_tr",
+          "template_name": "like you",
+          "sample_text": "Chuyện là mình có nhận được tin nhắn chia sẻ\ncủa chị về quán",
+          "default_y": 0.54,
+          "font_size": 15.0,
+          "font_name": "TikTok-Display-Medium.ttf",
+          "check_flag": 63,
+          "style_dict": {
+            "fill": {
+              "content": {
+                "solid": {
+                  "color": [
+                    0,
+                    0,
+                    0
+                  ]
+                },
+                "render_type": "solid"
+              }
+            },
+            "strokes": null,
+            "shadows": null,
+            "effectStyle": null,
+            "font": {
+              "path": "/Users/macbookpro-dc9x/Movies/CapCut/User Data/Cache/effect/7291877133331206658/db445fa3da0c1ede16100ae398ee64c2/TikTok-Display-Medium.ttf",
+              "id": "7291877133331206658",
+              "cache_verified": true
+            },
+            "useLetterColor": true
+          },
+          "text_color": "#000000ff",
+          "background": {
+            "enabled": true,
+            "background_color": "#FBFBFDFF",
+            "background_alpha": 1.0,
+            "background_style": 2,
+            "background_round_radius": 0.5,
+            "background_height": 0.200000002980232,
+            "background_width": 0.259999990463257
+          },
+          "animations": [
+            {
+              "id": "",
+              "type": "in",
+              "start": 0,
+              "duration": 1033333,
+              "path": "/Users/macbookpro-dc9x/Movies/CapCut/User Data/Cache/effect/7095603601355051521/f83eb09e4eebd66587abf023688739a5",
+              "platform": "all",
+              "resource_id": "7095603601355051521",
+              "third_resource_id": "",
+              "source_platform": 1,
+              "name": "",
+              "category_id": "",
+              "category_name": "",
+              "panel": "",
+              "material_type": "sticker",
+              "anim_adjust_params": null,
+              "request_id": "",
+              "cache_verified": true
+            }
+          ]
+        },
+        {
+          "source_project": "1125_tr",
+          "template_name": "Title EN Vlog Text Tutorial",
+          "sample_text": "Mình gọi phần 60k bao gồm: \nBánh ướt chả viên, thịt nướng",
+          "default_y": 0.54,
+          "font_size": 18.0,
+          "font_name": "font.ttf",
+          "check_flag": 63,
+          "style_dict": {
+            "fill": {
+              "content": {
+                "solid": {
+                  "color": [
+                    0.09411799907684326,
+                    0.2078399956226349,
+                    0.349020004272461
+                  ]
+                },
+                "render_type": "solid"
+              }
+            },
+            "strokes": null,
+            "shadows": null,
+            "effectStyle": null,
+            "font": {
+              "path": "/Users/macbookpro-dc9x/Movies/CapCut/User Data/Cache/effect/7615166606682934529/b08f4afbab48f9934198f2866d922121/font.ttf",
+              "id": "7615166606682934529",
+              "cache_verified": true
+            },
+            "useLetterColor": true
+          },
+          "text_color": "#183559ff",
+          "background": {
+            "enabled": true,
+            "background_color": "#FFF2C5FF",
+            "background_alpha": 1.0,
+            "background_style": 2,
+            "background_round_radius": 0.1,
+            "background_height": 0.075577557086945,
+            "background_width": 0.155115514993668
+          },
+          "animations": [
+            {
+              "id": "",
+              "type": "in",
+              "start": 0,
+              "duration": 766665,
+              "path": "/Users/macbookpro-dc9x/Movies/CapCut/User Data/Cache/effect/6724919499042066958/43a8026720374e330daf7b70a91ac7ce",
+              "platform": "all",
+              "resource_id": "6724919499042066958",
+              "third_resource_id": "",
+              "source_platform": 1,
+              "name": "",
+              "category_id": "",
+              "category_name": "",
+              "panel": "",
+              "material_type": "sticker",
+              "anim_adjust_params": null,
+              "request_id": "",
+              "cache_verified": true
+            }
+          ]
+        }
+      ]
+    },
+    "food_review_note": {
+      "source_project": "1125_tr",
+      "template_name": "My Favorite Title Intro Swing Cute",
+      "sample_text": "Bánh ướt được làm từ 100% bột gạo\nLàm tại quán, không để qua",
+      "default_y": 0.46,
+      "font_size": 15.0,
+      "font_name": "font.ttf",
+      "check_flag": 47,
+      "style_dict": {
+        "fill": {
+          "content": {
+            "solid": {
+              "color": [
+                0.12941177189350128,
+                0.11372549086809158,
+                0
+              ]
+            },
+            "render_type": "solid"
+          }
+        },
+        "strokes": null,
+        "shadows": null,
+        "effectStyle": {
+          "path": "/Users/macbookpro-dc9x/Movies/CapCut/User Data/Cache/effect/7661703126944189697/c4b7b8078cd50369fae0767f2bc4f8ff",
+          "id": "7661703126944189697",
+          "cache_verified": true
+        },
+        "font": {
+          "path": "/Users/macbookpro-dc9x/Movies/CapCut/User Data/Cache/effect/7535354391860120848/864dc8c9046e5845640daba0bdeab144/font.ttf",
+          "id": "7535354391860120848",
+          "cache_verified": true
+        },
+        "useLetterColor": null
+      },
+      "text_color": "#211d00ff",
+      "background": {
+        "enabled": false,
+        "background_color": "",
+        "background_alpha": 1.0,
+        "background_style": 0,
+        "background_round_radius": 0.1,
+        "background_height": 0.14,
+        "background_width": 0.14
+      },
+      "animations": [
+        {
+          "id": "",
+          "type": "in",
+          "start": 0,
+          "duration": 1500000,
+          "path": "/Users/macbookpro-dc9x/Movies/CapCut/User Data/Cache/effect/7615639682503789838/caa7b79aa253aa41960fc0a6ff01abc0",
+          "platform": "all",
+          "resource_id": "7615639682503789838",
+          "third_resource_id": "",
+          "source_platform": 1,
+          "name": "",
+          "category_id": "",
+          "category_name": "",
+          "panel": "",
+          "material_type": "sticker",
+          "anim_adjust_params": null,
+          "request_id": "",
+          "cache_verified": true
+        }
+      ],
+      "variants": [
+        {
+          "source_project": "1125_tr",
+          "template_name": "My Favorite Title Intro Swing Cute",
+          "sample_text": "Bánh ướt được làm từ 100% bột gạo\nLàm tại quán, không để qua",
+          "default_y": 0.46,
+          "font_size": 15.0,
+          "font_name": "font.ttf",
+          "check_flag": 47,
+          "style_dict": {
+            "fill": {
+              "content": {
+                "solid": {
+                  "color": [
+                    0.12941177189350128,
+                    0.11372549086809158,
+                    0
+                  ]
+                },
+                "render_type": "solid"
+              }
+            },
+            "strokes": null,
+            "shadows": null,
+            "effectStyle": {
+              "path": "/Users/macbookpro-dc9x/Movies/CapCut/User Data/Cache/effect/7661703126944189697/c4b7b8078cd50369fae0767f2bc4f8ff",
+              "id": "7661703126944189697",
+              "cache_verified": true
+            },
+            "font": {
+              "path": "/Users/macbookpro-dc9x/Movies/CapCut/User Data/Cache/effect/7535354391860120848/864dc8c9046e5845640daba0bdeab144/font.ttf",
+              "id": "7535354391860120848",
+              "cache_verified": true
+            },
+            "useLetterColor": null
+          },
+          "text_color": "#211d00ff",
+          "background": {
+            "enabled": false,
+            "background_color": "",
+            "background_alpha": 1.0,
+            "background_style": 0,
+            "background_round_radius": 0.1,
+            "background_height": 0.14,
+            "background_width": 0.14
+          },
+          "animations": [
+            {
+              "id": "",
+              "type": "in",
+              "start": 0,
+              "duration": 1500000,
+              "path": "/Users/macbookpro-dc9x/Movies/CapCut/User Data/Cache/effect/7615639682503789838/caa7b79aa253aa41960fc0a6ff01abc0",
+              "platform": "all",
+              "resource_id": "7615639682503789838",
+              "third_resource_id": "",
+              "source_platform": 1,
+              "name": "",
+              "category_id": "",
+              "category_name": "",
+              "panel": "",
+              "material_type": "sticker",
+              "anim_adjust_params": null,
+              "request_id": "",
+              "cache_verified": true
+            }
+          ]
+        },
+        {
+          "source_project": "1126_tr",
+          "template_name": "TITLE SIMPLE EN QUOTE",
+          "sample_text": "Quán decor kiểu Nhật nhẹ nhàng, tông gỗ ấm\nvà trắng sáng, bà",
+          "default_y": 0.46,
+          "font_size": 15.0,
+          "font_name": "font.ttf",
+          "check_flag": 47,
+          "style_dict": {
+            "fill": {
+              "content": {
+                "gradient": {
+                  "mode": "character",
+                  "angle": 90,
+                  "percent": [
+                    0.7333746552467346,
+                    1
+                  ],
+                  "alpha": [
+                    1,
+                    1
+                  ],
+                  "color": [
+                    [
+                      1,
+                      1,
+                      1
+                    ],
+                    [
+                      0.945098042488098,
+                      0.945098042488098,
+                      0.945098042488098
+                    ]
+                  ]
+                },
+                "render_type": "gradient"
+              }
+            },
+            "strokes": null,
+            "shadows": null,
+            "effectStyle": {
+              "path": "/Users/macbookpro-dc9x/Movies/CapCut/User Data/Cache/effect/7434449252845178173/5ce257a785f4d6f69339e3b61a0e3de9",
+              "id": "7434449252845178173",
+              "cache_verified": true
+            },
+            "font": {
+              "path": "/Users/macbookpro-dc9x/Movies/CapCut/User Data/Cache/effect/7615166692930424080/c8e3d1b5bfdaf97a1fae3d9426364489/font.ttf",
+              "id": "7615166692930424080",
+              "cache_verified": true
+            },
+            "useLetterColor": null
+          },
+          "text_color": "#ffffffff",
+          "background": {
+            "enabled": false,
+            "background_color": "",
+            "background_alpha": 1.0,
+            "background_style": 0,
+            "background_round_radius": 0.1,
+            "background_height": 0.14,
+            "background_width": 0.14
+          },
+          "animations": [
+            {
+              "id": "",
+              "type": "in",
+              "start": 0,
+              "duration": 1533333,
+              "path": "/Users/macbookpro-dc9x/Movies/CapCut/User Data/Cache/effect/7314651687149376001/c21d4019453137cd76e0d847d5d8af96",
+              "platform": "all",
+              "resource_id": "7314651687149376001",
+              "third_resource_id": "",
+              "source_platform": 1,
+              "name": "",
+              "category_id": "",
+              "category_name": "",
+              "panel": "",
+              "material_type": "sticker",
+              "anim_adjust_params": null,
+              "request_id": "",
+              "cache_verified": true
+            }
+          ]
+        }
+      ]
+    },
+    "food_dish_price": {
+      "source_project": "1125_tr",
+      "template_name": "My Favorite Title Intro Swing Cute",
+      "sample_text": "Menu chỉ 45k-60k",
+      "default_y": 0.62,
+      "font_size": 15.0,
+      "font_name": "font.ttf",
+      "check_flag": 47,
+      "style_dict": {
+        "fill": {
+          "content": {
+            "solid": {
+              "color": [
+                0.12941177189350128,
+                0.11372549086809158,
+                0
+              ]
+            },
+            "render_type": "solid"
+          }
+        },
+        "strokes": null,
+        "shadows": null,
+        "effectStyle": {
+          "path": "/Users/macbookpro-dc9x/Movies/CapCut/User Data/Cache/effect/7661703126944189697/c4b7b8078cd50369fae0767f2bc4f8ff",
+          "id": "7661703126944189697",
+          "cache_verified": true
+        },
+        "font": {
+          "path": "/Users/macbookpro-dc9x/Movies/CapCut/User Data/Cache/effect/7535354391860120848/864dc8c9046e5845640daba0bdeab144/font.ttf",
+          "id": "7535354391860120848",
+          "cache_verified": true
+        },
+        "useLetterColor": null
+      },
+      "text_color": "#211d00ff",
+      "background": {
+        "enabled": false,
+        "background_color": "",
+        "background_alpha": 1.0,
+        "background_style": 0,
+        "background_round_radius": 0.1,
+        "background_height": 0.14,
+        "background_width": 0.14
+      },
+      "animations": [
+        {
+          "id": "",
+          "type": "in",
+          "start": 0,
+          "duration": 1293333,
+          "path": "/Users/macbookpro-dc9x/Movies/CapCut/User Data/Cache/effect/7615639682503789838/caa7b79aa253aa41960fc0a6ff01abc0",
+          "platform": "all",
+          "resource_id": "7615639682503789838",
+          "third_resource_id": "",
+          "source_platform": 1,
+          "name": "",
+          "category_id": "",
+          "category_name": "",
+          "panel": "",
+          "material_type": "sticker",
+          "anim_adjust_params": null,
+          "request_id": "",
+          "cache_verified": true
+        }
+      ],
+      "variants": [
+        {
+          "source_project": "1125_tr",
+          "template_name": "My Favorite Title Intro Swing Cute",
+          "sample_text": "Menu chỉ 45k-60k",
+          "default_y": 0.62,
+          "font_size": 15.0,
+          "font_name": "font.ttf",
+          "check_flag": 47,
+          "style_dict": {
+            "fill": {
+              "content": {
+                "solid": {
+                  "color": [
+                    0.12941177189350128,
+                    0.11372549086809158,
+                    0
+                  ]
+                },
+                "render_type": "solid"
+              }
+            },
+            "strokes": null,
+            "shadows": null,
+            "effectStyle": {
+              "path": "/Users/macbookpro-dc9x/Movies/CapCut/User Data/Cache/effect/7661703126944189697/c4b7b8078cd50369fae0767f2bc4f8ff",
+              "id": "7661703126944189697",
+              "cache_verified": true
+            },
+            "font": {
+              "path": "/Users/macbookpro-dc9x/Movies/CapCut/User Data/Cache/effect/7535354391860120848/864dc8c9046e5845640daba0bdeab144/font.ttf",
+              "id": "7535354391860120848",
+              "cache_verified": true
+            },
+            "useLetterColor": null
+          },
+          "text_color": "#211d00ff",
+          "background": {
+            "enabled": false,
+            "background_color": "",
+            "background_alpha": 1.0,
+            "background_style": 0,
+            "background_round_radius": 0.1,
+            "background_height": 0.14,
+            "background_width": 0.14
+          },
+          "animations": [
+            {
+              "id": "",
+              "type": "in",
+              "start": 0,
+              "duration": 1293333,
+              "path": "/Users/macbookpro-dc9x/Movies/CapCut/User Data/Cache/effect/7615639682503789838/caa7b79aa253aa41960fc0a6ff01abc0",
+              "platform": "all",
+              "resource_id": "7615639682503789838",
+              "third_resource_id": "",
+              "source_platform": 1,
+              "name": "",
+              "category_id": "",
+              "category_name": "",
+              "panel": "",
+              "material_type": "sticker",
+              "anim_adjust_params": null,
+              "request_id": "",
+              "cache_verified": true
+            }
+          ]
+        },
+        {
+          "source_project": "1126_tr",
+          "template_name": "Cozy Autumn Fall Simple Vlog Title EN",
+          "sample_text": "Mì Udon Tôm Chiên 229k",
+          "default_y": 0.62,
+          "font_size": 15.0,
+          "font_name": "Montserrat-Bold.otf",
+          "check_flag": 47,
+          "style_dict": {
+            "fill": {
+              "content": {
+                "solid": {
+                  "color": [
+                    1,
+                    1,
+                    0.749019980430603
+                  ]
+                },
+                "render_type": "solid"
+              }
+            },
+            "strokes": [
+              {
+                "width": 0.045,
+                "mode": 0,
+                "content": {
+                  "solid": {
+                    "color": [
+                      0.0,
+                      0.0,
+                      0.0
+                    ]
+                  },
+                  "render_type": "solid"
+                }
+              }
+            ],
+            "shadows": null,
+            "effectStyle": null,
+            "font": {
+              "path": "/Users/macbookpro-dc9x/Movies/CapCut/User Data/Cache/effect/7415664293070343429/166fa18cb4a14910b2f70db3d60274d6/Montserrat-Bold.otf",
+              "id": "7415664293070343429",
+              "cache_verified": true
+            },
+            "useLetterColor": true
+          },
+          "text_color": "#ffffbfff",
+          "background": {
+            "enabled": false,
+            "background_color": "",
+            "background_alpha": 1.0,
+            "background_style": 0,
+            "background_round_radius": 0.1,
+            "background_height": 0.14,
+            "background_width": 0.14
+          },
+          "animations": [
+            {
+              "id": "",
+              "type": "in",
+              "start": 0,
+              "duration": 1500000,
+              "path": "/Users/macbookpro-dc9x/Movies/CapCut/User Data/Cache/effect/7615639682503789838/caa7b79aa253aa41960fc0a6ff01abc0",
+              "platform": "all",
+              "resource_id": "7615639682503789838",
+              "third_resource_id": "",
+              "source_platform": 1,
+              "name": "",
+              "category_id": "",
+              "category_name": "",
+              "panel": "",
+              "material_type": "sticker",
+              "anim_adjust_params": null,
+              "request_id": "",
+              "cache_verified": true
+            }
+          ]
+        }
+      ]
+    },
+    "food_location_card": {
+      "source_project": "1126_tr",
+      "template_name": "Social Media Interaction EN Location",
+      "sample_text": "Chi nhánh Quận 1: 09 Lê Thánh Tôn, \nphường Sài Gòn, TP. HCM\n",
+      "default_y": 0.16,
+      "font_size": 15.0,
+      "font_name": "Montserrat-Bold.otf",
+      "check_flag": 63,
+      "style_dict": {
+        "fill": {
+          "content": {
+            "solid": {
+              "color": [
+                0.06666699796915054,
+                0.06666699796915054,
+                0.06666699796915054
+              ]
+            },
+            "render_type": "solid"
+          }
+        },
+        "strokes": null,
+        "shadows": null,
+        "effectStyle": null,
+        "font": {
+          "path": "/Users/macbookpro-dc9x/Movies/CapCut/User Data/Cache/effect/7415664293070343429/166fa18cb4a14910b2f70db3d60274d6/Montserrat-Bold.otf",
+          "id": "7415664293070343429",
+          "cache_verified": true
+        },
+        "useLetterColor": true
+      },
+      "text_color": "#111111ff",
+      "background": {
+        "enabled": true,
+        "background_color": "#FBFBFDFF",
+        "background_alpha": 1.0,
+        "background_style": 2,
+        "background_round_radius": 0.5,
+        "background_height": 0.300000011920929,
+        "background_width": 0.400000005960464
+      },
+      "animations": [
+        {
+          "id": "",
+          "type": "in",
+          "start": 0,
+          "duration": 499999,
+          "path": "/Users/macbookpro-dc9x/Movies/CapCut/User Data/Cache/effect/7149113362096329217/6f8e0a5cd98c44b79f9ec09b0b913059",
+          "platform": "all",
+          "resource_id": "7149113362096329217",
+          "third_resource_id": "",
+          "source_platform": 1,
+          "name": "",
+          "category_id": "",
+          "category_name": "",
+          "panel": "",
+          "material_type": "sticker",
+          "anim_adjust_params": null,
+          "request_id": "",
+          "cache_verified": true
+        }
+      ],
+      "variants": [
+        {
+          "source_project": "1126_tr",
+          "template_name": "Social Media Interaction EN Location",
+          "sample_text": "Chi nhánh Quận 1: 09 Lê Thánh Tôn, \nphường Sài Gòn, TP. HCM\n",
+          "default_y": 0.16,
+          "font_size": 15.0,
+          "font_name": "Montserrat-Bold.otf",
+          "check_flag": 63,
+          "style_dict": {
+            "fill": {
+              "content": {
+                "solid": {
+                  "color": [
+                    0.06666699796915054,
+                    0.06666699796915054,
+                    0.06666699796915054
+                  ]
+                },
+                "render_type": "solid"
+              }
+            },
+            "strokes": null,
+            "shadows": null,
+            "effectStyle": null,
+            "font": {
+              "path": "/Users/macbookpro-dc9x/Movies/CapCut/User Data/Cache/effect/7415664293070343429/166fa18cb4a14910b2f70db3d60274d6/Montserrat-Bold.otf",
+              "id": "7415664293070343429",
+              "cache_verified": true
+            },
+            "useLetterColor": true
+          },
+          "text_color": "#111111ff",
+          "background": {
+            "enabled": true,
+            "background_color": "#FBFBFDFF",
+            "background_alpha": 1.0,
+            "background_style": 2,
+            "background_round_radius": 0.5,
+            "background_height": 0.300000011920929,
+            "background_width": 0.400000005960464
+          },
+          "animations": [
+            {
+              "id": "",
+              "type": "in",
+              "start": 0,
+              "duration": 499999,
+              "path": "/Users/macbookpro-dc9x/Movies/CapCut/User Data/Cache/effect/7149113362096329217/6f8e0a5cd98c44b79f9ec09b0b913059",
+              "platform": "all",
+              "resource_id": "7149113362096329217",
+              "third_resource_id": "",
+              "source_platform": 1,
+              "name": "",
+              "category_id": "",
+              "category_name": "",
+              "panel": "",
+              "material_type": "sticker",
+              "anim_adjust_params": null,
+              "request_id": "",
+              "cache_verified": true
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "transitions": {
+    "Kéo vào": {
+      "material": {
+        "is_ai_transition": false,
+        "path": "/Users/macbookpro-dc9x/Movies/CapCut/User Data/Cache/effect/6724226861666144779/4d5a316f2eae582e7d0604b47feb8c32",
+        "effect_id": "6724226861666144779",
+        "duration": 500000,
+        "task_id": "",
+        "request_id": "2026112504074099B01B140344F0E433C5",
+        "is_overlap": true,
+        "video_path": "",
+        "source_platform": 1,
+        "platform": "all",
+        "sub_type": 0,
+        "id": "32466887-53E5-45F9-8C8B-D767E2B406FA",
+        "third_resource_id": "6724226861666144779",
+        "resource_id": "6724226861666144779",
+        "name": "Kéo vào",
+        "type": "transition",
+        "category_name": "Đang thịnh hành",
+        "category_id": "25835",
+        "adjust_params": []
+      },
+      "effect_id": "6724226861666144779",
+      "duration_ms": 500,
+      "path_exists": true
+    },
+    "Trượt phóng to": {
+      "material": {
+        "is_ai_transition": false,
+        "path": "/Users/macbookpro-dc9x/Movies/CapCut/User Data/Cache/effect/7611324925328051464/13ac3f3b06a541258f2fdd1dba130992",
+        "effect_id": "7611324925328051464",
+        "duration": 776671,
+        "task_id": "",
+        "request_id": "2026112504074099B01B140344F0E433C5",
+        "is_overlap": true,
+        "video_path": "",
+        "source_platform": 1,
+        "platform": "all",
+        "sub_type": 0,
+        "id": "4FF2363E-063E-4C4D-B90B-8D9FA7E78E2C",
+        "third_resource_id": "",
+        "resource_id": "7611324925328051464",
+        "name": "Trượt phóng to",
+        "type": "transition",
+        "category_name": "Đang thịnh hành",
+        "category_id": "25835",
+        "adjust_params": []
+      },
+      "effect_id": "7611324925328051464",
+      "duration_ms": 777,
+      "path_exists": true
+    },
+    "Kết hợp": {
+      "material": {
+        "is_ai_transition": false,
+        "path": "/Users/macbookpro-dc9x/Movies/CapCut/User Data/Cache/effect/6724845717472416269/7b53f4c008c4c684fccf8c7d4d46cc92",
+        "effect_id": "6724845717472416269",
+        "duration": 500000,
+        "task_id": "",
+        "request_id": "20261126080142BF1A247454361600147D",
+        "is_overlap": true,
+        "video_path": "",
+        "source_platform": 1,
+        "platform": "all",
+        "sub_type": 0,
+        "id": "41324927-ACAC-4422-842C-7372D37EEAC7",
+        "third_resource_id": "6724845717472416269",
+        "resource_id": "6724845717472416269",
+        "name": "Kết hợp",
+        "type": "transition",
+        "category_name": "Đang thịnh hành",
+        "category_id": "25835",
+        "adjust_params": []
+      },
+      "effect_id": "6724845717472416269",
+      "duration_ms": 500,
+      "path_exists": true
+    },
+    "Trượt thư viện ảnh": {
+      "material": {
+        "is_ai_transition": false,
+        "path": "/Users/macbookpro-dc9x/Movies/CapCut/User Data/Cache/effect/7622204319881858325/cdfbadd537e9887f52ec235fcd61f323",
+        "effect_id": "7622204319881858325",
+        "duration": 500000,
+        "task_id": "",
+        "request_id": "20261126080142BF1A247454361600147D",
+        "is_overlap": true,
+        "video_path": "",
+        "source_platform": 1,
+        "platform": "all",
+        "sub_type": 0,
+        "id": "3D3ECE5C-830D-4D71-A4FA-CAAE6009229F",
+        "third_resource_id": "",
+        "resource_id": "7622204319881858325",
+        "name": "Trượt thư viện ảnh",
+        "type": "transition",
+        "category_name": "Đang thịnh hành",
+        "category_id": "25835",
+        "adjust_params": []
+      },
+      "effect_id": "7622204319881858325",
+      "duration_ms": 500,
+      "path_exists": true
+    },
+    "Thư viện chuyển động": {
+      "material": {
+        "is_ai_transition": false,
+        "path": "/Users/macbookpro-dc9x/Movies/CapCut/User Data/Cache/effect/7618511060689046801/8b13a2b1dbc1602e7a4d8087ce7ca304",
+        "effect_id": "7618511060689046801",
+        "duration": 500000,
+        "task_id": "",
+        "request_id": "20261126080142BF1A247454361600147D",
+        "is_overlap": true,
+        "video_path": "",
+        "source_platform": 1,
+        "platform": "all",
+        "sub_type": 0,
+        "id": "1B0F4C77-A352-4570-B71D-1FB47B12E9D5",
+        "third_resource_id": "",
+        "resource_id": "7618511060689046801",
+        "name": "Thư viện chuyển động",
+        "type": "transition",
+        "category_name": "Đang thịnh hành",
+        "category_id": "25835",
+        "adjust_params": []
+      },
+      "effect_id": "7618511060689046801",
+      "duration_ms": 500,
+      "path_exists": true
+    }
+  }
+}

@@ -1,0 +1,175 @@
+{
+  "profile_name": "EROS_Real_Style_Extracted",
+  "projects_analyzed": 18,
+  "mode": "review",
+  "pacing": {
+    "avg_cut_seconds": 8.08,
+    "min_cut_seconds": 1.0,
+    "max_cut_seconds": 8.0,
+    "hook_duration_seconds": 5.0,
+    "jump_cut_punch_in_scale": 1.194,
+    "breath_trim_rules": {
+      "head_rms_peak_ratio": 0.22,
+      "min_sustained_speech_ms": 30,
+      "pad_head_ms": 25,
+      "pad_tail_ms": 65,
+      "intra_sentence_pause_cut_ms": 300
+    }
+  },
+  "broll": {
+    "default_density": 0.5,
+    "prefer_usable_segments": true
+  },
+  "typography": {
+    "signature_font": "Oswald-Bold.ttf",
+    "signature_font_id": "7182504807289065985",
+    "callout_effect_style_id": "7542738701000969525",
+    "caption_style": "Oswald-Bold White + Shadow (from project 1124)",
+    "default_y": -0.321,
+    "avg_duration_ms": 3028,
+    "base_color_hex": "#FFFFFF",
+    "highlight_color_hex": "#F2F2E6",
+    "placeholder_color_hex": "#FF3B30",
+    "sample_texts": [
+      {
+        "project": "1015",
+        "text": "ĐÃ TẮT BỘ LỌC BÌNH LUẬN\nVẪN KHÔNG THẤY CMT",
+        "dur_ms": 7166,
+        "y": -0.6054254007398274
+      },
+      {
+        "project": "1022",
+        "text": "TORRAS LPRO",
+        "dur_ms": 4066,
+        "y": -0.6269430051813472
+      },
+      {
+        "project": "1022",
+        "text": "DÙNG CHUNG\n17 & 18 PRO MAX",
+        "dur_ms": 2366,
+        "y": -0.5492227979274611
+      },
+      {
+        "project": "1022",
+        "text": "MẶT LƯNG NHÁM",
+        "dur_ms": 1233,
+        "y": -0.5492227979274611
+      },
+      {
+        "project": "1022",
+        "text": "CÓ CHÂN ĐỠ",
+        "dur_ms": 1133,
+        "y": -0.5492227979274611
+      },
+      {
+        "project": "1022",
+        "text": "TORRAS LPRO",
+        "dur_ms": 3733,
+        "y": -0.26424869894981384
+      },
+      {
+        "project": "1022 (1)",
+        "text": "ỐP LƯNG NHÁM",
+        "dur_ms": 1833,
+        "y": -0.5699481865284974
+      },
+      {
+        "project": "1022 (1)",
+        "text": "KHÔNG\nỐ VÀNG",
+        "dur_ms": 1133,
+        "y": -0.5699481865284974
+      },
+      {
+        "project": "1022 (1)",
+        "text": "DỄ THÁO LẮP",
+        "dur_ms": 1933,
+        "y": -0.7046632124352332
+      },
+      {
+        "project": "1022 (1)",
+        "text": "VIỀN ỐP MỎNG",
+        "dur_ms": 1000,
+        "y": -0.7046632124352332
+      },
+      {
+        "project": "1022 (1)",
+        "text": "CẦM SƯỚNG TAY",
+        "dur_ms": 1733,
+        "y": -0.7046632124352332
+      },
+      {
+        "project": "1022 (1)",
+        "text": "ỐP LƯNG NHÁM\nTORRAS LPRO",
+        "dur_ms": 1733,
+        "y": -0.49740932642487046
+      }
+    ]
+  },
+  "audio": {
+    "bgm_ducking_db": -15.0,
+    "bgm_normal_db": 0.0,
+    "duck_ramp_ms": 250,
+    "top_sfx": [
+      {
+        "name": "Culin. It looks like a light bulb mark is on the head.",
+        "count": 66,
+        "cached": true
+      },
+      {
+        "name": "Ding",
+        "count": 42,
+        "cached": true
+      },
+      {
+        "name": "Magic reveal",
+        "count": 4,
+        "cached": true
+      },
+      {
+        "name": "Pop!(1479450)",
+        "count": 2,
+        "cached": false
+      },
+      {
+        "name": "Voiceover3",
+        "count": 2,
+        "cached": false
+      },
+      {
+        "name": "Voiceover4",
+        "count": 1,
+        "cached": false
+      },
+      {
+        "name": "Voiceover5",
+        "count": 1,
+        "cached": false
+      },
+      {
+        "name": "Voiceover6",
+        "count": 1,
+        "cached": false
+      },
+      {
+        "name": "Voiceover17",
+        "count": 1,
+        "cached": false
+      },
+      {
+        "name": "Voiceover1",
+        "count": 1,
+        "cached": false
+      },
+      {
+        "name": "fan\"! 』\\ A certain famous infiltration game style alert sound(909167)",
+        "count": 1,
+        "cached": true
+      },
+      {
+        "name": "Finger patch (finger snap A)",
+        "count": 1,
+        "cached": true
+      }
+    ]
+  }
+}

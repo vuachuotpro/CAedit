@@ -1,0 +1,19 @@
+{
+  "canvas_config": {
+    "height": 1080,
+    "ratio": "16:9",
+    "width": 1920
+  },
+  "color_space": 0,
+  "duration": 0,
+  "fps": 30.0,
+  "id": "TEMPLATE_UUID_PLACEHOLDER",
+  "materials": {
+    "audios": [],
+    "effects": [],
+    "lut_effects": [],
+    "texts": [],
+    "videos": []
+  },
+  "tracks": []
+}

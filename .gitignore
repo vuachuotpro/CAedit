@@ -1,0 +1,50 @@
+# Sibling unrelated project (NEVER commit)
+MiniScreenCableTime/
+
+# macOS & IDE
+.DS_Store
+*.swp
+.vscode/
+.idea/
+
+# Swift / macOS build & dist artifacts
+.build/
+.swiftpm/
+dist/
+build/
+*.app/
+*.dmg
+
+# Python virtual environments & caches
+.venv/
+.venv_win/
+venv/
+__pycache__/
+*.py[cod]
+*.spec
+
+# Node / HyperFrames installed packages (install locally via npm)
+Workspace/Tools/hyperframes/node_modules/
+node_modules/
+
+# Runtime caches, backups & snapshots
+Workspace/CapCut_Backups/
+Workspace/Shared_Assets/Motion_Overlays/
+Workspace/Style_Profiles/.snapshots/
+Analysis_Cache/
+
+# Large media, footage & AI model weights (stored in ~/Documents/CAedit_Data/Models.nosync)
+*.mp4
+*.mov
+*.m4v
+*.mkv
+*.avi
+*.wav
+*.mp3
+*.safetensors
+*.gguf
+*.onnx
+*.pt
+*.pth
+*.bin
+Models.nosync/

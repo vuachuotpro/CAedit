@@ -1,0 +1,576 @@
+#!/usr/bin/env python3
+"""
+agent_toolkit.py - High-Precision Creative & QC CLI Toolkit for Antigravity / AI Agents (CAedit v2).
+
+Gives AI Agents 4 deterministic superpowers:
+  1. `inspect-catalog`  : Lists verified Theme Packs, CapCut Templates/Styles, FULL_VN Fonts, Transitions & SFX.
+  2. `extract-frame`    : Extracts a crisp 1080p frame at `--sec` with optional CapCut X/Y coordinate grid overlay.
+  3. `render-hyperframe`: Compiles a HyperFrames HTML/CSS/GSAP/SVG composition -> transparent ProRes 4444 `.mov`,
+                          AND composites a Visual QC preview PNG over the real footage frame for `read_file` inspection!
+  4. `qc-draft`         : Audits an exported CapCut `draft_info.json` against `analysis_*.json` (mid-sentence cuts,
+                          broken Vietnamese fonts, template geometry, motion alpha, bounds).
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+from typing import Any, Dict, List, Optional
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from hyperframes_library import get_template_meta, instantiate_template, list_templates
+from media_inspector import find_binary
+from motion_renderer import render_hyperframes_mov
+from platform_compat import (
+    get_caedit_data_root,
+    get_capcut_cache_effect_dir,
+    get_hyperframes_library_dir,
+    get_models_dir,
+    get_skills_dir,
+    get_style_profiles_dir,
+)
+from theme_packs import STARTER_PACKS, load_all_theme_packs
+
+
+def _check_font_full_vn(font_path: Path) -> bool:
+    try:
+        from PIL import ImageFont  # type: ignore
+        ft = ImageFont.truetype(str(font_path), 36)
+        m_notdef = bytes(ft.getmask("\u0378"))
+        for ch in ("Đ", "Ơ", "Ư", "Ế", "Ở", "Ự", "ệ", "ở", "ữ"):
+            if bytes(ft.getmask(ch)) == m_notdef:
+                return False
+        return True
+    except Exception:
+        return False
+
+
+def cmd_inspect_catalog(_args: argparse.Namespace) -> None:
+    ws = Path(__file__).resolve().parent.parent
+    try:
+        packs = load_all_theme_packs()
+    except OSError:
+        packs = list(STARTER_PACKS)
+    pack_summary = [
+        {
+            "id": p.get("id"),
+            "name": p.get("name"),
+            "target_modes": p.get("target_modes"),
+            "transitions": p.get("transitions"),
+            "copywriting_vibe": p.get("copywriting_vibe"),
+        }
+        for p in packs
+    ]
+
+    # Curated asset library (prefer unified Documents/CAedit_Data/Style_Profiles, fallback to legacy Application Support)
+    shared_lib = get_style_profiles_dir() / "caedit_asset_library.json"
+    legacy_lib = Path.home() / "Library" / "Application Support" / "CAedit" / "Style_Profiles" / "caedit_asset_library.json"
+    app_lib = shared_lib if shared_lib.is_file() else legacy_lib
+    lib_items: Dict[str, List[str]] = {"text_template": [], "text_style": [], "sfx": [], "transition": [], "video_effect": []}
+    if app_lib.is_file():
+        try:
+            ldata = json.loads(app_lib.read_text(encoding="utf-8"))
+            for it in ldata.get("items") or []:
+                if not it.get("enabled", True):
+                    continue
+                k = str(it.get("kind") or "")
+                sub = str(it.get("subtype") or "")
+                nm = str(it.get("name") or "")
+                if k == "text" and sub in ("text_template", "text_style"):
+                    lib_items[sub].append(nm)
+                elif k in lib_items:
+                    lib_items[k].append(nm)
+        except Exception:
+            pass
+
+    # Verified FULL_VN cached CapCut fonts
+    vn_fonts: List[Dict[str, str]] = []
+    eff_dir = get_capcut_cache_effect_dir()
+    if eff_dir.is_dir():
+        try:
+            from PIL import ImageFont  # type: ignore
+        except Exception:
+            ImageFont = None  # type: ignore
+        seen_eids = set()
+        for ext in ("*.ttf", "*.otf"):
+            for fp in sorted(eff_dir.rglob(ext)):
+                if "_tmp" in str(fp):
+                    continue
+                eid = fp.parent.parent.name
+                if eid in seen_eids:
+                    continue
+                if _check_font_full_vn(fp):
+                    seen_eids.add(eid)
+                    fam = fp.stem
+                    if ImageFont is not None:
+                        try:
+                            fn, st = ImageFont.truetype(str(fp), 24).getname()
+                            fam = f"{fn} {st}".strip() if st and st.lower() != "regular" else fn
+                        except Exception:
+                            pass
+                    vn_fonts.append({"name": fam, "effect_id": eid, "file": fp.name, "source": "capcut_cache"})
+
+    # Also include installed User System Fonts (e.g. iCiel Panton Vietnamese in ~/Library/Fonts)
+    user_fonts_dir = Path.home() / "Library" / "Fonts"
+    if user_fonts_dir.is_dir():
+        try:
+            from PIL import ImageFont  # type: ignore
+        except Exception:
+            ImageFont = None  # type: ignore
+        for ext in ("*.otf", "*.ttf"):
+            for fp in sorted(user_fonts_dir.glob(ext)):
+                if _check_font_full_vn(fp):
+                    fam = fp.stem
+                    if ImageFont is not None:
+                        try:
+                            fn, st = ImageFont.truetype(str(fp), 24).getname()
+                            fam = f"{fn} {st}".strip() if st and st.lower() != "regular" else fn
+                        except Exception:
+                            pass
+                    vn_fonts.append({"name": fam, "effect_id": "", "file": fp.name, "path": str(fp), "source": "system_font"})
+
+    # Cached CapCut transitions & SFX catalog
+    cat_path = ws / "Workspace" / "Shared_Assets" / "capcut_catalog.json"
+    transitions: List[str] = []
+    if cat_path.is_file():
+        try:
+            cd = json.loads(cat_path.read_text(encoding="utf-8"))
+            transitions = sorted(
+                str(t.get("name") or "")
+                for t in (cd.get("transitions") or [])
+                if t.get("name")
+            )
+        except Exception:
+            pass
+
+    hf_bin = ws / "Workspace" / "Tools" / "hyperframes" / "node_modules" / ".bin" / "hyperframes"
+    gsap_js = ws / "Workspace" / "Tools" / "hyperframes" / "node_modules" / "gsap" / "dist" / "gsap.min.js"
+    hf_templates = list_templates()
+
+    out = {
+        "caedit_data_dir": str(get_caedit_data_root()),
+        "models_dir": str(get_models_dir()),
+        "hyperframes_library_dir": str(get_hyperframes_library_dir()),
+        "skills_dir": str(get_skills_dir()),
+        "hyperframes_ready": hf_bin.is_file(),
+        "hyperframes_bin": str(hf_bin),
+        "local_gsap_js": str(gsap_js) if gsap_js.is_file() else "",
+        "hyperframes_template_count": len(hf_templates),
+        "hyperframes_templates": [
+            {
+                "id": t.get("id"),
+                "name": t.get("name"),
+                "aspect": t.get("aspect"),
+                "category": t.get("category"),
+                "tags": t.get("tags"),
+            }
+            for t in hf_templates
+        ],
+        "theme_packs": pack_summary,
+        "curated_assets": lib_items,
+        "verified_full_vn_fonts": vn_fonts,
+        "cached_capcut_transitions": transitions,
+        "auto_pullable_pro_transitions": [
+            "film_blur", "film_flash", "lumin_flash", "zoom_switch", "glide_fade",
+            "fast_swipe", "cluster_wipe", "color_wipe", "glitch_shift", "subtle_shake",
+            "spin_shift", "film_flare", "pull_in", "mix", "black_fade",
+        ],
+    }
+    print(json.dumps(out, ensure_ascii=False, indent=2))
+
+
+def cmd_extract_frame(args: argparse.Namespace) -> None:
+    ffmpeg_bin = find_binary("ffmpeg") or "/opt/homebrew/bin/ffmpeg"
+    vid = Path(args.video)
+    out_png = Path(args.out)
+    out_png.parent.mkdir(parents=True, exist_ok=True)
+    if not vid.is_file():
+        print(f"[ERROR] Video not found: {vid}", file=sys.stderr)
+        sys.exit(1)
+
+    cmd = [
+        ffmpeg_bin, "-y", "-v", "error",
+        "-ss", f"{max(0.0, float(args.sec)):.3f}",
+        "-i", str(vid),
+        "-frames:v", "1",
+        "-vf", "scale='min(1280,iw)':-2",
+        str(out_png),
+    ]
+    proc = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    if proc.returncode != 0 or not out_png.is_file():
+        print(f"[ERROR] FFmpeg extract failed: {proc.stderr.decode(errors='ignore')}", file=sys.stderr)
+        sys.exit(2)
+
+    if args.grid:
+        try:
+            from PIL import Image, ImageDraw  # type: ignore
+            im = Image.open(out_png).convert("RGBA")
+            w, h = im.size
+            ov = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+            dr = ImageDraw.Draw(ov, "RGBA")
+            cyan = (0, 229, 255, 130)
+            label_bg = (0, 0, 0, 170)
+            # Draw CapCut Y lines (+0.6, 0.0, -0.6) and X lines (-0.6, 0.0, +0.6)
+            for y_val in (0.6, 0.0, -0.6):
+                py = int(round(h * (0.5 - y_val * 0.5)))
+                dr.line([(0, py), (w, py)], fill=cyan, width=2)
+                dr.rectangle([6, max(4, py - 14), 76, py + 4], fill=label_bg)
+                dr.text((10, max(5, py - 13)), f"y={y_val:+.1f}", fill=(0, 229, 255, 255))
+            for x_val in (-0.6, 0.0, 0.6):
+                px = int(round(w * (0.5 + x_val * 0.5)))
+                dr.line([(px, 0), (px, h)], fill=cyan, width=2)
+                dr.rectangle([max(4, px - 28), 6, min(w - 4, px + 34), 24], fill=label_bg)
+                dr.text((max(8, px - 24), 8), f"x={x_val:+.1f}", fill=(0, 229, 255, 255))
+            combined = Image.alpha_composite(im, ov).convert("RGB")
+            combined.save(out_png)
+        except Exception as exc:
+            print(f"[WARN] Grid overlay skipped: {exc}", file=sys.stderr)
+
+    print(f"[OK] Extracted frame -> {out_png}")
+
+
+def cmd_render_hyperframe(args: argparse.Namespace) -> None:
+    html_src = Path(args.html)
+    out_mov = Path(args.out)
+    res = render_hyperframes_mov(
+        html_source=html_src,
+        out_mov=out_mov,
+        fps=int(args.fps),
+        progress_cb=lambda m: print(f"[HyperFrames] {m}", file=sys.stderr),
+    )
+    if res is None or not res.is_file():
+        print("[ERROR] HyperFrames render failed.", file=sys.stderr)
+        sys.exit(2)
+
+    ffprobe_bin = find_binary("ffprobe") or "/opt/homebrew/bin/ffprobe"
+    ffmpeg_bin = find_binary("ffmpeg") or "/opt/homebrew/bin/ffmpeg"
+    probe_out = subprocess.check_output(
+        [ffprobe_bin, "-v", "error", "-select_streams", "v:0",
+         "-show_entries", "stream=codec_name,pix_fmt,width,height,duration",
+         "-of", "json", str(res)],
+        text=True,
+    )
+    info = (json.loads(probe_out).get("streams") or [{}])[0]
+    dur_s = float(info.get("duration") or 2.0)
+
+    preview_path: Optional[Path] = None
+    if args.preview_png:
+        preview_path = Path(args.preview_png)
+        preview_path.parent.mkdir(parents=True, exist_ok=True)
+        sample_t = round(dur_s * float(args.preview_ratio), 3)
+        ov_png = preview_path.parent / f"._ov_{preview_path.name}"
+        subprocess.run(
+            [ffmpeg_bin, "-y", "-v", "error", "-ss", str(sample_t), "-i", str(res), "-frames:v", "1", str(ov_png)],
+            check=False,
+        )
+        if ov_png.is_file():
+            try:
+                from PIL import Image  # type: ignore
+                ov_im = Image.open(ov_png).convert("RGBA")
+                if args.bg_video and Path(args.bg_video).is_file():
+                    bg_png = preview_path.parent / f"._bg_{preview_path.name}"
+                    subprocess.run(
+                        [ffmpeg_bin, "-y", "-v", "error", "-ss", f"{float(args.bg_sec):.3f}",
+                         "-i", str(args.bg_video), "-frames:v", "1", str(bg_png)],
+                        check=False,
+                    )
+                    if bg_png.is_file():
+                        bg_im = Image.open(bg_png).convert("RGBA").resize(ov_im.size, Image.Resampling.LANCZOS)
+                        bg_png.unlink(missing_ok=True)
+                    else:
+                        bg_im = Image.new("RGBA", ov_im.size, (18, 22, 30, 255))
+                else:
+                    # Subtle dark studio grid background to inspect transparency cleanly
+                    bg_im = Image.new("RGBA", ov_im.size, (22, 26, 34, 255))
+                comp = Image.alpha_composite(bg_im, ov_im).convert("RGB")
+                comp.thumbnail((1280, 1280))
+                comp.save(preview_path, quality=92)
+                ov_png.unlink(missing_ok=True)
+            except Exception as exc:
+                print(f"[WARN] Preview composite failed: {exc}", file=sys.stderr)
+
+    result_obj = {
+        "ok": True,
+        "mov_path": str(res),
+        "codec": info.get("codec_name"),
+        "pix_fmt": info.get("pix_fmt"),
+        "width": info.get("width"),
+        "height": info.get("height"),
+        "duration_s": round(dur_s, 2),
+        "has_alpha": "a" in str(info.get("pix_fmt") or ""),
+        "preview_png": str(preview_path) if (preview_path and preview_path.is_file()) else None,
+    }
+    print(json.dumps(result_obj, ensure_ascii=False, indent=2))
+
+
+def cmd_list_templates(args: argparse.Namespace) -> None:
+    items = list_templates(
+        aspect=args.aspect or "",
+        tag=args.tag or "",
+        category=args.category or "",
+        query=args.query or "",
+    )
+    if not args.verbose:
+        items = [
+            {
+                "id": t.get("id"),
+                "name": t.get("name"),
+                "aspect": t.get("aspect"),
+                "size": f"{t.get('width')}x{t.get('height')}",
+                "default_duration": t.get("default_duration"),
+                "category": t.get("category"),
+                "tags": t.get("tags"),
+                "when_to_use": t.get("when_to_use"),
+                "variables": list((t.get("variables") or {}).keys()),
+            }
+            for t in items
+        ]
+    print(json.dumps({"count": len(items), "templates": items}, ensure_ascii=False, indent=2))
+
+
+def cmd_use_template(args: argparse.Namespace) -> None:
+    variables: Dict[str, Any] = {}
+    if args.vars_file:
+        variables.update(json.loads(Path(args.vars_file).read_text(encoding="utf-8")))
+    if args.vars:
+        variables.update(json.loads(args.vars))
+
+    work_dir = Path(args.work_dir)
+    out_html = instantiate_template(args.id, variables, work_dir)
+    meta = get_template_meta(args.id) or {}
+
+    if args.out:
+        render_ns = argparse.Namespace(
+            html=str(work_dir),
+            out=args.out,
+            fps=args.fps,
+            bg_video=args.bg_video,
+            bg_sec=args.bg_sec,
+            preview_png=args.preview_png,
+            preview_ratio=args.preview_ratio,
+        )
+        cmd_render_hyperframe(render_ns)
+        return
+
+    print(json.dumps({
+        "ok": True,
+        "template_id": args.id,
+        "aspect": meta.get("aspect"),
+        "width": meta.get("width"),
+        "height": meta.get("height"),
+        "work_dir": str(work_dir),
+        "html_path": str(out_html),
+    }, ensure_ascii=False, indent=2))
+
+
+def cmd_qc_draft(args: argparse.Namespace) -> None:
+    draft_dir = Path(args.draft)
+    di_path = draft_dir / "draft_info.json"
+    if not di_path.is_file():
+        print(f"[ERROR] draft_info.json not found in {draft_dir}", file=sys.stderr)
+        sys.exit(1)
+    d = json.loads(di_path.read_text(encoding="utf-8"))
+    mats = d.get("materials") or {}
+    v_by_id = {v["id"]: v for v in mats.get("videos") or []}
+    tx_by_id = {t["id"]: t for t in mats.get("texts") or []}
+    tt_by_id = {t["id"]: t for t in mats.get("text_templates") or []}
+    tr_by_id = {t["id"]: t for t in mats.get("transitions") or []}
+
+    analysis_by_name: Dict[str, Dict[str, Any]] = {}
+    if args.analysis and Path(args.analysis).is_file():
+        ad = json.loads(Path(args.analysis).read_text(encoding="utf-8"))
+        for cl in ad.get("clips") or []:
+            fp = cl.get("file_path") or (cl.get("metadata") or {}).get("path") or ""
+            if fp:
+                analysis_by_name[Path(fp).name] = cl
+
+    warnings: List[str] = []
+    aroll_count = 0
+    broll_count = 0
+    motion_count = 0
+    text_count = 0
+    transition_count = 0
+
+    aroll_windows: List[tuple] = []
+    aroll_trans_cuts: List[tuple] = []
+    broll_windows: List[tuple] = []
+    video_end_s = 0.0
+
+    for ti, tr in enumerate(d.get("tracks") or []):
+        ttype = tr.get("type")
+        segs = tr.get("segments") or []
+        if ttype == "video":
+            if ti == 0:
+                aroll_count = len(segs)
+                for si, seg in enumerate(segs):
+                    v = v_by_id.get(seg.get("material_id"), {})
+                    fn = Path(str(v.get("path") or "")).name
+                    st = seg.get("source_timerange") or {}
+                    tt = seg.get("target_timerange") or {}
+                    tl0 = int(tt.get("start", 0)) / 1e6
+                    tl1 = (int(tt.get("start", 0)) + int(tt.get("duration", 0))) / 1e6
+                    video_end_s = max(video_end_s, tl1)
+                    aroll_windows.append((tl0, tl1, fn))
+                    in_ms = int(st.get("start", 0)) // 1000
+                    out_ms = (int(st.get("start", 0)) + int(st.get("duration", 0))) // 1000
+                    if (tl1 - tl0) < 0.95:
+                        warnings.append(f"A-Roll[{si}] {fn}: đoạn quá ngắn ({tl1-tl0:.2f}s) dễ nghe bị cụt nhịp")
+                    for r in seg.get("extra_material_refs") or []:
+                        if r in tr_by_id:
+                            transition_count += 1
+                            aroll_trans_cuts.append((tl1, tr_by_id[r].get("name", "transition"), si))
+                    cl = analysis_by_name.get(fn)
+                    if cl:
+                        for sp in cl.get("speech_segments") or []:
+                            if str(sp.get("take_status") or "KEEP").upper() == "DROP_BAD_TAKE":
+                                continue
+                            s0, s1 = int(sp["start_ms"]), int(sp["end_ms"])
+                            if s1 > in_ms and s0 < out_ms:
+                                if s0 < in_ms - 180:
+                                    for w in sp.get("words") or []:
+                                        if isinstance(w, (list, tuple)) and len(w) >= 3 and int(w[0]) + 40 < in_ms < int(w[1]) - 40:
+                                            warnings.append(f"A-Roll[{si}] {fn}: in_ms={in_ms} cắt ngang từ '{w[2]}' ({w[0]}..{w[1]})")
+                                if s1 > out_ms + 180:
+                                    for w in sp.get("words") or []:
+                                        if isinstance(w, (list, tuple)) and len(w) >= 3 and int(w[0]) + 40 < out_ms < int(w[1]) - 40:
+                                            warnings.append(f"A-Roll[{si}] {fn}: out_ms={out_ms} cắt ngang từ '{w[2]}' ({w[0]}..{w[1]})")
+            else:
+                for seg in segs:
+                    v = v_by_id.get(seg.get("material_id"), {})
+                    vp = Path(str(v.get("path") or ""))
+                    tt = seg.get("target_timerange") or {}
+                    b0 = int(tt.get("start", 0)) / 1e6
+                    b1 = (int(tt.get("start", 0)) + int(tt.get("duration", 0))) / 1e6
+                    video_end_s = max(video_end_s, b1)
+                    if vp.suffix.lower() in (".mov", ".webm") and ("motion_" in vp.name or "hf_" in vp.name or "hyperframe" in str(vp).lower()):
+                        motion_count += 1
+                        if not vp.is_file():
+                            warnings.append(f"Motion overlay missing on disk: {vp}")
+                    else:
+                        broll_count += 1
+                        broll_windows.append((b0, b1, vp.name))
+        elif ttype == "text":
+            for seg in segs:
+                text_count += 1
+                tt_tr = seg.get("target_timerange") or {}
+                t0 = int(tt_tr.get("start", 0)) / 1e6
+                t1 = (int(tt_tr.get("start", 0)) + int(tt_tr.get("duration", 0))) / 1e6
+                mid = seg.get("material_id")
+                label_txt = ""
+                if mid in tt_by_id:
+                    tt = tt_by_id[mid]
+                    r0 = (tt.get("text_info_resources") or [{}])[0]
+                    tm_c = tx_by_id.get(r0.get("text_material_id"), {})
+                    label_txt = json.loads(tm_c.get("content", "{}")).get("text", "")
+                    if tt.get("effect_id") == "7535788909922405693":
+                        nt = tt.get("non_text_info_resources") or []
+                        if len(nt) >= 3:
+                            ow1 = float(nt[1].get("attach_info", {}).get("original_size_width") or 0)
+                            pts1 = nt[1].get("shape_param", {}).get("points") or []
+                            if len(pts1) >= 4 and abs((pts1[2] - pts1[0]) - ow1) > 4.0:
+                                warnings.append(f"Title Here shape_param.points mismatch ({pts1[2]-pts1[0]:.1f} vs {ow1:.1f})")
+                elif mid in tx_by_id:
+                    tm = tx_by_id[mid]
+                    label_txt = json.loads(tm.get("content", "{}")).get("text", "")
+                    fp = str(tm.get("font_path") or "")
+                    if fp and Path(fp).is_file() and not _check_font_full_vn(Path(fp)):
+                        warnings.append(f"Text '{label_txt}' dùng font lỗi dấu tiếng Việt: {Path(fp).name}")
+                if video_end_s > 0 and t1 > video_end_s + 0.12:
+                    warnings.append(f"Text '{label_txt}' ({t0:.2f}..{t1:.2f}s) vượt quá khung hình video cuối ({video_end_s:.2f}s -> màn đen!)")
+                for t_cut, tr_name, _ in aroll_trans_cuts:
+                    if t0 < t_cut - 0.15 and t1 > t_cut + 0.25:
+                        warnings.append(f"Text '{label_txt}' ({t0:.2f}..{t1:.2f}s) tràn qua điểm chuyển cảnh '{tr_name}' @ {t_cut:.2f}s")
+
+    # Flag hidden A-Roll transitions under B-Roll so the Director decides intentionally (either remove hidden transition+SFX or adjust B-Roll!)
+    for t_cut, tr_name, a_idx in aroll_trans_cuts:
+        for b0, b1, bname in broll_windows:
+            if b0 <= t_cut + 0.35 and b1 >= t_cut - 0.35:
+                warnings.append(
+                    f"B-Roll {bname} ({b0:.2f}..{b1:.2f}s) đang phủ lên điểm chuyển cảnh '{tr_name}' của A-Roll[{a_idx}] @ {t_cut:.2f}s "
+                    f"-> Đạo diễn tự chọn: bỏ transition/SFX bị che dưới A-Roll (giữ B-Roll phủ mạch) HOẶC dịch B-Roll nếu muốn thấy chuyển cảnh."
+                )
+
+    report = {
+        "draft_name": draft_dir.name,
+        "duration_s": round(float(d.get("duration") or 0) / 1e6, 2),
+        "canvas": d.get("canvas_config"),
+        "counts": {
+            "a_roll": aroll_count,
+            "b_roll": broll_count,
+            "motion_overlays": motion_count,
+            "texts": text_count,
+            "transitions": transition_count,
+        },
+        "warnings": warnings,
+        "qc_passed": len(warnings) == 0,
+    }
+    print(json.dumps(report, ensure_ascii=False, indent=2))
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="CAedit Agent Director Toolkit CLI")
+    sub = parser.add_subparsers(dest="cmd", required=True)
+
+    sub.add_parser("inspect-catalog", help="List verified Theme Packs, Templates, FULL_VN Fonts, Transitions & HyperFrames status")
+
+    p_fr = sub.add_parser("extract-frame", help="Extract crisp video frame with CapCut X/Y coordinate grid")
+    p_fr.add_argument("--video", required=True)
+    p_fr.add_argument("--sec", type=float, required=True)
+    p_fr.add_argument("--out", required=True)
+    p_fr.add_argument("--no-grid", dest="grid", action="store_false", default=True)
+
+    p_hf = sub.add_parser("render-hyperframe", help="Compile HyperFrames HTML -> transparent ProRes 4444 .mov + visual QC composite PNG")
+    p_hf.add_argument("--html", required=True, help="HyperFrames composition folder or .html file")
+    p_hf.add_argument("--out", required=True, help="Output transparent ProRes 4444 .mov path")
+    p_hf.add_argument("--fps", type=int, default=30)
+    p_hf.add_argument("--bg-video", default="", help="Optional video clip to composite preview PNG over")
+    p_hf.add_argument("--bg-sec", type=float, default=0.0, help="Timestamp in --bg-video for preview frame")
+    p_hf.add_argument("--preview-png", default="", help="Output Visual QC composite PNG path")
+    p_hf.add_argument("--preview-ratio", type=float, default=0.45, help="Fraction of motion duration to snapshot (default 0.45)")
+
+    p_lt = sub.add_parser("list-templates", help="Search & list tagged HyperFrames motion graphic templates")
+    p_lt.add_argument("--aspect", default="", help="Filter by aspect ratio (16:9 or 9:16)")
+    p_lt.add_argument("--tag", default="", help="Filter by tag (e.g. audio_test, benchmark, spec, callout, tiktok, youtube)")
+    p_lt.add_argument("--category", default="", help="Filter by category (chapter, specs, callout, audio_test, comparison, benchmark, verdict, hook)")
+    p_lt.add_argument("--query", default="", help="Free-text search across names, tags, and descriptions")
+    p_lt.add_argument("--verbose", action="store_true", help="Include full variable schemas and defaults")
+
+    p_ut = sub.add_parser("use-template", help="Instantiate a tagged HyperFrames template (and optionally compile to ProRes 4444 .mov)")
+    p_ut.add_argument("--id", required=True, help="Template ID from list-templates (e.g. vv_yt_spec_sidebar)")
+    p_ut.add_argument("--vars", default="", help="JSON object string of template variables")
+    p_ut.add_argument("--vars-file", default="", help="Optional JSON file path of template variables")
+    p_ut.add_argument("--work-dir", required=True, help="Directory to write instantiated index.html + gsap.min.js")
+    p_ut.add_argument("--out", default="", help="Optional output ProRes 4444 .mov path (triggers immediate render)")
+    p_ut.add_argument("--fps", type=int, default=30)
+    p_ut.add_argument("--bg-video", default="", help="Optional video clip to composite preview PNG over")
+    p_ut.add_argument("--bg-sec", type=float, default=0.0, help="Timestamp in --bg-video for preview frame")
+    p_ut.add_argument("--preview-png", default="", help="Output Visual QC composite PNG path")
+    p_ut.add_argument("--preview-ratio", type=float, default=0.45)
+
+    p_qc = sub.add_parser("qc-draft", help="Audit exported CapCut draft_info.json against analysis_*.json")
+    p_qc.add_argument("--draft", required=True)
+    p_qc.add_argument("--analysis", default="")
+
+    args = parser.parse_args()
+    if args.cmd == "inspect-catalog":
+        cmd_inspect_catalog(args)
+    elif args.cmd == "extract-frame":
+        cmd_extract_frame(args)
+    elif args.cmd == "render-hyperframe":
+        cmd_render_hyperframe(args)
+    elif args.cmd == "list-templates":
+        cmd_list_templates(args)
+    elif args.cmd == "use-template":
+        cmd_use_template(args)
+    elif args.cmd == "qc-draft":
+        cmd_qc_draft(args)
+
+
+if __name__ == "__main__":
+    main()

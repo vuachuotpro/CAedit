@@ -1,0 +1,1441 @@
+{
+  "movie_titles": {
+    "name": "Title EN Movie Titles",
+    "effect_id": "7542738232144842045",
+    "source_project": "1123",
+    "source_canvas": [
+      1080,
+      1920
+    ],
+    "text_template": {
+      "id": "FF2FAC9E-F0F9-4545-B9AB-08067BFB071B",
+      "version": "1.0.0",
+      "effect_id": "7542738232144842045",
+      "resource_id": "7542738232144842045",
+      "third_resource_id": "",
+      "name": "Title EN Movie Titles",
+      "type": "text_template",
+      "sub_type": 0,
+      "path": "/Users/macbookpro-dc9x/Movies/CapCut/User Data/Cache/artistEffect/7542738232144842045/4d4a6bc5e926419b10cedfcf9fc32c22",
+      "category_id": "51077379",
+      "category_name": "Title",
+      "platform": "all",
+      "text_to_audio_ids": [],
+      "source_platform": 1,
+      "resources": [
+        {
+          "panel": "fonts",
+          "path": "/Users/macbookpro-dc9x/Movies/CapCut/User Data/Cache/effect/7535349038271548689/8e96522e1b99f53fa25d38d056a4b6c1/font.ttf",
+          "resource_id": "7535349038271548689",
+          "source_platform": 1
+        },
+        {
+          "panel": "text",
+          "path": "/Users/macbookpro-dc9x/Movies/CapCut/User Data/Cache/effect/6873386301182185986/6a574fce0c4041c452997d059ebe018c",
+          "resource_id": "6873386301182185986",
+          "source_platform": 1
+        },
+        {
+          "panel": "flower",
+          "path": "/Users/macbookpro-dc9x/Movies/CapCut/User Data/Cache/effect/7542738701000969525/34adecd4c4fd29cca0c57f83bf021949",
+          "resource_id": "7542738701000969525",
+          "source_platform": 1
+        }
+      ],
+      "formula_id": "",
+      "text_info_resources": [
+        {
+          "id": "830764DC-5F63-428A-819A-FB0611860952",
+          "attach_info": {
+            "start_time": 0,
+            "duration": 3633333,
+            "original_size_width": 152.5315704345703,
+            "original_size_height": 72.33332824707031,
+            "clip": {
+              "scale": {
+                "x": 3.62266301347553,
+                "y": 4.014723709984706
+              },
+              "rotation": -3.0,
+              "rotation3d": [],
+              "transform": {
+                "x": -14.65346622467041,
+                "y": 0.0
+              },
+              "flip": {
+                "vertical": false,
+                "horizontal": false
+              },
+              "alpha": 1.0
+            }
+          },
+          "text_material_id": "683F1CB3-67E2-4C39-ACB0-42EF6C9EA29F",
+          "extra_material_refs": [
+            "72BF38A8-2616-4ACD-A8AE-8288E10D12E8",
+            "F04C24A6-D43B-4B12-B721-BE8F64146C2C"
+          ],
+          "clip_type": "",
+          "lyric_keyframes": [],
+          "word_index": [],
+          "order_in_layer": 0,
+          "layout_params": "",
+          "capital": ""
+        }
+      ],
+      "non_text_info_resources": [],
+      "check_flag": 7,
+      "text_template_preset_resource_id": "",
+      "is_3d": false,
+      "is_pre_rendered": false,
+      "aigc_type": "none",
+      "text_template_resource_type": "text_template",
+      "aigc_config": {
+        "prompt": "",
+        "seed": 0,
+        "model": "",
+        "font_item": {
+          "id": "FDCE4A6D-5669-494F-94BD-5E0E102E3902",
+          "resource_id": "",
+          "third_resource_id": "",
+          "category_id": "",
+          "category_name": "",
+          "source_platform": 0,
+          "path": "",
+          "effect_id": "",
+          "title": "",
+          "team_id": "",
+          "file_uri": "",
+          "request_id": ""
+        }
+      },
+      "request_id": "202611231145521BE1FCC9AA318AD93D72",
+      "origin_word_info": {
+        "text": "",
+        "start_time": 0,
+        "end_time": 0,
+        "words": [],
+        "keyword_ranges": []
+      },
+      "current_word_info": {
+        "text": "",
+        "start_time": 0,
+        "end_time": 0,
+        "words": [],
+        "keyword_ranges": []
+      },
+      "is_dynamic_build": false,
+      "is_ai_emoji": false,
+      "is_lyric_effect": false,
+      "lyric_group_id": "",
+      "merge_content": "",
+      "is_uneven_animation": false,
+      "material_text_ranges": [],
+      "ai_emoji_config": null,
+      "preview_time": 0.1,
+      "render_mode": 0,
+      "ai_generate_task_info": {
+        "effect_id": "",
+        "resource_id": "",
+        "bind_segment_id": "",
+        "request_id": "",
+        "interaction_type": -1,
+        "path": "",
+        "time_range": null,
+        "apply_time_range": null
+      }
+    },
+    "text_material": {
+      "recognize_task_id": "",
+      "id": "683F1CB3-67E2-4C39-ACB0-42EF6C9EA29F",
+      "name": "393EBFF6-9C3E-4b44-9326-CC501340A270",
+      "recognize_text": "",
+      "recognize_model": "",
+      "punc_model": "",
+      "type": "text",
+      "content": "{\"styles\":[{\"range\":[0,32],\"fill\":{\"content\":{\"solid\":{\"color\":[0.94901961088180542,0.94901961088180542,0.901960790157318]},\"render_type\":\"solid\"}},\"italic\":true,\"effectStyle\":{\"path\":\"/Users/macbookpro-dc9x/Movies/CapCut/User Data/Cache/effect/7542738701000969525/34adecd4c4fd29cca0c57f83bf021949\",\"id\":\"7542738701000969525\"},\"size\":8,\"font\":{\"path\":\"/Users/macbookpro-dc9x/Movies/CapCut/User Data/Cache/effect/7182504807289065985/0a5333de6f4d592cb2d2390d68b31efb/Oswald-Bold.ttf\",\"id\":\"7182504807289065985\"}}],\"text\":\"Máy cạo râu 2 CỦ\\ncó gì khác bọt?\"}",
+      "base_content": "",
+      "words": {
+        "start_time": [],
+        "end_time": [],
+        "text": []
+      },
+      "current_words": {
+        "start_time": [],
+        "end_time": [],
+        "text": []
+      },
+      "global_alpha": 1.0,
+      "combo_info": {
+        "text_templates": []
+      },
+      "caption_template_info": {
+        "resource_id": "",
+        "third_resource_id": "",
+        "resource_name": "",
+        "category_id": "",
+        "category_name": "",
+        "effect_id": "",
+        "request_id": "",
+        "path": "",
+        "is_new": false,
+        "source_platform": 0
+      },
+      "layer_weight": 1,
+      "letter_spacing": -0.05,
+      "text_curve": null,
+      "text_loop_on_path": false,
+      "offset_on_path": 0.0,
+      "enable_path_typesetting": false,
+      "text_exceeds_path_process_type": 0,
+      "text_typesetting_paths": null,
+      "text_typesetting_paths_file": "",
+      "text_typesetting_path_index": 0,
+      "line_spacing": -0.23,
+      "has_shadow": false,
+      "shadow_color": "",
+      "shadow_alpha": 0.0,
+      "shadow_smoothing": 0.0,
+      "shadow_distance": 5.0,
+      "shadow_point": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "shadow_angle": -45.0,
+      "shadow_thickness_projection_enable": false,
+      "shadow_thickness_projection_angle": 0.0,
+      "shadow_thickness_projection_distance": 0.0,
+      "border_alpha": 0.0,
+      "border_color": "",
+      "border_width": 0.0,
+      "border_mode": 0,
+      "style_name": "",
+      "text_color": "#f2f2e6ff",
+      "text_alpha": 1.0,
+      "font_name": "",
+      "font_title": "none",
+      "font_size": 8.0,
+      "font_path": "/Users/macbookpro-dc9x/Movies/CapCut/User Data/Cache/effect/7182504807289065985/0a5333de6f4d592cb2d2390d68b31efb/Oswald-Bold.ttf",
+      "font_id": "",
+      "font_resource_id": "7182504807289065985",
+      "initial_scale": 1.0,
+      "font_url": "",
+      "typesetting": 0,
+      "alignment": 1,
+      "line_feed": 1,
+      "use_effect_default_color": true,
+      "is_rich_text": false,
+      "shape_clip_x": false,
+      "shape_clip_y": false,
+      "ktv_color": "",
+      "text_to_audio_ids": [],
+      "bold_width": 0.008,
+      "italic_degree": 10,
+      "underline": false,
+      "underline_width": 0.05,
+      "underline_offset": 0.22,
+      "sub_type": 0,
+      "check_flag": 47,
+      "text_size": 30,
+      "font_category_name": "",
+      "font_source_platform": 0,
+      "font_third_resource_id": "",
+      "font_category_id": "",
+      "add_type": 0,
+      "operation_type": 0,
+      "recognize_type": 0,
+      "fonts": [
+        {
+          "id": "B8A598C7-8A1E-49A3-9719-1A051D429347",
+          "resource_id": "7182504807289065985",
+          "third_resource_id": "",
+          "category_id": "",
+          "category_name": "",
+          "source_platform": 1,
+          "path": "/Users/macbookpro-dc9x/Movies/CapCut/User Data/Cache/effect/7182504807289065985/0a5333de6f4d592cb2d2390d68b31efb/Oswald-Bold.ttf",
+          "effect_id": "7182504807289065985",
+          "title": "Oswald-Bold",
+          "team_id": "",
+          "file_uri": "",
+          "request_id": ""
+        }
+      ],
+      "background_color": "",
+      "background_alpha": 1.0,
+      "background_style": 0,
+      "background_round_radius": 0.0,
+      "background_width": 0.14,
+      "background_height": 0.14,
+      "background_vertical_offset": 0.0,
+      "background_horizontal_offset": 0.0,
+      "background_fill": "",
+      "single_char_bg_enable": false,
+      "single_char_bg_color": "",
+      "single_char_bg_alpha": 1.0,
+      "single_char_bg_round_radius": 0.3,
+      "single_char_bg_width": 0.0,
+      "single_char_bg_height": 0.0,
+      "single_char_bg_vertical_offset": 0.0,
+      "single_char_bg_horizontal_offset": 0.0,
+      "font_team_id": "",
+      "tts_auto_update": false,
+      "text_preset_resource_id": "",
+      "group_id": "",
+      "preset_id": "",
+      "preset_name": "",
+      "preset_category": "",
+      "preset_category_id": "",
+      "preset_index": 0,
+      "preset_has_set_alignment": false,
+      "force_apply_line_max_width": false,
+      "language": "",
+      "relevance_segment": [],
+      "original_size": [],
+      "fixed_width": -1.0,
+      "fixed_height": -1.0,
+      "autoAdaptCanvasEnabled": false,
+      "line_max_width": 0.82,
+      "oneline_cutoff": false,
+      "cutoff_postfix": "",
+      "subtitle_template_original_fontsize": 0.0,
+      "subtitle_keywords": null,
+      "inner_padding": -1.0,
+      "multi_language_current": "none",
+      "source_from": "",
+      "is_lyric_effect": false,
+      "lyric_group_id": "",
+      "lyrics_template": {
+        "resource_id": "",
+        "resource_name": "",
+        "panel": "",
+        "effect_id": "",
+        "path": "",
+        "category_id": "",
+        "category_name": "",
+        "request_id": ""
+      },
+      "is_batch_replace": false,
+      "is_words_linear": false,
+      "ssml_content": "",
+      "subtitle_keywords_config": null,
+      "sub_template_id": -1,
+      "translate_original_text": "",
+      "adjust_params": []
+    },
+    "segment_proto": {
+      "id": "0CCEBC29-E89F-4DB0-B36C-3A7F01C690F3",
+      "source_timerange": null,
+      "target_timerange": {
+        "start": 0,
+        "duration": 3633333
+      },
+      "render_timerange": {
+        "start": 0,
+        "duration": 0
+      },
+      "desc": "",
+      "state": 0,
+      "speed": 1.0,
+      "is_loop": false,
+      "is_tone_modify": false,
+      "reverse": false,
+      "intensifies_audio": false,
+      "cartoon": false,
+      "volume": 1.0,
+      "last_nonzero_volume": 1.0,
+      "clip": {
+        "scale": {
+          "x": 0.778493265969459,
+          "y": 0.778493265969459
+        },
+        "rotation": 0.0,
+        "rotation3d": [],
+        "transform": {
+          "x": 0.0,
+          "y": -0.4970760233918128
+        },
+        "flip": {
+          "vertical": false,
+          "horizontal": false
+        },
+        "alpha": 1.0
+      },
+      "uniform_scale": {
+        "on": true,
+        "value": 1.0
+      },
+      "material_id": "FF2FAC9E-F0F9-4545-B9AB-08067BFB071B",
+      "extra_material_refs": [
+        "F04C24A6-D43B-4B12-B721-BE8F64146C2C",
+        "72BF38A8-2616-4ACD-A8AE-8288E10D12E8"
+      ],
+      "render_index": 14000,
+      "keyframe_refs": [],
+      "enable_lut": false,
+      "enable_adjust": false,
+      "enable_hsl": false,
+      "visible": true,
+      "group_id": "",
+      "enable_color_curves": true,
+      "enable_hsl_curves": true,
+      "track_render_index": 2,
+      "hdr_settings": null,
+      "hdr_vivid_settings": null,
+      "enable_color_wheels": true,
+      "track_attribute": 0,
+      "is_placeholder": false,
+      "template_id": "",
+      "enable_smart_color_adjust": false,
+      "template_scene": "default",
+      "common_keyframes": [],
+      "caption_info": null,
+      "responsive_layout": {
+        "enable": false,
+        "target_follow": "",
+        "size_layout": 0,
+        "horizontal_pos_layout": 0,
+        "vertical_pos_layout": 0
+      },
+      "enable_color_match_adjust": false,
+      "enable_color_correct_adjust": false,
+      "enable_adjust_mask": false,
+      "raw_segment_id": "",
+      "lyric_keyframes": null,
+      "enable_video_mask": true,
+      "digital_human_template_group_id": "",
+      "color_correct_alg_result": "",
+      "source": "segmentsourcenormal",
+      "enable_mask_stroke": false,
+      "enable_mask_shadow": false,
+      "enable_color_adjust_pro": false,
+      "segment_color_tag": "",
+      "lumi_occlusion": null
+    },
+    "extra_materials": [
+      {
+        "material_key": "material_animations",
+        "object": {
+          "id": "F04C24A6-D43B-4B12-B721-BE8F64146C2C",
+          "type": "sticker_animation",
+          "animations": [
+            {
+              "id": "",
+              "type": "in",
+              "start": 0,
+              "duration": 800000,
+              "path": "/Users/macbookpro-dc9x/Movies/CapCut/User Data/Cache/effect/6873386301182185986/6a574fce0c4041c452997d059ebe018c",
+              "platform": "all",
+              "resource_id": "6873386301182185986",
+              "third_resource_id": "",
+              "source_platform": 1,
+              "name": "",
+              "category_id": "",
+              "category_name": "",
+              "panel": "",
+              "material_type": "sticker",
+              "anim_adjust_params": null,
+              "request_id": ""
+            }
+          ],
+          "multi_language_current": "none"
+        }
+      },
+      {
+        "material_key": "effects",
+        "object": {
+          "id": "72BF38A8-2616-4ACD-A8AE-8288E10D12E8",
+          "effect_id": "",
+          "resource_id": "7542738701000969525",
+          "third_resource_id": "",
+          "name": "",
+          "report_name": "",
+          "type": "text_effect",
+          "sub_type": "none",
+          "path": "/Users/macbookpro-dc9x/Movies/CapCut/User Data/Cache/effect/7542738701000969525/34adecd4c4fd29cca0c57f83bf021949",
+          "value": 0.0,
+          "visible": true,
+          "item_effect_type": 0,
+          "category_id": "",
+          "category_name": "",
+          "category_key": "",
+          "sub_category_id": "",
+          "sub_category_name": "",
+          "platform": "all",
+          "apply_target_type": 0,
+          "source_platform": 1,
+          "version": "",
+          "adjust_params": [],
+          "time_range": null,
+          "formula_id": "",
+          "enable_skin_tone_correction": false,
+          "algorithm_artifact_path": "",
+          "intensity_key": "",
+          "face_adjust_params": [],
+          "exclusion_group": [],
+          "panel_id": "",
+          "bloom_params": null,
+          "request_id": "",
+          "color_match_info": null,
+          "multi_language_current": "",
+          "lumi_hub_path": "",
+          "covering_relation_change": 0,
+          "beauty_face_auto_preset_id": "",
+          "beauty_body_auto_preset_id": "",
+          "beauty_face_auto_retouch_info": {
+            "face_id": [],
+            "beauty_face_auto_retouch_id": ""
+          },
+          "smart_color_mode": 0,
+          "is_from_intelligent_quality": false,
+          "transparent_params": "",
+          "is_aigc_filter": false,
+          "aigc_current_artifact_path": ""
+        }
+      }
+    ]
+  },
+  "sparkle_creative": {
+    "name": "Eye Catching EN Sparkle Creative",
+    "effect_id": "7599186972367801653",
+    "source_project": "1123",
+    "source_canvas": [
+      1080,
+      1920
+    ],
+    "text_template": {
+      "id": "4011AFA6-3B55-4E6F-828E-845D18196193",
+      "version": "1.0.0",
+      "effect_id": "7599186972367801653",
+      "resource_id": "7599186972367801653",
+      "third_resource_id": "",
+      "name": "Eye Catching EN Sparkle Creative",
+      "type": "text_template",
+      "sub_type": 0,
+      "path": "/Users/macbookpro-dc9x/Movies/CapCut/User Data/Cache/artistEffect/7599186972367801653/305c2d774c848aeaec38c7575d468c9a",
+      "category_id": "2037708142",
+      "category_name": "Hits",
+      "platform": "all",
+      "text_to_audio_ids": [],
+      "source_platform": 1,
+      "resources": [
+        {
+          "panel": "fonts",
+          "path": "/Users/macbookpro-dc9x/Movies/CapCut/User Data/Cache/effect/7304640983893807618/1947050964fc342067e12153f15ce960/ZY Starry.ttf",
+          "resource_id": "7304640983893807618",
+          "source_platform": 1
+        },
+        {
+          "panel": "text",
+          "path": "/Users/macbookpro-dc9x/Movies/CapCut/User Data/Cache/effect/7535766535105793281/56d02c1fc850b33cbe6ceab1fceacd7d",
+          "resource_id": "7535766535105793281",
+          "source_platform": 1
+        }
+      ],
+      "formula_id": "",
+      "text_info_resources": [
+        {
+          "id": "7860AF19-3C6C-4B77-A307-AF879400C701",
+          "attach_info": {
+            "start_time": 0,
+            "duration": 2499998,
+            "original_size_width": 579.1627807617188,
+            "original_size_height": 96.75750732421875,
+            "clip": {
+              "scale": {
+                "x": 1.0,
+                "y": 1.0
+              },
+              "rotation": 0.0,
+              "rotation3d": [],
+              "transform": {
+                "x": 0.0,
+                "y": 0.0
+              },
+              "flip": {
+                "vertical": false,
+                "horizontal": false
+              },
+              "alpha": 1.0
+            }
+          },
+          "text_material_id": "589EC80B-2FC2-4AEB-AECB-747BF3E547A4",
+          "extra_material_refs": [
+            "2E585F9E-A760-479B-8430-64E81C202984"
+          ],
+          "clip_type": "",
+          "lyric_keyframes": [],
+          "word_index": [],
+          "order_in_layer": 0,
+          "layout_params": "",
+          "capital": ""
+        }
+      ],
+      "non_text_info_resources": [],
+      "check_flag": 7,
+      "text_template_preset_resource_id": "",
+      "is_3d": false,
+      "is_pre_rendered": false,
+      "aigc_type": "none",
+      "text_template_resource_type": "text_template",
+      "aigc_config": {
+        "prompt": "",
+        "seed": 0,
+        "model": "",
+        "font_item": {
+          "id": "FFAB38A8-9CAA-4618-9005-5847F713CFAA",
+          "resource_id": "",
+          "third_resource_id": "",
+          "category_id": "",
+          "category_name": "",
+          "source_platform": 0,
+          "path": "",
+          "effect_id": "",
+          "title": "",
+          "team_id": "",
+          "file_uri": "",
+          "request_id": ""
+        }
+      },
+      "request_id": "20261123114549B6B00959302F49BD5E6B",
+      "origin_word_info": {
+        "text": "",
+        "start_time": 0,
+        "end_time": 0,
+        "words": [],
+        "keyword_ranges": []
+      },
+      "current_word_info": {
+        "text": "",
+        "start_time": 0,
+        "end_time": 0,
+        "words": [],
+        "keyword_ranges": []
+      },
+      "is_dynamic_build": false,
+      "is_ai_emoji": false,
+      "is_lyric_effect": false,
+      "lyric_group_id": "",
+      "merge_content": "",
+      "is_uneven_animation": false,
+      "material_text_ranges": [],
+      "ai_emoji_config": null,
+      "preview_time": 0.1,
+      "render_mode": 0,
+      "ai_generate_task_info": {
+        "effect_id": "",
+        "resource_id": "",
+        "bind_segment_id": "",
+        "request_id": "",
+        "interaction_type": -1,
+        "path": "",
+        "time_range": null,
+        "apply_time_range": null
+      }
+    },
+    "text_material": {
+      "recognize_task_id": "",
+      "id": "589EC80B-2FC2-4AEB-AECB-747BF3E547A4",
+      "name": "8F87C8AC-680D-4b84-874A-20D53DC545F9",
+      "recognize_text": "",
+      "recognize_model": "",
+      "punc_model": "",
+      "type": "text",
+      "content": "{\"styles\":[{\"fill\":{\"content\":{\"solid\":{\"color\":[1,1,1]},\"render_type\":\"solid\"}},\"range\":[0,13],\"strokes\":[{\"width\":0.0599999986588955,\"mode\":0,\"content\":{\"solid\":{\"color\":[0,0,0]},\"render_type\":\"solid\"}}],\"size\":16.586999893188477,\"font\":{\"path\":\"/Users/macbookpro-dc9x/Movies/CapCut/User Data/Cache/effect/7304640983893807618/1947050964fc342067e12153f15ce960/ZY Starry.ttf\",\"id\":\"7304640983893807618\"}}],\"text\":\"FLYCO FS988VN\"}",
+      "base_content": "",
+      "words": {
+        "start_time": [],
+        "end_time": [],
+        "text": []
+      },
+      "current_words": {
+        "start_time": [],
+        "end_time": [],
+        "text": []
+      },
+      "global_alpha": 1.0,
+      "combo_info": {
+        "text_templates": []
+      },
+      "caption_template_info": {
+        "resource_id": "",
+        "third_resource_id": "",
+        "resource_name": "",
+        "category_id": "",
+        "category_name": "",
+        "effect_id": "",
+        "request_id": "",
+        "path": "",
+        "is_new": false,
+        "source_platform": 0
+      },
+      "layer_weight": 1,
+      "letter_spacing": 0.0,
+      "text_curve": null,
+      "text_loop_on_path": false,
+      "offset_on_path": 0.0,
+      "enable_path_typesetting": false,
+      "text_exceeds_path_process_type": 0,
+      "text_typesetting_paths": null,
+      "text_typesetting_paths_file": "",
+      "text_typesetting_path_index": 0,
+      "line_spacing": 0.22,
+      "has_shadow": false,
+      "shadow_color": "#000000",
+      "shadow_alpha": 0.0,
+      "shadow_smoothing": 0.99,
+      "shadow_distance": 8.0,
+      "shadow_point": {
+        "x": 1.0182337649086284,
+        "y": -1.0182337649086284
+      },
+      "shadow_angle": -45.0,
+      "shadow_thickness_projection_enable": false,
+      "shadow_thickness_projection_angle": 0.0,
+      "shadow_thickness_projection_distance": 0.0,
+      "border_alpha": 0.0,
+      "border_color": "#000000",
+      "border_width": 0.05999999865889549,
+      "border_mode": 0,
+      "style_name": "White word black edge",
+      "text_color": "#ffffff",
+      "text_alpha": 1.0,
+      "font_name": "",
+      "font_title": "none",
+      "font_size": 16.586999893188477,
+      "font_path": "",
+      "font_id": "",
+      "font_resource_id": "",
+      "initial_scale": 1.0,
+      "font_url": "",
+      "typesetting": 0,
+      "alignment": 1,
+      "line_feed": 1,
+      "use_effect_default_color": false,
+      "is_rich_text": false,
+      "shape_clip_x": false,
+      "shape_clip_y": false,
+      "ktv_color": "",
+      "text_to_audio_ids": [],
+      "bold_width": 0.008,
+      "italic_degree": 10,
+      "underline": false,
+      "underline_width": 0.05,
+      "underline_offset": 0.22,
+      "sub_type": 0,
+      "check_flag": 15,
+      "text_size": 30,
+      "font_category_name": "",
+      "font_source_platform": 0,
+      "font_third_resource_id": "",
+      "font_category_id": "",
+      "add_type": 0,
+      "operation_type": 0,
+      "recognize_type": 0,
+      "fonts": [
+        {
+          "id": "4F105BDB-BDB1-4753-8F17-81019EA730B3",
+          "resource_id": "7304640983893807618",
+          "third_resource_id": "",
+          "category_id": "",
+          "category_name": "",
+          "source_platform": 1,
+          "path": "/Users/macbookpro-dc9x/Movies/CapCut/User Data/Cache/effect/7304640983893807618/1947050964fc342067e12153f15ce960/ZY Starry.ttf",
+          "effect_id": "",
+          "title": "",
+          "team_id": "",
+          "file_uri": "",
+          "request_id": ""
+        }
+      ],
+      "background_color": "",
+      "background_alpha": 1.0,
+      "background_style": 0,
+      "background_round_radius": 0.0,
+      "background_width": 0.14,
+      "background_height": 0.14,
+      "background_vertical_offset": 0.0,
+      "background_horizontal_offset": 0.0,
+      "background_fill": "",
+      "single_char_bg_enable": false,
+      "single_char_bg_color": "",
+      "single_char_bg_alpha": 1.0,
+      "single_char_bg_round_radius": 0.3,
+      "single_char_bg_width": 0.0,
+      "single_char_bg_height": 0.0,
+      "single_char_bg_vertical_offset": 0.0,
+      "single_char_bg_horizontal_offset": 0.0,
+      "font_team_id": "",
+      "tts_auto_update": false,
+      "text_preset_resource_id": "",
+      "group_id": "",
+      "preset_id": "",
+      "preset_name": "",
+      "preset_category": "",
+      "preset_category_id": "",
+      "preset_index": 0,
+      "preset_has_set_alignment": false,
+      "force_apply_line_max_width": false,
+      "language": "",
+      "relevance_segment": [],
+      "original_size": [],
+      "fixed_width": -1.0,
+      "fixed_height": -1.0,
+      "autoAdaptCanvasEnabled": false,
+      "line_max_width": 0.82,
+      "oneline_cutoff": false,
+      "cutoff_postfix": "",
+      "subtitle_template_original_fontsize": 0.0,
+      "subtitle_keywords": null,
+      "inner_padding": -1.0,
+      "multi_language_current": "none",
+      "source_from": "",
+      "is_lyric_effect": false,
+      "lyric_group_id": "",
+      "lyrics_template": {
+        "resource_id": "",
+        "resource_name": "",
+        "panel": "",
+        "effect_id": "",
+        "path": "",
+        "category_id": "",
+        "category_name": "",
+        "request_id": ""
+      },
+      "is_batch_replace": false,
+      "is_words_linear": false,
+      "ssml_content": "",
+      "subtitle_keywords_config": null,
+      "sub_template_id": -1,
+      "translate_original_text": "",
+      "adjust_params": []
+    },
+    "segment_proto": {
+      "id": "E831C22F-F9EE-4D8C-AEFA-B38CB0C0270C",
+      "source_timerange": null,
+      "target_timerange": {
+        "start": 4333333,
+        "duration": 2500000
+      },
+      "render_timerange": {
+        "start": 0,
+        "duration": 0
+      },
+      "desc": "",
+      "state": 0,
+      "speed": 1.0,
+      "is_loop": false,
+      "is_tone_modify": false,
+      "reverse": false,
+      "intensifies_audio": false,
+      "cartoon": false,
+      "volume": 1.0,
+      "last_nonzero_volume": 1.0,
+      "clip": {
+        "scale": {
+          "x": 0.8712763227597082,
+          "y": 0.8712763227597082
+        },
+        "rotation": 0.0,
+        "rotation3d": [],
+        "transform": {
+          "x": 0.0,
+          "y": -0.6257309941520468
+        },
+        "flip": {
+          "vertical": false,
+          "horizontal": false
+        },
+        "alpha": 1.0
+      },
+      "uniform_scale": {
+        "on": true,
+        "value": 1.0
+      },
+      "material_id": "4011AFA6-3B55-4E6F-828E-845D18196193",
+      "extra_material_refs": [
+        "2E585F9E-A760-479B-8430-64E81C202984"
+      ],
+      "render_index": 14002,
+      "keyframe_refs": [],
+      "enable_lut": false,
+      "enable_adjust": false,
+      "enable_hsl": false,
+      "visible": true,
+      "group_id": "",
+      "enable_color_curves": true,
+      "enable_hsl_curves": true,
+      "track_render_index": 2,
+      "hdr_settings": null,
+      "hdr_vivid_settings": null,
+      "enable_color_wheels": true,
+      "track_attribute": 0,
+      "is_placeholder": false,
+      "template_id": "",
+      "enable_smart_color_adjust": false,
+      "template_scene": "default",
+      "common_keyframes": [],
+      "caption_info": null,
+      "responsive_layout": {
+        "enable": false,
+        "target_follow": "",
+        "size_layout": 0,
+        "horizontal_pos_layout": 0,
+        "vertical_pos_layout": 0
+      },
+      "enable_color_match_adjust": false,
+      "enable_color_correct_adjust": false,
+      "enable_adjust_mask": false,
+      "raw_segment_id": "",
+      "lyric_keyframes": null,
+      "enable_video_mask": true,
+      "digital_human_template_group_id": "",
+      "color_correct_alg_result": "",
+      "source": "segmentsourcenormal",
+      "enable_mask_stroke": false,
+      "enable_mask_shadow": false,
+      "enable_color_adjust_pro": false,
+      "segment_color_tag": "",
+      "lumi_occlusion": null
+    },
+    "extra_materials": [
+      {
+        "material_key": "material_animations",
+        "object": {
+          "id": "2E585F9E-A760-479B-8430-64E81C202984",
+          "type": "sticker_animation",
+          "animations": [
+            {
+              "id": "",
+              "type": "in",
+              "start": 0,
+              "duration": 2033332,
+              "path": "/Users/macbookpro-dc9x/Movies/CapCut/User Data/Cache/effect/7535766535105793281/56d02c1fc850b33cbe6ceab1fceacd7d",
+              "platform": "all",
+              "resource_id": "7535766535105793281",
+              "third_resource_id": "",
+              "source_platform": 1,
+              "name": "",
+              "category_id": "",
+              "category_name": "",
+              "panel": "",
+              "material_type": "sticker",
+              "anim_adjust_params": null,
+              "request_id": ""
+            }
+          ],
+          "multi_language_current": "none"
+        }
+      }
+    ]
+  },
+  "creative_titles": {
+    "name": "TITLE SIMPLE EN - CREATIVE TITLES",
+    "effect_id": "7543513279239310653",
+    "source_project": "1126",
+    "source_canvas": [
+      1080,
+      1920
+    ],
+    "text_template": {
+      "id": "03F9AB8D-5502-46F6-B3D6-1EA094D8E3A3",
+      "version": "1.0.0",
+      "effect_id": "7543513279239310653",
+      "resource_id": "7543513279239310653",
+      "third_resource_id": "",
+      "name": "TITLE SIMPLE EN - CREATIVE TITLES",
+      "type": "text_template",
+      "sub_type": 0,
+      "path": "/Users/macbookpro-dc9x/Movies/CapCut/User Data/Cache/artistEffect/7543513279239310653/384b32e93a408ca12f1f9c265378c88e",
+      "category_id": "51077379",
+      "category_name": "Title",
+      "platform": "all",
+      "text_to_audio_ids": [],
+      "source_platform": 1,
+      "resources": [
+        {
+          "panel": "fonts",
+          "path": "/Users/macbookpro-dc9x/Movies/CapCut/User Data/Cache/effect/7462281584457125126/6667874da3a7ce4e77b7c2fed5055c3a/font.ttf",
+          "resource_id": "7462281584457125126",
+          "source_platform": 1
+        },
+        {
+          "panel": "text",
+          "path": "/Users/macbookpro-dc9x/Movies/CapCut/User Data/Cache/effect/7149113228788765186/8c4b711fc99437b6b4aebf575ca3e552",
+          "resource_id": "7149113228788765186",
+          "source_platform": 1
+        },
+        {
+          "panel": "default",
+          "path": "/Users/macbookpro-dc9x/Movies/CapCut/User Data/Cache/artistEffect/7426150893835291911/2e945f135dfcab0ba8ae03a3b7b46e94",
+          "resource_id": "7426150893835291911",
+          "source_platform": 1
+        },
+        {
+          "panel": "sticker",
+          "path": "/Users/macbookpro-dc9x/Movies/CapCut/User Data/Cache/effect/7428457240924916997/099e15aa3f318f66da1ba940bdb63066",
+          "resource_id": "7428457240924916997",
+          "source_platform": 1
+        }
+      ],
+      "formula_id": "",
+      "text_info_resources": [
+        {
+          "id": "44EE8950-64FD-4301-9916-CADCF48980C0",
+          "attach_info": {
+            "start_time": 0,
+            "duration": 3000000,
+            "original_size_width": 358.375,
+            "original_size_height": 190.0625,
+            "clip": {
+              "scale": {
+                "x": 1.5955097675323486,
+                "y": 1.5955114364624023
+              },
+              "rotation": 0.0,
+              "rotation3d": [],
+              "transform": {
+                "x": 0.0,
+                "y": 0.0
+              },
+              "flip": {
+                "vertical": false,
+                "horizontal": false
+              },
+              "alpha": 1.0
+            }
+          },
+          "text_material_id": "CE2F9226-8C29-4AA7-B032-056B3443A79E",
+          "extra_material_refs": [
+            "87C97A17-74CC-4C36-8C7E-B808BCC6D32E"
+          ],
+          "clip_type": "",
+          "lyric_keyframes": [],
+          "word_index": [],
+          "order_in_layer": 0,
+          "layout_params": "",
+          "capital": ""
+        }
+      ],
+      "non_text_info_resources": [
+        {
+          "name": "E3EFCB45-2B05-4434-8B09-94ADC918BCFF",
+          "type": "sticker",
+          "attach_info": {
+            "start_time": 866666,
+            "duration": 2133334,
+            "original_size_width": 280.0,
+            "original_size_height": 280.0,
+            "clip": {
+              "scale": {
+                "x": 0.5441774725914001,
+                "y": 0.5441766977310181
+              },
+              "rotation": 0.0,
+              "rotation3d": [],
+              "transform": {
+                "x": -298.3963317871094,
+                "y": 168.87449645996094
+              },
+              "flip": {
+                "vertical": false,
+                "horizontal": false
+              },
+              "alpha": 1.0
+            }
+          },
+          "shape_param": {
+            "shape_type": 0,
+            "points": []
+          },
+          "emoji_sticker_info": null,
+          "extra_material_refs": [
+            "1238D251-ECD9-4894-A1CA-9B637B3BBD83"
+          ]
+        }
+      ],
+      "check_flag": 7,
+      "text_template_preset_resource_id": "",
+      "is_3d": false,
+      "is_pre_rendered": false,
+      "aigc_type": "none",
+      "text_template_resource_type": "text_template",
+      "aigc_config": {
+        "prompt": "",
+        "seed": 0,
+        "model": "",
+        "font_item": {
+          "id": "053BB787-1697-4737-9524-5E42AEA6620E",
+          "resource_id": "",
+          "third_resource_id": "",
+          "category_id": "",
+          "category_name": "",
+          "source_platform": 0,
+          "path": "",
+          "effect_id": "",
+          "title": "",
+          "team_id": "",
+          "file_uri": "",
+          "request_id": ""
+        }
+      },
+      "request_id": "202611260829046AA7CA618902BE00BE56",
+      "origin_word_info": {
+        "text": "",
+        "start_time": 0,
+        "end_time": 0,
+        "words": [],
+        "keyword_ranges": []
+      },
+      "current_word_info": {
+        "text": "",
+        "start_time": 0,
+        "end_time": 0,
+        "words": [],
+        "keyword_ranges": []
+      },
+      "is_dynamic_build": false,
+      "is_ai_emoji": false,
+      "is_lyric_effect": false,
+      "lyric_group_id": "",
+      "merge_content": "",
+      "is_uneven_animation": false,
+      "material_text_ranges": [],
+      "ai_emoji_config": null,
+      "preview_time": 0.1,
+      "render_mode": 0,
+      "ai_generate_task_info": {
+        "effect_id": "",
+        "resource_id": "",
+        "bind_segment_id": "",
+        "request_id": "",
+        "interaction_type": -1,
+        "path": "",
+        "time_range": null,
+        "apply_time_range": null
+      }
+    },
+    "text_material": {
+      "recognize_task_id": "",
+      "id": "CE2F9226-8C29-4AA7-B032-056B3443A79E",
+      "name": "C53C6D5F-DACC-4284-917C-A5EEC0F0BCEB",
+      "recognize_text": "",
+      "recognize_model": "",
+      "punc_model": "",
+      "type": "text",
+      "content": "{\"styles\":[{\"fill\":{\"content\":{\"solid\":{\"color\":[0,0,0]},\"render_type\":\"solid\"}},\"range\":[0,14],\"useLetterColor\":true,\"size\":15,\"font\":{\"path\":\"/Users/macbookpro-dc9x/Movies/CapCut/User Data/Cache/effect/7537287573954219265/9f85e1e68943d6e995f70e68cc941125/font.ttf\",\"id\":\"7537287573954219265\"}}],\"text\":\"KỆ 3 TẦNG\\nNOCO\"}",
+      "base_content": "",
+      "words": {
+        "start_time": [],
+        "end_time": [],
+        "text": []
+      },
+      "current_words": {
+        "start_time": [],
+        "end_time": [],
+        "text": []
+      },
+      "global_alpha": 1.0,
+      "combo_info": {
+        "text_templates": []
+      },
+      "caption_template_info": {
+        "resource_id": "",
+        "third_resource_id": "",
+        "resource_name": "",
+        "category_id": "",
+        "category_name": "",
+        "effect_id": "",
+        "request_id": "",
+        "path": "",
+        "is_new": false,
+        "source_platform": 0
+      },
+      "layer_weight": 1,
+      "letter_spacing": 0.0,
+      "text_curve": null,
+      "text_loop_on_path": false,
+      "offset_on_path": 0.0,
+      "enable_path_typesetting": false,
+      "text_exceeds_path_process_type": 0,
+      "text_typesetting_paths": null,
+      "text_typesetting_paths_file": "",
+      "text_typesetting_path_index": 0,
+      "line_spacing": 0.32,
+      "has_shadow": false,
+      "shadow_color": "",
+      "shadow_alpha": 0.0,
+      "shadow_smoothing": 0.0,
+      "shadow_distance": 5.0,
+      "shadow_point": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "shadow_angle": -45.0,
+      "shadow_thickness_projection_enable": false,
+      "shadow_thickness_projection_angle": 0.0,
+      "shadow_thickness_projection_distance": 0.0,
+      "border_alpha": 0.0,
+      "border_color": "",
+      "border_width": 0.0,
+      "border_mode": 0,
+      "style_name": "",
+      "text_color": "#000000ff",
+      "text_alpha": 1.0,
+      "font_name": "",
+      "font_title": "none",
+      "font_size": 15.0,
+      "font_path": "/Users/macbookpro-dc9x/Movies/CapCut/User Data/Cache/effect/7537287573954219265/9f85e1e68943d6e995f70e68cc941125/font.ttf",
+      "font_id": "",
+      "font_resource_id": "7537287573954219265",
+      "initial_scale": 1.0,
+      "font_url": "",
+      "typesetting": 0,
+      "alignment": 1,
+      "line_feed": 1,
+      "use_effect_default_color": true,
+      "is_rich_text": false,
+      "shape_clip_x": false,
+      "shape_clip_y": false,
+      "ktv_color": "",
+      "text_to_audio_ids": [],
+      "bold_width": 0.008,
+      "italic_degree": 10,
+      "underline": false,
+      "underline_width": 0.05,
+      "underline_offset": 0.22,
+      "sub_type": 0,
+      "check_flag": 63,
+      "text_size": 30,
+      "font_category_name": "",
+      "font_source_platform": 0,
+      "font_third_resource_id": "",
+      "font_category_id": "",
+      "add_type": 0,
+      "operation_type": 0,
+      "recognize_type": 0,
+      "fonts": [
+        {
+          "id": "B78AA802-719E-4993-87E7-D759017493BB",
+          "resource_id": "7537287573954219265",
+          "third_resource_id": "",
+          "category_id": "",
+          "category_name": "",
+          "source_platform": 1,
+          "path": "/Users/macbookpro-dc9x/Movies/CapCut/User Data/Cache/effect/7537287573954219265/9f85e1e68943d6e995f70e68cc941125/font.ttf",
+          "effect_id": "7537287573954219265",
+          "title": "Bungee",
+          "team_id": "",
+          "file_uri": "",
+          "request_id": ""
+        }
+      ],
+      "background_color": "#FBFBFDFF",
+      "background_alpha": 1.0,
+      "background_style": 2,
+      "background_round_radius": 0.10000000149011612,
+      "background_width": 0.0980392172932625,
+      "background_height": 0.12745098769664764,
+      "background_vertical_offset": 0.0,
+      "background_horizontal_offset": 0.0,
+      "background_fill": "{\"gradient\":{\"alpha\":[1,1],\"angle\":90,\"color\":[[1,1,1],[0.686274528503418,0.686274528503418,0.686274528503418]],\"mode\":\"character\",\"percent\":[0,1],\"style\":\"linear\"},\"render_type\":\"solid\",\"solid\":{\"alpha\":1,\"color\":[0.984313726425171,0.984313726425171,0.9921568632125854]},\"texture\":{\"alpha\":1,\"angle\":90,\"blend\":\"no\",\"flip\":[false,false],\"path\":\"\",\"range\":4,\"scale\":1,\"stretchMode\":\"fit\",\"wrapMode\":\"repeat\"}}",
+      "single_char_bg_enable": false,
+      "single_char_bg_color": "",
+      "single_char_bg_alpha": 1.0,
+      "single_char_bg_round_radius": 0.3,
+      "single_char_bg_width": 0.0,
+      "single_char_bg_height": 0.0,
+      "single_char_bg_vertical_offset": 0.0,
+      "single_char_bg_horizontal_offset": 0.0,
+      "font_team_id": "",
+      "tts_auto_update": false,
+      "text_preset_resource_id": "",
+      "group_id": "",
+      "preset_id": "",
+      "preset_name": "",
+      "preset_category": "",
+      "preset_category_id": "",
+      "preset_index": 0,
+      "preset_has_set_alignment": false,
+      "force_apply_line_max_width": false,
+      "language": "",
+      "relevance_segment": [],
+      "original_size": [],
+      "fixed_width": -1.0,
+      "fixed_height": -1.0,
+      "autoAdaptCanvasEnabled": false,
+      "line_max_width": 0.82,
+      "oneline_cutoff": false,
+      "cutoff_postfix": "",
+      "subtitle_template_original_fontsize": 0.0,
+      "subtitle_keywords": null,
+      "inner_padding": -1.0,
+      "multi_language_current": "none",
+      "source_from": "",
+      "is_lyric_effect": false,
+      "lyric_group_id": "",
+      "lyrics_template": {
+        "resource_id": "",
+        "resource_name": "",
+        "panel": "",
+        "effect_id": "",
+        "path": "",
+        "category_id": "",
+        "category_name": "",
+        "request_id": ""
+      },
+      "is_batch_replace": false,
+      "is_words_linear": false,
+      "ssml_content": "",
+      "subtitle_keywords_config": null,
+      "sub_template_id": -1,
+      "translate_original_text": "",
+      "adjust_params": []
+    },
+    "segment_proto": {
+      "id": "77AF443F-738A-482F-AAD5-3D609865AE55",
+      "source_timerange": null,
+      "target_timerange": {
+        "start": 8333333,
+        "duration": 3000000
+      },
+      "render_timerange": {
+        "start": 0,
+        "duration": 0
+      },
+      "desc": "",
+      "state": 0,
+      "speed": 1.0,
+      "is_loop": false,
+      "is_tone_modify": false,
+      "reverse": false,
+      "intensifies_audio": false,
+      "cartoon": false,
+      "volume": 1.0,
+      "last_nonzero_volume": 1.0,
+      "clip": {
+        "scale": {
+          "x": 0.7055039040358504,
+          "y": 0.7055039040358504
+        },
+        "rotation": 0.0,
+        "rotation3d": [],
+        "transform": {
+          "x": 0.0,
+          "y": 0.6503067484662577
+        },
+        "flip": {
+          "vertical": false,
+          "horizontal": false
+        },
+        "alpha": 1.0
+      },
+      "uniform_scale": {
+        "on": true,
+        "value": 1.0
+      },
+      "material_id": "03F9AB8D-5502-46F6-B3D6-1EA094D8E3A3",
+      "extra_material_refs": [
+        "87C97A17-74CC-4C36-8C7E-B808BCC6D32E",
+        "1238D251-ECD9-4894-A1CA-9B637B3BBD83"
+      ],
+      "render_index": 14001,
+      "keyframe_refs": [],
+      "enable_lut": false,
+      "enable_adjust": false,
+      "enable_hsl": false,
+      "visible": true,
+      "group_id": "",
+      "enable_color_curves": true,
+      "enable_hsl_curves": true,
+      "track_render_index": 2,
+      "hdr_settings": null,
+      "hdr_vivid_settings": null,
+      "enable_color_wheels": true,
+      "track_attribute": 0,
+      "is_placeholder": false,
+      "template_id": "",
+      "enable_smart_color_adjust": false,
+      "template_scene": "default",
+      "common_keyframes": [],
+      "caption_info": null,
+      "responsive_layout": {
+        "enable": false,
+        "target_follow": "",
+        "size_layout": 0,
+        "horizontal_pos_layout": 0,
+        "vertical_pos_layout": 0
+      },
+      "enable_color_match_adjust": false,
+      "enable_color_correct_adjust": false,
+      "enable_adjust_mask": false,
+      "raw_segment_id": "",
+      "lyric_keyframes": null,
+      "enable_video_mask": true,
+      "digital_human_template_group_id": "",
+      "color_correct_alg_result": "",
+      "source": "segmentsourcenormal",
+      "enable_mask_stroke": false,
+      "enable_mask_shadow": false,
+      "enable_color_adjust_pro": false,
+      "segment_color_tag": "",
+      "lumi_occlusion": null
+    },
+    "extra_materials": [
+      {
+        "material_key": "material_animations",
+        "object": {
+          "id": "87C97A17-74CC-4C36-8C7E-B808BCC6D32E",
+          "type": "sticker_animation",
+          "animations": [
+            {
+              "id": "",
+              "type": "in",
+              "start": 0,
+              "duration": 1033333,
+              "path": "/Users/macbookpro-dc9x/Movies/CapCut/User Data/Cache/effect/7149113228788765186/8c4b711fc99437b6b4aebf575ca3e552",
+              "platform": "all",
+              "resource_id": "7149113228788765186",
+              "third_resource_id": "",
+              "source_platform": 1,
+              "name": "",
+              "category_id": "",
+              "category_name": "",
+              "panel": "",
+              "material_type": "sticker",
+              "anim_adjust_params": null,
+              "request_id": ""
+            }
+          ],
+          "multi_language_current": "none"
+        }
+      },
+      {
+        "material_key": "material_animations",
+        "object": {
+          "id": "1238D251-ECD9-4894-A1CA-9B637B3BBD83",
+          "type": "sticker_animation",
+          "animations": [
+            {
+              "id": "",
+              "type": "in",
+              "start": 0,
+              "duration": 500000,
+              "path": "/Users/macbookpro-dc9x/Movies/CapCut/User Data/Cache/effect/7428457240924916997/099e15aa3f318f66da1ba940bdb63066",
+              "platform": "all",
+              "resource_id": "7428457240924916997",
+              "third_resource_id": "",
+              "source_platform": 1,
+              "name": "",
+              "category_id": "",
+              "category_name": "",
+              "panel": "",
+              "material_type": "sticker",
+              "anim_adjust_params": null,
+              "request_id": ""
+            }
+          ],
+          "multi_language_current": "none"
+        }
+      }
+    ]
+  }
+}

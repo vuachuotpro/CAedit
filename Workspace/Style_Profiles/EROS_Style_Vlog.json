@@ -1,0 +1,34 @@
+{
+  "profile_name": "EROS_Style_Vlog",
+  "mode": "vlog",
+  "description": "Vlog & Travel Storytelling — Chronological timeline, natural Ambient sound preserved, smooth BGM Auto Audio Ducking (-15dB/0dB), clean minimal captions.",
+  "pacing": {
+    "avg_cut_seconds": 4.2,
+    "min_cut_seconds": 1.8,
+    "max_cut_seconds": 9.0,
+    "chronological_sort": true,
+    "jump_cut_punch_in_scale": 1.06
+  },
+  "broll": {
+    "default_density": 0.45,
+    "roll_buckets": {
+      "a_roll": "Keep Host voice (mute=false), duck BGM to -15dB",
+      "ambient_roll": "Keep natural sound (rain, cooking, street; mute=false), duck BGM to -15dB",
+      "b_roll_mute": "Scenic/noisy shots (mute=true), raise BGM to 0dB"
+    }
+  },
+  "typography": {
+    "signature_font": "Oswald-Bold.ttf",
+    "preferred_archetype": "emphasis_caption",
+    "in_animation_id": "6873386301182185986",
+    "in_animation_ms": 400,
+    "keyword_density_per_minute": "3-6 subtle location/time stamps or story captions (e.g. '07:30 · ĐÀ LẠT')",
+    "style_note": "Clean white Oswald-Bold with soft shadow in safe top/lower zone — cinematic and unobtrusive."
+  },
+  "audio": {
+    "bgm_ducking_db": -15.0,
+    "bgm_normal_db": 0.0,
+    "duck_ramp_ms": 250,
+    "sfx_policy": "Minimal SFX — occasional soft 'lightbulb' on funny/insight moments; let natural ambient audio breathe."
+  }
+}

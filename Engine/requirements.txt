@@ -1,0 +1,9 @@
+# Core Local AI & Media Pipeline Dependencies (macOS Apple Silicon / M4 Pro)
+numpy>=1.26.0
+opencv-python-headless>=4.9.0
+librosa>=0.10.2
+soundfile>=0.12.1
+Pillow>=10.0.0
+mlx>=0.18.0
+mlx-audio>=0.6.0
+mlx-vlm>=0.1.0

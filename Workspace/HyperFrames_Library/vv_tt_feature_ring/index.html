@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <script src="./gsap.min.js"></script>
+  <style>
+    @font-face { font-family: 'Panton'; src: url('./fonts/icielpanton-black.otf') format('opentype'); font-weight: 900; font-style: normal; }
+    @font-face { font-family: 'Panton'; src: url('./fonts/icielpanton-light.otf') format('opentype'); font-weight: 300; font-style: normal; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { background: transparent; overflow: hidden; font-family: 'Panton', -apple-system, BlinkMacSystemFont, sans-serif; }
+    #root { position: relative; width: 1080px; height: 1920px; background: transparent; }
+    svg.leader { position: absolute; inset: 0; width: 1080px; height: 1920px; overflow: visible; }
+    .pill {
+      position: absolute; width: 460px; padding: 18px 24px; border-radius: 22px;
+      background: linear-gradient(135deg, rgba(14, 165, 233, 0.26) 0%, rgba(8, 22, 40, 0.88) 55%, rgba(5, 14, 28, 0.94) 100%);
+      border: 1.5px solid rgba(186, 230, 253, 0.50);
+      box-shadow: 0 22px 48px rgba(2, 12, 27, 0.60), inset 0 1.5px 0 rgba(255, 255, 255, 0.40);
+    }
+    .tag { font-size: 15px; font-weight: 900; letter-spacing: 0.14em; text-transform: uppercase; color: #38BDF8; margin-bottom: 4px; }
+    .title { font-size: 32px; font-weight: 900; color: #F8FAFC; line-height: 1.15; }
+    .sub { font-size: 20px; font-weight: 300; color: #BAE6FD; margin-top: 4px; }
+  </style>
+</head>
+<body>
+  <div id="root" data-composition-id="vv_tt_feature_ring" data-start="0" data-duration="{{DURATION}}" data-width="1080" data-height="1920">
+    <div id="scene" class="clip" data-start="0" data-duration="{{DURATION}}" data-track-index="0">
+      <svg class="leader" viewBox="0 0 1080 1920">
+        <defs>
+          <filter id="glow"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+        </defs>
+        <circle id="dashRing" cx="{{TX}}" cy="{{TY}}" r="44" fill="none" stroke="#38BDF8" stroke-width="3.5" stroke-dasharray="14 10" filter="url(#glow)" />
+        <circle id="core" cx="{{TX}}" cy="{{TY}}" r="10" fill="#FFE047" stroke="#FFFFFF" stroke-width="3" filter="url(#glow)" />
+        <polyline id="line" points="{{TX}},{{TY}} {{EX}},{{EY}} {{HX}},{{EY}}" fill="none" stroke="#38BDF8" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" filter="url(#glow)" />
+      </svg>
+      <div id="pill" class="pill" style="left: {{PILL_LEFT}}px; top: {{PILL_TOP}}px;">
+        <div class="tag">{{EYEBROW}}</div>
+        <div class="title">{{TITLE}}</div>
+        <div class="sub">{{SUBTITLE}}</div>
+      </div>
+    </div>
+  </div>
+  <script>
+    const D = Number("{{DURATION}}") || 2.8;
+    const line = document.getElementById("line");
+    const len = line.getTotalLength ? line.getTotalLength() : 320;
+    line.style.strokeDasharray = len;
+    line.style.strokeDashoffset = len;
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo("#core", { scale: 0, transformOrigin: "center center" }, { scale: 1, duration: 0.24, ease: "back.out(2.2)" }, 0);
+    tl.fromTo("#dashRing", { scale: 0.4, opacity: 0, transformOrigin: "center center" }, { scale: 1, opacity: 0.95, duration: 0.36, ease: "power2.out" }, 0.04);
+    tl.to("#dashRing", { rotation: 120, transformOrigin: "center center", duration: D, ease: "none" }, 0.04);
+    tl.to("#line", { strokeDashoffset: 0, duration: 0.36, ease: "power2.out" }, 0.12);
+    tl.fromTo("#pill", { opacity: 0, y: 16, scale: 0.92 }, { opacity: 1, y: 0, scale: 1, duration: 0.32, ease: "back.out(1.5)" }, 0.28);
+    tl.to("#scene", { opacity: 0, duration: 0.26, ease: "power2.in" }, Math.max(0.7, D - 0.28));
+    window.__timelines = { vv_tt_feature_ring: tl };
+  </script>
+</body>
+</html>

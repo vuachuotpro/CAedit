@@ -1,0 +1,34 @@
+{
+  "profile_name": "EROS_Style_Review",
+  "mode": "review",
+  "description": "Tech/Product Review — Tight voice cuts, purposeful B-Roll, frequent crisp Oswald-Bold Keyword Callouts with subtle In-Animation.",
+  "pacing": {
+    "avg_cut_seconds": 5.5,
+    "min_cut_seconds": 1.0,
+    "max_cut_seconds": 8.0,
+    "hook_duration_seconds": 5.0,
+    "jump_cut_punch_in_scale": 1.12,
+    "breath_trim_rules": {
+      "head_rms_peak_ratio": 0.22,
+      "min_sustained_speech_ms": 30,
+      "pad_head_ms": 25,
+      "pad_tail_ms": 65,
+      "intra_sentence_pause_cut_ms": 300
+    }
+  },
+  "broll": {
+    "default_density": 0.5,
+    "prefer_usable_segments": true
+  },
+  "typography": {
+    "signature_font": "Oswald-Bold.ttf",
+    "callout_effect_style_id": "7542738701000969525",
+    "in_animation_id": "6873386301182185986",
+    "in_animation_ms": 350,
+    "keyword_density_per_minute": "10-14 crisp 2-4 word keyword pop-ups",
+    "style_note": "Subtle motion, high readability — highlight every key spec, benefit, number, and takeaway without flashy clutter."
+  },
+  "audio": {
+    "sfx_policy": "Pair 'ding' or 'lightbulb' on major points (~5-7 per minute), 'alert' on opening hook, 'snap' on fast transitions; keep secondary keyword pop-ups silent or soft to avoid audio fatigue."
+  }
+}

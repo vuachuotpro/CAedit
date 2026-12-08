@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <script src="./gsap.min.js"></script>
+  <style>
+    @font-face { font-family: 'Panton'; src: url('./fonts/icielpanton-black.otf') format('opentype'); font-weight: 900; font-style: normal; }
+    @font-face { font-family: 'Panton'; src: url('./fonts/icielpanton-light.otf') format('opentype'); font-weight: 300; font-style: normal; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { background: transparent; overflow: hidden; font-family: 'Panton', -apple-system, BlinkMacSystemFont, sans-serif; }
+    #root { position: relative; width: 1080px; height: 1920px; background: transparent; }
+    .pill {
+      position: absolute; left: 48px; top: {{TOP_PX}}px; max-width: 856px;
+      display: inline-flex; align-items: center; gap: 22px;
+      padding: 20px 30px; border-radius: 26px;
+      background: linear-gradient(135deg, rgba(14, 165, 233, 0.24) 0%, rgba(8, 22, 40, 0.86) 52%, rgba(5, 14, 28, 0.94) 100%);
+      border: 1.5px solid rgba(186, 230, 253, 0.46);
+      box-shadow: 0 24px 52px rgba(2, 12, 27, 0.58), inset 0 1.5px 0 rgba(255, 255, 255, 0.38);
+    }
+    .dot-ring {
+      width: 18px; height: 18px; border-radius: 50%; flex: 0 0 18px;
+      background: {{ACCENT_HEX}}; box-shadow: 0 0 18px #38BDF8;
+    }
+    .meta { display: flex; flex-direction: column; gap: 2px; }
+    .eyebrow { font-size: 16px; font-weight: 900; letter-spacing: 0.14em; text-transform: uppercase; color: #38BDF8; }
+    .title { font-size: 32px; font-weight: 900; color: #F8FAFC; line-height: 1.14; }
+    .val-badge {
+      padding: 10px 20px; border-radius: 16px; white-space: nowrap;
+      background: rgba(255, 224, 71, 0.16); border: 1.5px solid rgba(255, 224, 71, 0.58);
+      font-size: 32px; font-weight: 900; color: #FFE047;
+    }
+  </style>
+</head>
+<body>
+  <div id="root" data-composition-id="vv_tt_spec_pill" data-start="0" data-duration="{{DURATION}}" data-width="1080" data-height="1920">
+    <div id="pill" class="pill clip" data-start="0" data-duration="{{DURATION}}" data-track-index="0">
+      <div id="dot" class="dot-ring"></div>
+      <div class="meta">
+        <div class="eyebrow">{{EYEBROW}}</div>
+        <div class="title">{{TITLE}}</div>
+      </div>
+      <div id="val" class="val-badge">{{VALUE}}</div>
+    </div>
+  </div>
+  <script>
+    const D = Number("{{DURATION}}") || 2.8;
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo("#pill", { opacity: 0, x: -64, scale: 0.92 }, { opacity: 1, x: 0, scale: 1, duration: 0.38, ease: "back.out(1.6)" }, 0);
+    tl.fromTo("#val", { opacity: 0, scale: 0.8 }, { opacity: 1, scale: 1, duration: 0.30, ease: "back.out(2.0)" }, 0.14);
+    tl.to("#dot", { scale: 1.38, opacity: 0.65, duration: 0.5, yoyo: true, repeat: Math.max(1, Math.floor(D)), ease: "sine.inOut" }, 0.25);
+    tl.to("#pill", { opacity: 0, x: -48, duration: 0.26, ease: "power2.in" }, Math.max(0.7, D - 0.28));
+    window.__timelines = { vv_tt_spec_pill: tl };
+  </script>
+</body>
+</html>

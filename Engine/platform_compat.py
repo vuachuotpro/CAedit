@@ -1,0 +1,330 @@
+"""
+platform_compat.py - Cross-Platform (macOS + Windows) Paths, Hardware & RAM Auto-Tier Helpers for CAedit v2.
+Zero external dependencies (Python stdlib only) so every Engine module shares 100% portable logic.
+"""
+
+from __future__ import annotations
+
+import ctypes
+import os
+from pathlib import Path
+import platform
+import shutil
+import subprocess
+import sys
+from typing import List, Optional
+
+
+IS_MAC = sys.platform == "darwin"
+IS_WIN = sys.platform == "win32"
+
+
+def get_system_ram_gb() -> float:
+    """Detect total physical system RAM in GB across macOS, Windows, and Linux."""
+    try:
+        if IS_MAC:
+            out = subprocess.check_output(["sysctl", "-n", "hw.memsize"], text=True, timeout=3).strip()
+            return round(int(out) / (1024.0 ** 3), 1)
+        if IS_WIN:
+            class MEMORYSTATUSEX(ctypes.Structure):
+                _fields_ = [
+                    ("dwLength", ctypes.c_ulong),
+                    ("dwMemoryLoad", ctypes.c_ulong),
+                    ("ullTotalPhys", ctypes.c_ulonglong),
+                    ("ullAvailPhys", ctypes.c_ulonglong),
+                    ("ullTotalPageFile", ctypes.c_ulonglong),
+                    ("ullAvailPageFile", ctypes.c_ulonglong),
+                    ("ullTotalVirtual", ctypes.c_ulonglong),
+                    ("ullAvailVirtual", ctypes.c_ulonglong),
+                    ("ullAvailExtendedVirtual", ctypes.c_ulonglong),
+                ]
+            stat = MEMORYSTATUSEX()
+            stat.dwLength = ctypes.sizeof(MEMORYSTATUSEX)
+            if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(stat)):  # type: ignore[attr-defined]
+                return round(stat.ullTotalPhys / (1024.0 ** 3), 1)
+        # POSIX / Linux fallback
+        if hasattr(os, "sysconf"):
+            pages = os.sysconf("SC_PHYS_PAGES")
+            page_size = os.sysconf("SC_PAGE_SIZE")
+            if pages > 0 and page_size > 0:
+                return round((pages * page_size) / (1024.0 ** 3), 1)
+    except Exception:
+        pass
+    return 16.0
+
+
+def select_default_vlm_repo() -> str:
+    """
+    Auto-tier local VLM quantization by system RAM (overrideable via `CAEDIT_VLM_MODEL`):
+      - >= 32 GB RAM (e.g. M4 Pro 48GB): 8-bit MLX (~10 GB) for peak detail/OCR.
+      - 16-24 GB RAM (Windows/Mac 16-24GB): 4-bit (~5.5 GB) so RAM stays comfortable with zero OOM.
+    """
+    env_override = os.environ.get("CAEDIT_VLM_MODEL", "").strip()
+    if env_override:
+        return env_override
+    ram_gb = get_system_ram_gb()
+    if IS_MAC:
+        return (
+            "mlx-community/Qwen3.5-9B-MLX-8bit"
+            if ram_gb >= 32.0
+            else "mlx-community/Qwen3.5-9B-MLX-4bit"
+        )
+    # Windows / CUDA / llama.cpp default repo identifier
+    return "Qwen/Qwen3.5-9B"
+
+
+def get_ffmpeg_hwaccel_args() -> List[str]:
+    """Return OS-appropriate FFmpeg hardware decode flags (safe to fall back to CPU on failure)."""
+    if IS_MAC:
+        return ["-hwaccel", "videotoolbox"]
+    if IS_WIN:
+        return ["-hwaccel", "d3d11va"]
+    return []
+
+
+def get_capcut_user_data_root() -> Path:
+    """Locate CapCut Desktop `User Data` folder across macOS and Windows."""
+    env_dir = os.environ.get("CAEDIT_CAPCUT_USER_DATA", "").strip()
+    if env_dir:
+        return Path(env_dir)
+    if IS_WIN:
+        local_app = Path(os.environ.get("LOCALAPPDATA", str(Path.home() / "AppData" / "Local")))
+        return local_app / "CapCut" / "User Data"
+    return Path.home() / "Movies" / "CapCut" / "User Data"
+
+
+def get_capcut_drafts_root() -> Path:
+    return get_capcut_user_data_root() / "Projects" / "com.lveditor.draft"
+
+
+def get_capcut_cache_root() -> Path:
+    return get_capcut_user_data_root() / "Cache"
+
+
+def get_capcut_cache_effect_dir() -> Path:
+    return get_capcut_cache_root() / "effect"
+
+
+def get_system_font_candidates(bold: bool = True) -> List[str]:
+    """Return ordered list of readable sans-serif system font paths on macOS, Windows, and Linux."""
+    if IS_WIN:
+        win_fonts = Path(os.environ.get("WINDIR", r"C:\Windows")) / "Fonts"
+        names = (
+            ["segoeuib.ttf", "arialbd.ttf", "calibrib.ttf", "arial.ttf"]
+            if bold
+            else ["segoeui.ttf", "arial.ttf", "calibri.ttf"]
+        )
+        return [str(win_fonts / n) for n in names]
+    if IS_MAC:
+        return (
+            [
+                "/System/Library/Fonts/Supplemental/Arial Bold.ttf",
+                "/System/Library/Fonts/SFNS.ttf",
+                "/System/Library/Fonts/Supplemental/HelveticaNeue.ttc",
+                "/System/Library/Fonts/Helvetica.ttc",
+            ]
+            if bold
+            else [
+                "/System/Library/Fonts/Supplemental/Arial.ttf",
+                "/System/Library/Fonts/SFNS.ttf",
+                "/System/Library/Fonts/Supplemental/HelveticaNeue.ttc",
+                "/System/Library/Fonts/Helvetica.ttc",
+            ]
+        )
+    return [
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf" if bold else "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+        "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
+    ]
+
+
+def find_first_system_font(bold: bool = True) -> Optional[str]:
+    for cand in get_system_font_candidates(bold=bold):
+        if Path(cand).is_file():
+            return cand
+    return None
+
+
+def get_browser_candidates() -> List[str]:
+    """Locate Chromium-based browsers (Chrome / Edge / Brave) for headless HTML5 Motion rendering."""
+    cands: List[str] = []
+    if IS_MAC:
+        cands.extend([
+            "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+            "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser",
+            "/Applications/Chromium.app/Contents/MacOS/Chromium",
+            "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+        ])
+    elif IS_WIN:
+        pf = os.environ.get("PROGRAMFILES", r"C:\Program Files")
+        pf86 = os.environ.get("PROGRAMFILES(X86)", r"C:\Program Files (x86)")
+        local_app = os.environ.get("LOCALAPPDATA", "")
+        cands.extend([
+            os.path.join(pf, "Google", "Chrome", "Application", "chrome.exe"),
+            os.path.join(pf86, "Google", "Chrome", "Application", "chrome.exe"),
+            os.path.join(local_app, "Google", "Chrome", "Application", "chrome.exe"),
+            os.path.join(pf86, "Microsoft", "Edge", "Application", "msedge.exe"),
+            os.path.join(pf, "Microsoft", "Edge", "Application", "msedge.exe"),
+            os.path.join(pf, "BraveSoftware", "Brave-Browser", "Application", "brave.exe"),
+        ])
+    for name in ("google-chrome", "chromium", "msedge", "chrome"):
+        found = shutil.which(name)
+        if found and found not in cands:
+            cands.append(found)
+    return cands
+
+
+def get_platform_summary() -> str:
+    return f"{platform.system()} {platform.machine()} · RAM {get_system_ram_gb():.0f}GB"
+
+
+# ---------------------------------------------------------------------------
+# Unified Cross-Platform Shared Data Root: ~/Documents/CAedit_Data/
+# (Shared across macOS app, Windows app, CLI, and AI Agents like Antigravity / Claude!)
+# ---------------------------------------------------------------------------
+
+def get_caedit_data_root() -> Path:
+    """
+    Unified writable data directory in user's Documents folder:
+      macOS   : ~/Documents/CAedit_Data
+      Windows : %USERPROFILE%\\Documents\\CAedit_Data
+    Overrideable via CAEDIT_DATA_DIR environment variable.
+    """
+    env_dir = os.environ.get("CAEDIT_DATA_DIR", "").strip()
+    if env_dir:
+        return Path(env_dir)
+    return Path.home() / "Documents" / "CAedit_Data"
+
+
+def get_models_dir() -> Path:
+    """
+    AI Model cache folder inside Documents/CAedit_Data/Models.nosync/
+    (`.nosync` suffix tells macOS iCloud Drive NOT to upload ~18GB of local AI weights!).
+    """
+    env_dir = os.environ.get("CAEDIT_MODELS_DIR", "").strip()
+    if env_dir:
+        return Path(env_dir)
+    return get_caedit_data_root() / "Models.nosync"
+
+
+def configure_model_cache_env() -> Path:
+    """Point HuggingFace / MLX / Whisper model caches directly to Documents/CAedit_Data/Models.nosync."""
+    mdir = get_models_dir()
+    hub_dir = mdir / "hub"
+    try:
+        hub_dir.mkdir(parents=True, exist_ok=True)
+    except OSError:
+        pass
+    os.environ.setdefault("HF_HOME", str(mdir))
+    os.environ.setdefault("HUGGINGFACE_HUB_CACHE", str(hub_dir))
+    os.environ.setdefault("TRANSFORMERS_CACHE", str(hub_dir))
+    return mdir
+
+
+def get_hyperframes_library_dir() -> Path:
+    env_dir = os.environ.get("CAEDIT_HYPERFRAMES_DIR", "").strip()
+    if env_dir:
+        return Path(env_dir)
+    return get_caedit_data_root() / "HyperFrames_Library"
+
+
+def get_theme_packs_dir_shared() -> Path:
+    env_dir = os.environ.get("CAEDIT_THEME_PACKS_DIR", "").strip()
+    if env_dir:
+        return Path(env_dir)
+    return get_caedit_data_root() / "Theme_Packs"
+
+
+def get_style_profiles_dir() -> Path:
+    env_dir = os.environ.get("CAEDIT_STYLE_PROFILES_DIR", "").strip()
+    if env_dir:
+        return Path(env_dir)
+    return get_caedit_data_root() / "Style_Profiles"
+
+
+def get_skills_dir() -> Path:
+    return get_caedit_data_root() / "Skills"
+
+
+def get_motion_cache_dir() -> Path:
+    env_dir = os.environ.get("CAEDIT_MOTION_CACHE_DIR", "").strip()
+    if env_dir:
+        return Path(env_dir)
+    return get_caedit_data_root() / "Cache" / "Motion_Overlays"
+
+
+def get_capcut_backups_dir() -> Path:
+    return get_caedit_data_root() / "Cache" / "CapCut_Backups"
+
+
+def bootstrap_caedit_data_dir(bundle_root: Optional[Path] = None) -> Path:
+    """
+    Create ~/Documents/CAedit_Data/ structure and seed/sync editable resources
+    (HyperFrames_Library, Style_Profiles, Skills, Theme_Packs, Shared_Assets, CapCut_Templates)
+    from the app bundle or repo workspace without overwriting user customizations.
+    """
+    src_root = bundle_root or Path(__file__).resolve().parent.parent
+    data_root = get_caedit_data_root()
+    for sub in (
+        get_models_dir() / "hub",
+        get_hyperframes_library_dir(),
+        get_theme_packs_dir_shared(),
+        get_style_profiles_dir(),
+        get_skills_dir(),
+        get_motion_cache_dir(),
+        get_capcut_backups_dir(),
+        data_root / "CapCut_Templates",
+        data_root / "Shared_Assets",
+    ):
+        try:
+            sub.mkdir(parents=True, exist_ok=True)
+        except OSError:
+            return data_root
+
+    def _copy_missing_tree(src: Path, dst: Path) -> None:
+        if not src.is_dir():
+            return
+        for item in src.rglob("*"):
+            if ".DS_Store" in item.parts or "__pycache__" in item.parts or ".snapshots" in item.parts:
+                continue
+            rel = item.relative_to(src)
+            target = dst / rel
+            if item.is_dir():
+                target.mkdir(parents=True, exist_ok=True)
+            elif not target.exists():
+                target.parent.mkdir(parents=True, exist_ok=True)
+                try:
+                    shutil.copy2(item, target)
+                except OSError:
+                    pass
+
+    _copy_missing_tree(src_root / "Workspace" / "HyperFrames_Library", get_hyperframes_library_dir())
+    _copy_missing_tree(src_root / "Workspace" / "Style_Profiles", get_style_profiles_dir())
+    _copy_missing_tree(src_root / "Workspace" / "CapCut_Templates", data_root / "CapCut_Templates")
+    _copy_missing_tree(src_root / "Workspace" / "Shared_Assets", data_root / "Shared_Assets")
+
+    # Seed AI Agent skill into Documents/CAedit_Data/Skills/caedit-director/
+    for skill_cand in (
+        src_root / ".agents" / "skills" / "caedit-director",
+        src_root / "Skills" / "caedit-director",
+    ):
+        if skill_cand.is_dir():
+            _copy_missing_tree(skill_cand, get_skills_dir() / "caedit-director")
+            break
+
+    # Migrate legacy Application Support user assets/theme packs if present (non-destructive)
+    legacy_root = (
+        Path(os.environ.get("APPDATA", str(Path.home() / "AppData" / "Roaming"))) / "CAedit"
+        if IS_WIN
+        else Path.home() / "Library" / "Application Support" / "CAedit"
+    )
+    if legacy_root.is_dir():
+        _copy_missing_tree(legacy_root / "Style_Profiles" / "Theme_Packs", get_theme_packs_dir_shared())
+        legacy_lib = legacy_root / "Style_Profiles" / "caedit_asset_library.json"
+        if legacy_lib.is_file() and not (get_style_profiles_dir() / "caedit_asset_library.json").is_file():
+            try:
+                shutil.copy2(legacy_lib, get_style_profiles_dir() / "caedit_asset_library.json")
+            except OSError:
+                pass
+
+    return data_root
+

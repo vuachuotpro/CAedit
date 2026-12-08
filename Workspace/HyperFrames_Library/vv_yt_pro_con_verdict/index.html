@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <script src="./gsap.min.js"></script>
+  <style>
+    @font-face { font-family: 'Panton'; src: url('./fonts/icielpanton-black.otf') format('opentype'); font-weight: 900; font-style: normal; }
+    @font-face { font-family: 'Panton'; src: url('./fonts/icielpanton-light.otf') format('opentype'); font-weight: 300; font-style: normal; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { background: transparent; overflow: hidden; font-family: 'Panton', -apple-system, BlinkMacSystemFont, sans-serif; }
+    #root { position: relative; width: 1920px; height: 1080px; background: transparent; }
+    .card {
+      position: absolute; left: 140px; right: 140px; bottom: 78px;
+      border-radius: 28px; overflow: hidden;
+      background: linear-gradient(135deg, rgba(14, 165, 233, 0.22) 0%, rgba(8, 22, 40, 0.86) 46%, rgba(5, 14, 28, 0.94) 100%);
+      border: 1.5px solid rgba(186, 230, 253, 0.44);
+      box-shadow: 0 30px 68px rgba(2, 12, 27, 0.62), inset 0 1.5px 0 rgba(255, 255, 255, 0.38);
+      color: #F8FAFC;
+    }
+    .sheen {
+      position: absolute; top: -40%; bottom: -40%; width: 220px; left: -280px;
+      background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.16) 50%, transparent 100%);
+      transform: skewX(-22deg); pointer-events: none;
+    }
+    .header {
+      padding: 22px 36px 16px 36px;
+      border-bottom: 1px solid rgba(186, 230, 253, 0.16);
+      display: flex; justify-content: space-between; align-items: baseline;
+    }
+    .eyebrow { font-size: 13px; font-weight: 900; letter-spacing: 0.18em; text-transform: uppercase; color: #38BDF8; }
+    .title { font-size: 34px; font-weight: 900; color: #F8FAFC; margin-top: 2px; }
+    .cols {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 28px;
+      padding: 20px 36px 22px 36px;
+    }
+    .col-title {
+      font-size: 15px; font-weight: 900; letter-spacing: 0.14em; text-transform: uppercase;
+      margin-bottom: 12px; display: flex; align-items: center; gap: 8px;
+    }
+    .col.pro .col-title { color: #34D399; }
+    .col.con .col-title { color: #FB7185; }
+    .list { display: flex; flex-direction: column; gap: 10px; }
+    .item { display: flex; align-items: flex-start; gap: 12px; font-size: 21px; font-weight: 300; line-height: 1.28; color: #E2E8F0; }
+    .ic {
+      flex: 0 0 26px; height: 26px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 15px; font-weight: 900; margin-top: 1px;
+    }
+    .col.pro .ic { background: rgba(52, 211, 153, 0.22); color: #34D399; border: 1px solid rgba(52, 211, 153, 0.55); }
+    .col.con .ic { background: rgba(251, 113, 133, 0.22); color: #FB7185; border: 1px solid rgba(251, 113, 133, 0.55); }
+    .footer {
+      padding: 18px 36px;
+      background: linear-gradient(90deg, rgba(14, 165, 233, 0.22) 0%, rgba(252, 211, 77, 0.14) 100%);
+      border-top: 1px solid rgba(186, 230, 253, 0.22);
+      display: flex; justify-content: space-between; align-items: center; gap: 24px;
+    }
+    .verdict { font-size: 23px; font-weight: 900; color: #F8FAFC; }
+    .price-box { display: flex; align-items: baseline; gap: 12px; white-space: nowrap; }
+    .price-lbl { font-size: 14px; font-weight: 900; letter-spacing: 0.14em; text-transform: uppercase; color: #BAE6FD; }
+    .price-val { font-size: 36px; font-weight: 900; color: #FCD34D; text-shadow: 0 0 22px rgba(252, 211, 77, 0.35); }
+  </style>
+</head>
+<body>
+  <div id="root" data-composition-id="vv_yt_pro_con_verdict" data-start="0" data-duration="{{DURATION}}" data-width="1920" data-height="1080">
+    <div id="card" class="card clip" data-start="0" data-duration="{{DURATION}}" data-track-index="0">
+      <div id="sheen" class="sheen"></div>
+      <div class="header">
+        <div>
+          <div class="eyebrow">{{EYEBROW}}</div>
+          <div class="title">{{TITLE}}</div>
+        </div>
+      </div>
+      <div class="cols">
+        <div class="col pro">
+          <div class="col-title">● ĐIỂM MẠNH</div>
+          <div class="list">{{PROS_HTML}}</div>
+        </div>
+        <div class="col con">
+          <div class="col-title">● LƯU Ý</div>
+          <div class="list">{{CONS_HTML}}</div>
+        </div>
+      </div>
+      <div id="footer" class="footer">
+        <div class="verdict">{{VERDICT}}</div>
+        <div class="price-box">
+          <span class="price-lbl">{{PRICE_LABEL}}</span>
+          <span class="price-val">{{PRICE_VALUE}}</span>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script>
+    const D = Number("{{DURATION}}") || 5.0;
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo("#card", { opacity: 0, y: 54, scale: 0.95 }, { opacity: 1, y: 0, scale: 1, duration: 0.48, ease: "power3.out" }, 0);
+    tl.fromTo(".col.pro .item", { opacity: 0, x: -24 }, { opacity: 1, x: 0, duration: 0.32, stagger: 0.10, ease: "power2.out" }, 0.22);
+    tl.fromTo(".col.con .item", { opacity: 0, x: 24 }, { opacity: 1, x: 0, duration: 0.32, stagger: 0.10, ease: "power2.out" }, 0.30);
+    tl.fromTo("#footer", { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 0.38, ease: "power3.out" }, 0.56);
+    tl.fromTo("#sheen", { left: "-280px" }, { left: "1850px", duration: 1.05, ease: "power2.inOut" }, 0.72);
+    tl.to("#card", { opacity: 0, y: 36, duration: 0.36, ease: "power2.in" }, Math.max(1.4, D - 0.38));
+    window.__timelines = { vv_yt_pro_con_verdict: tl };
+  </script>
+</body>
+</html>

@@ -1,0 +1,25 @@
+{
+  "profile_name": "EROS_Tech_Review_Default",
+  "mode": "review",
+  "pacing": {
+    "avg_cut_seconds": 3.2,
+    "min_cut_seconds": 1.0,
+    "max_cut_seconds": 6.5,
+    "hook_duration_seconds": 5.0
+  },
+  "broll": {
+    "default_density": 0.65,
+    "prefer_usable_segments": true
+  },
+  "typography": {
+    "font_family": "SF Pro Display Bold",
+    "base_color_hex": "#FFFFFF",
+    "highlight_color_hex": "#FFD60A",
+    "placeholder_color_hex": "#FF3B30"
+  },
+  "audio": {
+    "bgm_ducking_db": -15.0,
+    "bgm_normal_db": 0.0,
+    "duck_ramp_ms": 250
+  }
+}

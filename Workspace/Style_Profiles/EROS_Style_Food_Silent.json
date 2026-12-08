@@ -1,0 +1,121 @@
+{
+  "profile_name": "EROS_Style_Food_Silent",
+  "schema_version": 2,
+  "mode": "food_silent",
+  "trained_from_projects": [
+    "1125_tr",
+    "1126_tr",
+    "1125-01_tr"
+  ],
+  "description": "Silent Food, Cafe & Bar Review (v2) — 1.5–2.2s breathable cuts, soft culinary transitions (mix, slow_blur, fade_wipe, film_blur, pull_in, zoom_slide), verified 100% FULL_VN warm typography in TikTok 9:16 upper safe-zone + curated Smart ASMR.",
+  "canvas": {
+    "default_aspect": "9:16",
+    "target_duration_seconds": [45, 65],
+    "safe_zone_9x16": {
+      "upper_caption_y": [0.40, 0.64],
+      "location_card_y": 0.16,
+      "avoid_top_above_y": 0.68,
+      "avoid_bottom_below_y": -0.52,
+      "note": "Giữ toàn bộ chữ ẩm thực gọn trong vùng trên (y: 0.40..0.64, x: 0.0) để không che món ăn ở giữa/đáy và không đụng thanh tiêu đề trên hay cột nút phải TikTok."
+    }
+  },
+  "story_structure": [
+    "1. Hook (0–3.5s): Cảnh món ăn bốc khói/gắp đũa/rót sốt đắt giá nhất + food_hook POV ngắn gọn",
+    "2. Không gian & Bối cảnh: Wide -> Medium quán, ánh đèn, bảng hiệu + food_callout_pill giới thiệu",
+    "3. Chế biến & Lên món: Cận cảnh bếp/đổ nước dùng/chảo xèo (giữ ASMR thật nếu có) + food_dish_price",
+    "4. Cảm nhận hương vị: Cận cảnh thớ thịt/sợi mì/nước chấm + food_review_note 2–3 dòng giữ nhịp đọc 3–5s",
+    "5. Chốt địa chỉ: Cảnh mặt tiền/không gian đẹp cuối clip + food_location_card (kết thúc đúng lúc hết hình, tuyệt đối không thừa màn đen)"
+  ],
+  "pacing": {
+    "avg_cut_seconds": 1.65,
+    "min_cut_seconds": 1.2,
+    "max_cut_seconds": 3.5,
+    "hook_duration_seconds": 3.5,
+    "default_speed": 1.0,
+    "cafe_bar_avg_cut_seconds": 1.85
+  },
+  "transitions": {
+    "default_cut_transition": "mix",
+    "hook_transition": "pull_in",
+    "chapter_transition": "zoom_slide",
+    "soft_options": ["mix", "film_blur", "slow_blur", "fade_wipe", "pull_in", "zoom_slide", "film_flash"],
+    "duration_ms": 500,
+    "restraint_note": "Chỉ dùng transition nhẹ ở điểm chuyển nhịp món/chuyển cảnh (khoảng 25–40% số cut), giữ các góc cận cùng 1 món cắt thẳng sạch sẽ.",
+    "learned_native_ids": {
+      "mix": {
+        "name": "Kết hợp",
+        "effect_id": "6724845717472416269",
+        "duration_ms": 500
+      },
+      "pull_in": {
+        "name": "Kéo vào",
+        "effect_id": "6724226861666144779",
+        "duration_ms": 500
+      },
+      "zoom_slide": {
+        "name": "Trượt phóng to",
+        "effect_id": "7611324925328051464",
+        "duration_ms": 780
+      }
+    }
+  },
+  "typography": {
+    "style_note": "Giữ toàn bộ chữ ẩm thực trong vùng an toàn nửa trên (y_pos: 0.40..0.64, x_pos: 0.0) để món ăn ở giữa & dưới luôn thoáng sạch 100%. Chỉ dùng font FULL_VN đã kiểm chứng; viết câu ngắn gọn 2–3 dòng dễ đọc, nhấn **từ khóa** quan trọng, và bỏ trống hoàn toàn dòng giờ mở cửa/giá nếu brief không cung cấp (không tạo placeholder [Giờ mở cửa]).",
+    "verified_full_vn_fonts": [
+      "PlayfairDisplay-Italic",
+      "Merriweather-BlackItalic",
+      "TikTok-Display-Medium",
+      "Montserrat-Bold",
+      "HFWaydek-Vietnamese",
+      "Quicksand-Bold"
+    ],
+    "zero_black_screen_tail": true,
+    "no_empty_placeholders": true,
+    "archetypes": {
+      "food_hook": {
+        "y_pos": 0.42,
+        "font_size": 14.0,
+        "color": "#FFF6D6",
+        "use_for": "POV Hook hoặc tên quán mở đầu (0..3.5s)"
+      },
+      "food_dish_price": {
+        "y_pos": 0.62,
+        "font_size": 13.5,
+        "color": "#FFFFBF",
+        "use_for": "Tên món + Giá nổi bật (vd: 'Menu chỉ 45k–60k', 'Mì Udon Tôm Chiên 229k')"
+      },
+      "food_review_note": {
+        "y_pos": 0.46,
+        "font_size": 10.5,
+        "color": "#FFFFFF",
+        "use_for": "Ghi chú hương vị/kết cấu 2–3 dòng ấm áp giữ 3–5s vắt ngang 2–3 cú cắt mượt"
+      },
+      "food_callout_pill": {
+        "y_pos": 0.54,
+        "font_size": 10.5,
+        "bg": "#FFF2C5FF",
+        "color": "#183559",
+        "use_for": "Thẻ pill kem/trắng bo tròn (mở đầu câu chuyện, chi tiết combo, ưu đãi, không gian)"
+      },
+      "food_location_card": {
+        "y_pos": 0.16,
+        "font_size": 11.0,
+        "bg": "#FBFBFDFF",
+        "color": "#111111",
+        "use_for": "Thẻ địa chỉ & giờ mở cửa cuối clip (Tên quán / 📍 Địa chỉ / ⏰ Giờ mở cửa — chỉ ghi thông tin có thật)"
+      }
+    }
+  },
+  "culling": {
+    "pass_all_clips_to_gemini": true,
+    "target_final_shots": [26, 40],
+    "use_best_window_ms": true,
+    "prioritize_recommended_use": ["TOP_PICK", "USABLE"],
+    "shot_variety_rule": "Đan xen WIDE -> MEDIUM -> CLOSEUP, tránh lặp cùng 1 góc quay 1 món ăn liên tiếp."
+  },
+  "audio": {
+    "video_clips_muted": true,
+    "sfx_events": [],
+    "sfx_policy": "Để sfx_events và audio_segments rỗng ([]) để người dùng ghép nhạc nền chill/lofi tự do; tắt tiếng clip thường và chỉ mở 2–4 khoảnh khắc 🎧 ASMR thật (xèo chảo, rót nước dùng, cắn giòn) ở volume 0.44 + fade 180ms."
+  }
+}
