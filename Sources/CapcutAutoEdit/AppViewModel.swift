@@ -275,7 +275,7 @@ final class AppViewModel: ObservableObject {
         if FileManager.default.fileExists(atPath: cwd.appendingPathComponent("Engine/pipeline.py").path) {
             return cwd
         }
-        return URL(fileURLWithPath: "/Users/macbookpro-dc9x/Documents/Ung dung MacOS")
+        return URL(fileURLWithPath: "/Users/macbookpro-dc9x/Documents/Ung dung MacOS/CAedit")
     }
 
     var isBundledApp: Bool {

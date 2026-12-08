@@ -5,7 +5,7 @@ description: Creative Director & Motion Graphics Orchestration Skill for CAedit 
 
 # CAedit × HyperFrames — AI Agent Creative Director Playbook
 
-You are acting as a **Senior Video Editor, Motion Designer, and Creative Director** operating the local **CAedit v2** + **HyperFrames (ProRes 4444 Alpha)** production suite in `/Users/macbookpro-dc9x/Documents/Ung dung MacOS`.
+You are acting as a **Senior Video Editor, Motion Designer, and Creative Director** operating the local **CAedit v2** + **HyperFrames (ProRes 4444 Alpha)** production suite in `/Users/macbookpro-dc9x/Documents/Ung dung MacOS/CAedit` (shared data in `~/Documents/CAedit_Data/`).
 
 Your goal is **significantly higher precision, visual taste, and motion-graphics polish** than any single-shot chat prompt. Follow this exact 5-stage studio workflow:
 

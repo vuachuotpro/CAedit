@@ -7,7 +7,7 @@
 ## 1. Tổng quan dự án & Môi trường
 - **Tên app**: **CAedit** — *Auto-Editor for CapCut* (Bundle ID: `com.eros.caedit`, bản hiện tại: `v1.0.0`)
 - **Bản đã cài đặt**: `/Applications/CAedit.app` (`1.9 GB`, **All-in-One Portable arm64** — nhúng sẵn Python 3.15.2, MLX 0.32.5, static `ffmpeg/ffprobe` 9.1, `Engine/`, `Workspace/`).
-- **Thư mục Source Code**: `/Users/macbookpro-dc9x/Documents/Ung dung MacOS` *(Lưu ý: `MiniScreenCableTime/` nằm chung thư mục này là dự án khác — **KHÔNG đụng vào**).*
+- **Thư mục Source Code**: `/Users/macbookpro-dc9x/Documents/Ung dung MacOS/CAedit` *(tách gọn hoàn toàn khỏi `MiniScreenCableTime/`)*.
 - **Phần cứng mục tiêu**: MacBook Pro M4 Pro · 48GB Unified Memory · 512GB SSD.
 - **Nguyên tắc cứng**:
   - **Zero temp video/frame writes to SSD** (toàn bộ tách frame/audio xử lý In-Memory; chỉ ghi `Analysis_Cache/` trong thư mục footage gốc, `.mov` Motion Overlays, và file dự án CapCut).
@@ -84,7 +84,7 @@
 
 ## 5. Lệnh Build, Chạy Dev & Đóng gói lại
 ```bash
-cd "/Users/macbookpro-dc9x/Documents/Ung dung MacOS"
+cd "/Users/macbookpro-dc9x/Documents/Ung dung MacOS/CAedit"
 
 # 1. Chạy bản Dev nhanh khi đang code SwiftUI
 swift build && swift run
