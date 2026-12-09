@@ -16,6 +16,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
     }
+
+    /// Cleanly terminate CAedit when the user closes the main window (fixes macOS Dock stuck-closed bug!).
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+        return true
+    }
+
+    /// If minimized or hidden and the user clicks the Dock icon, immediately bring the window back to front.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        if !flag {
+            for win in sender.windows {
+                win.makeKeyAndOrderFront(self)
+            }
+        }
+        sender.activate(ignoringOtherApps: true)
+        return true
+    }
 }
 
 @main

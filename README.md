@@ -11,7 +11,7 @@
   Documents/CAedit_Data/
   ├── Models.nosync/         # Toàn bộ model AI local (hậu tố .nosync chống iCloud tự upload)
   ├── HyperFrames_Library/   # 12 mẫu Ocean Liquid Glass (7 ngang 16:9 + 5 dọc 9:16) + catalog.json
-  ├── Theme_Packs/           # 7 Bộ Chủ Đề v9 (VV YouTube, VV TikTok, Vlog Du lịch, Review Studio...)
+  ├── Theme_Packs/           # 7 Bộ Chủ Đề v10 (Review Công nghệ 2 16:9 & 9:16, Review Studio 1, Vlog Du lịch...)
   ├── Style_Profiles/        # EROS_Style_*.json (gồm Ẩm thực Silent v2), learned_text_dna_*.json
   ├── Skills/                # caedit-director/SKILL.md (AI Agent đọc & cập nhật dễ dàng)
   ├── CapCut_Templates/      # Sample_Draft + LUT Sony S-Log3 2-Layer

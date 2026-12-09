@@ -76,7 +76,7 @@ class CAeditBridge:
         self.data_root = bootstrap_caedit_data_dir(APP_ROOT)
         configure_model_cache_env()
         self.logs: List[str] = [
-            f"[SYS] CAedit v2.0 Desktop sẵn sàng ({get_platform_summary()})",
+            f"[SYS] CAedit v2.0.1 Desktop sẵn sàng ({get_platform_summary()})",
             f"[SYS] Chế độ mặc định: AI Agent · Dữ liệu chung: {self.data_root}",
         ]
         self.is_running: bool = False
@@ -115,6 +115,7 @@ class CAeditBridge:
             env["PATH"] = f"{bundled_bin}{sep}{env.get('PATH', '')}"
         env["PYTHONPATH"] = str(ENGINE_DIR)
         env["PYTHONUNBUFFERED"] = "1"
+        env["PYTHONUTF8"] = "1"
         env["CAEDIT_DATA_DIR"] = str(self.data_root)
         env["CAEDIT_MODELS_DIR"] = str(models_dir)
         env["HF_HOME"] = str(models_dir)
@@ -140,7 +141,7 @@ class CAeditBridge:
             self._append_log(f"[WARN] Không tải được Theme Packs: {exc}")
 
         return {
-            "version": "2.0.0",
+            "version": "2.0.1",
             "platform": get_platform_summary(),
             "default_target": "ai_agent",
             "data_root": str(self.data_root),
@@ -151,10 +152,22 @@ class CAeditBridge:
         }
 
     def poll_status(self) -> Dict[str, Any]:
+        live_obj: Optional[Dict[str, Any]] = None
+        try:
+            live_file = self.data_root / "Cache" / "agent_live.json"
+            if live_file.is_file():
+                data = json.loads(live_file.read_text(encoding="utf-8"))
+                import time as _time
+                age = _time.time() - float(data.get("updated_at") or 0)
+                if age < (900 if data.get("active") else 420):
+                    live_obj = data
+        except Exception:
+            live_obj = None
         with self._lock:
             return {
                 "is_running": self.is_running,
                 "logs": list(self.logs),
+                "agent_live": live_obj,
             }
 
     def pick_folder(self) -> Dict[str, Any]:

@@ -24,6 +24,7 @@ from typing import Any, Dict, List, Optional
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+from agent_live import emit_agent_live
 from hyperframes_library import get_template_meta, instantiate_template, list_templates
 from media_inspector import find_binary
 from motion_renderer import render_hyperframes_mov
@@ -52,6 +53,7 @@ def _check_font_full_vn(font_path: Path) -> bool:
 
 
 def cmd_inspect_catalog(_args: argparse.Namespace) -> None:
+    emit_agent_live("catalog", 1, "AI Agent đang tra kho tài nguyên & template", "Fonts FULL_VN · Theme Packs · HyperFrames", progress=0.12)
     ws = Path(__file__).resolve().parent.parent
     try:
         packs = load_all_theme_packs()
@@ -233,11 +235,26 @@ def cmd_extract_frame(args: argparse.Namespace) -> None:
             print(f"[WARN] Grid overlay skipped: {exc}", file=sys.stderr)
 
     print(f"[OK] Extracted frame -> {out_png}")
+    emit_agent_live(
+        "inspect_frame",
+        2,
+        f"AI Agent đang soi bố cục khung hình ({vid.name} @ {float(args.sec):.1f}s)",
+        "Đo khoảng trống X/Y né mặt & sản phẩm",
+        progress=0.35,
+        preview_image=str(out_png),
+    )
 
 
 def cmd_render_hyperframe(args: argparse.Namespace) -> None:
     html_src = Path(args.html)
     out_mov = Path(args.out)
+    emit_agent_live(
+        "hyperframes",
+        3,
+        f"AI Agent đang vẽ đồ họa HyperFrames ({out_mov.stem})",
+        "Biên dịch ProRes 4444 nền trong suốt...",
+        progress=0.55,
+    )
     res = render_hyperframes_mov(
         html_source=html_src,
         out_mov=out_mov,
@@ -307,6 +324,14 @@ def cmd_render_hyperframe(args: argparse.Namespace) -> None:
         "preview_png": str(preview_path) if (preview_path and preview_path.is_file()) else None,
     }
     print(json.dumps(result_obj, ensure_ascii=False, indent=2))
+    emit_agent_live(
+        "hyperframes",
+        3,
+        f"Đã render xong HyperFrames ({out_mov.stem})",
+        f"{info.get('width')}x{info.get('height')} · {round(dur_s, 1)}s ProRes 4444",
+        progress=0.68,
+        preview_image=str(preview_path) if (preview_path and preview_path.is_file()) else "",
+    )
 
 
 def cmd_list_templates(args: argparse.Namespace) -> None:
@@ -511,9 +536,25 @@ def cmd_qc_draft(args: argparse.Namespace) -> None:
         "qc_passed": len(warnings) == 0,
     }
     print(json.dumps(report, ensure_ascii=False, indent=2))
+    qc_ok = len(warnings) == 0
+    emit_agent_live(
+        "done" if qc_ok else "qc",
+        5,
+        f"AI Agent hoàn tất & QC {'ĐẠT 100% ✓' if qc_ok else f'cần tinh chỉnh ({len(warnings)} lưu ý)'}",
+        f"{draft_dir.name} · {report['duration_s']}s · {text_count} text · {motion_count} motion",
+        active=not qc_ok,
+        progress=1.0 if qc_ok else 0.92,
+        project_name=draft_dir.name,
+        qc_passed=qc_ok,
+    )
 
 
 def main() -> None:
+    if hasattr(sys.stdout, "reconfigure"):
+        try:
+            sys.stdout.reconfigure(encoding="utf-8", errors="replace")  # type: ignore[attr-defined]
+        except Exception:
+            pass
     parser = argparse.ArgumentParser(description="CAedit Agent Director Toolkit CLI")
     sub = parser.add_subparsers(dest="cmd", required=True)
 

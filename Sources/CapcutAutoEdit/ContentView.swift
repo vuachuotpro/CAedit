@@ -134,6 +134,11 @@ struct ContentView: View {
                 headerBar
                     .frame(height: 36)
 
+                if vm.isAgentLiveVisible, let live = vm.agentLive {
+                    agentLiveControlBar(live)
+                        .transition(.move(edge: .top).combined(with: .opacity))
+                }
+
                 if let banner = vm.statusBanner {
                     toastBanner(banner, isError: vm.statusBannerIsError)
                         .transition(.move(edge: .top).combined(with: .opacity))
@@ -161,7 +166,18 @@ struct ContentView: View {
             .padding(.bottom, 12)
             .ignoresSafeArea(.container, edges: .top)
         }
+        .overlay(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(
+                    (vm.isAgentLiveVisible && vm.agentLive?.active == true)
+                        ? Color(red: 0.06, green: 0.65, blue: 0.91).opacity(0.65)
+                        : Color.clear,
+                    lineWidth: 2
+                )
+                .allowsHitTesting(false)
+        )
         .animation(.spring(response: 0.36, dampingFraction: 0.84), value: vm.selectedMode)
+        .animation(.spring(response: 0.34, dampingFraction: 0.86), value: vm.isAgentLiveVisible)
         .animation(.spring(response: 0.34, dampingFraction: 0.86), value: showConsoleLog)
         .animation(.spring(response: 0.34, dampingFraction: 0.86), value: vm.statusBanner)
         .animation(.spring(response: 0.34, dampingFraction: 0.86), value: vm.sanitizedJSON != nil)
@@ -183,6 +199,127 @@ struct ContentView: View {
                 activeTab = .setup
             }
         }
+    }
+
+    // MARK: - Zero-Token AI Agent Live Control HUD
+    @ViewBuilder
+    private func agentLiveControlBar(_ live: AgentLiveStatus) -> some View {
+        let isDone = (live.stage == "done" || (!live.active && live.qc_passed == true))
+        let accent: Color = isDone
+            ? Color(red: 0.20, green: 0.83, blue: 0.60)
+            : Color(red: 0.22, green: 0.74, blue: 0.97)
+        let stages: [(Int, String)] = [
+            (1, "Dữ liệu"),
+            (2, "Khung hình"),
+            (3, "HyperFrames"),
+            (4, "Xuất CapCut"),
+            (5, "QC"),
+        ]
+
+        HStack(spacing: 12) {
+            // Left: Live status badge + active operation title + progress rail
+            VStack(alignment: .leading, spacing: 5) {
+                HStack(spacing: 7) {
+                    Circle()
+                        .fill(accent)
+                        .frame(width: 8, height: 8)
+                        .shadow(color: accent.opacity(0.9), radius: 5)
+                    Text(isDone ? "AI AGENT HOÀN TẤT" : "AI AGENT ĐANG ĐIỀU KHIỂN")
+                        .font(.system(size: 10.5, weight: .black, design: .rounded))
+                        .foregroundColor(accent)
+                        .tracking(0.8)
+                    if let proj = live.project_name, !proj.isEmpty {
+                        Text("· \(proj)")
+                            .font(.system(size: 10.5, weight: .semibold))
+                            .foregroundColor(.white.opacity(0.70))
+                            .lineLimit(1)
+                    }
+                    Spacer()
+                }
+
+                Text(live.title)
+                    .font(.system(size: 12.5, weight: .bold))
+                    .foregroundColor(.white)
+                    .lineLimit(1)
+
+                if !live.detail.isEmpty {
+                    Text(live.detail)
+                        .font(.system(size: 10.5))
+                        .foregroundColor(.white.opacity(0.62))
+                        .lineLimit(1)
+                }
+
+                // 5-Step Interactive-Look Pipeline Indicator
+                HStack(spacing: 5) {
+                    ForEach(stages, id: \.0) { idx, label in
+                        let passed = live.step_index > idx || (isDone && idx <= 5)
+                        let current = !isDone && live.step_index == idx
+                        HStack(spacing: 3) {
+                            Image(systemName: passed ? "checkmark.circle.fill" : (current ? "bolt.circle.fill" : "circle"))
+                                .font(.system(size: 9.5, weight: .bold))
+                            Text(label)
+                                .font(.system(size: 10, weight: (current || passed) ? .bold : .medium))
+                        }
+                        .foregroundColor(current ? .black : (passed ? accent : .white.opacity(0.42)))
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 3)
+                        .background(
+                            Capsule().fill(
+                                current ? accent : (passed ? accent.opacity(0.16) : Color.white.opacity(0.05))
+                            )
+                        )
+                    }
+                }
+            }
+
+            // Optional Live Preview Thumbnail (Extracted Frame or HyperFrames Visual QC Composite)
+            if let imgPath = live.preview_image, !imgPath.isEmpty,
+               let nsImg = NSImage(contentsOfFile: imgPath) {
+                Button {
+                    NSWorkspace.shared.open(URL(fileURLWithPath: imgPath))
+                } label: {
+                    Image(nsImage: nsImg)
+                        .resizable()
+                        .aspectRatio(contentMode: .fill)
+                        .frame(width: 96, height: 58)
+                        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                .strokeBorder(accent.opacity(0.65), lineWidth: 1)
+                        )
+                }
+                .buttonStyle(.plain)
+                .help("Bấm để mở lớn ảnh khung hình / đồ họa HyperFrames AI Agent vừa dựng")
+            }
+
+            Button {
+                vm.dismissAgentLiveBanner()
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundColor(.white.opacity(0.55))
+                    .padding(6)
+                    .background(Circle().fill(Color.white.opacity(0.08)))
+            }
+            .buttonStyle(.plain)
+            .help("Ẩn thanh trạng thái AI Agent")
+        }
+        .padding(.horizontal, 13)
+        .padding(.vertical, 9)
+        .background(
+            RoundedRectangle(cornerRadius: 13, style: .continuous)
+                .fill(
+                    LinearGradient(
+                        colors: [accent.opacity(0.18), Color(red: 0.08, green: 0.11, blue: 0.17).opacity(0.95)],
+                        startPoint: .leading,
+                        endPoint: .trailing
+                    )
+                )
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 13, style: .continuous)
+                .strokeBorder(accent.opacity(0.45), lineWidth: 1)
+        )
     }
 
     // MARK: - Ambient Liquid Mesh Glow

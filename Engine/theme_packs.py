@@ -899,8 +899,8 @@ STARTER_PACKS: List[Dict[str, Any]] = [
     },
     {
         "id": "vv_youtube",
-        "name": "VV YouTube (Ocean Glass 16:9)",
-        "subtitle": "Phong cách Vật Vờ Studio 16:9 · Font iCiel Panton · Xanh Đại Dương (#0EA5E9) · Liquid Glass",
+        "name": "Review Công nghệ 2 — YouTube 16:9",
+        "subtitle": "Style Review Công nghệ 2 (16:9) · Font iCiel Panton · Xanh Đại Dương (#0EA5E9) · Liquid Glass",
         "builtin": True,
         "enabled": True,
         "target_modes": ["review", "recap"],
@@ -908,11 +908,11 @@ STARTER_PACKS: List[Dict[str, Any]] = [
         "topic_keywords": [
             "youtube", "review", "đánh giá", "so sánh", "benchmark", "thông số", "mở hộp", "unbox",
             "trải nghiệm", "điện thoại", "laptop", "micro", "camera", "tai nghe", "phụ kiện",
-            "pin", "màn hình", "công nghệ", "ưu điểm", "nhược điểm", "giá bán", "vật vờ",
+            "pin", "màn hình", "công nghệ", "ưu điểm", "nhược điểm", "giá bán", "ocean glass",
         ],
         "preview_palette": {"bg": "#081220", "primary": "#F8FAFC", "accent": "#0EA5E9", "secondary": "#38BDF8"},
         "recommended_hyperframes": ["vv_yt_chapter_slate", "vv_yt_spec_sidebar", "vv_yt_callout_pointer", "vv_yt_ab_audio_meter", "vv_yt_vs_compare", "vv_yt_benchmark_bars", "vv_yt_pro_con_verdict"],
-        "copywriting_vibe": "Phong cách Vật Vờ Studio 16:9 × Mệnh Thủy (Xanh Đại Dương #0EA5E9 · Xanh Băng #38BDF8 · Vàng Sâm-panh #FCD34D · Kính mờ Liquid Glass): cắt thoại gãy gọn bỏ vấp nhưng giữ trọn mọi luận điểm và cảnh demo trực quan sau câu dẫn; không đặt transition/Swish trên cắt A-Roll đã bị B-Roll che; dùng font iCiel Panton Black cho tiêu đề/thông số/giá, iCiel Panton Light cho nhãn phụ & trạng thái A/B im lặng (đóng chữ sát câu nói bằng end_keyword); ưu tiên 2–5 HyperFrames Liquid Glass 16:9 (vv_yt_chapter_slate, vv_yt_spec_sidebar, vv_yt_callout_pointer, vv_yt_ab_audio_meter, vv_yt_vs_compare, vv_yt_benchmark_bars, vv_yt_pro_con_verdict).",
+        "copywriting_vibe": "Style Review Công nghệ 2 (16:9 ngang) trên bảng màu Mệnh Thủy sang trọng (Xanh Đại Dương #0EA5E9 · Xanh Băng #38BDF8 · Vàng Sâm-panh #FCD34D · Kính mờ Liquid Glass): cắt thoại gãy gọn bỏ vấp nhưng giữ trọn mọi luận điểm và cảnh demo trực quan sau câu dẫn; không đặt transition/Swish trên cắt A-Roll đã bị B-Roll che; dùng font iCiel Panton Black cho tiêu đề/thông số/giá, iCiel Panton Light cho nhãn phụ & trạng thái A/B im lặng (đóng chữ sát câu nói bằng end_keyword); ưu tiên 2–5 HyperFrames Liquid Glass 16:9 (vv_yt_chapter_slate, vv_yt_spec_sidebar, vv_yt_callout_pointer, vv_yt_ab_audio_meter, vv_yt_vs_compare, vv_yt_benchmark_bars, vv_yt_pro_con_verdict).",
         "transitions": {
             "chapter": ["film_blur", "fast_swipe", "zoom_switch"],
             "broll": ["mix", "fast_swipe"],
@@ -1065,19 +1065,19 @@ STARTER_PACKS: List[Dict[str, Any]] = [
     },
     {
         "id": "vv_tiktok",
-        "name": "VV TikTok (Ocean Glass 9:16)",
-        "subtitle": "Phong cách Vật Vờ Studio dọc 9:16 · Font iCiel Panton · Xanh Đại Dương + Vàng Highlight · Liquid Glass",
+        "name": "Review Công nghệ 2 — TikTok 9:16",
+        "subtitle": "Style Review Công nghệ 2 dọc 9:16 · Font iCiel Panton · Xanh Đại Dương + Vàng Highlight · Liquid Glass",
         "builtin": True,
         "enabled": True,
         "target_modes": ["review", "vlog", "recap"],
         "mood_tags": ["tiktok", "shorts", "reels", "vertical", "fast", "punchy", "ocean", "glass", "tech", "water"],
         "topic_keywords": [
             "tiktok", "shorts", "reels", "review nhanh", "trên tay nhanh", "mẹo", "bí quyết",
-            "top", "so sánh nhanh", "3 giây", "giá rẻ", "đáng mua", "vật vờ",
+            "top", "so sánh nhanh", "3 giây", "giá rẻ", "đáng mua", "ocean glass",
         ],
         "preview_palette": {"bg": "#061120", "primary": "#FFFFFF", "accent": "#0EA5E9", "secondary": "#FFE047"},
         "recommended_hyperframes": ["vv_tt_hook_banner", "vv_tt_spec_pill", "vv_tt_feature_ring", "vv_tt_ab_state_badge", "vv_tt_price_verdict"],
-        "copywriting_vibe": "Phong cách Vật Vờ Studio 9:16 dọc (TikTok/Reels/Shorts) × Mệnh Thủy sang trọng (Xanh Đại Dương #0EA5E9 · Xanh Băng #38BDF8 · Vàng Điểm Nhấn #FFE047 · Kính mờ Liquid Glass): móc câu 0–3s cực bén bằng Hook iCiel Panton Black viền sắc, nhịp jump-cut gọn sạch nhưng không cắt mất khoảnh khắc hành động/demo, không đặt transition ẩn dưới B-Roll, đóng chữ đúng nhịp nói bằng end_keyword, né tuyệt đối cột nút phải & vùng caption đáy TikTok; ưu tiên HyperFrames 9:16 chuẩn safe-zone (vv_tt_hook_banner, vv_tt_spec_pill, vv_tt_feature_ring, vv_tt_ab_state_badge, vv_tt_price_verdict).",
+        "copywriting_vibe": "Style Review Công nghệ 2 dọc 9:16 (TikTok/Reels/Shorts) trên bảng màu Mệnh Thủy sang trọng (Xanh Đại Dương #0EA5E9 · Xanh Băng #38BDF8 · Vàng Điểm Nhấn #FFE047 · Kính mờ Liquid Glass): móc câu 0–3s cực bén bằng Hook iCiel Panton Black viền sắc, nhịp jump-cut gọn sạch nhưng không cắt mất khoảnh khắc hành động/demo, không đặt transition ẩn dưới B-Roll, đóng chữ đúng nhịp nói bằng end_keyword, né tuyệt đối cột nút phải & vùng caption đáy TikTok; ưu tiên HyperFrames 9:16 chuẩn safe-zone (vv_tt_hook_banner, vv_tt_spec_pill, vv_tt_feature_ring, vv_tt_ab_state_badge, vv_tt_price_verdict).",
         "transitions": {
             "chapter": ["zoom_switch", "fast_swipe", "film_blur"],
             "broll": ["fast_swipe", "pull_in"],
@@ -1231,13 +1231,14 @@ STARTER_PACKS: List[Dict[str, Any]] = [
 ]
 
 
-STARTER_PACK_SCHEMA_VERSION = 9
+STARTER_PACK_SCHEMA_VERSION = 10
 
 
 def ensure_starter_packs(packs_dir: Optional[Path] = None) -> Path:
     """Seed built-in starter packs (upgrades untouched built-ins when schema version advances; never overwrites custom packs)."""
     d = packs_dir or get_theme_packs_dir()
     d.mkdir(parents=True, exist_ok=True)
+    legacy_builtin_names = {"VV YouTube (Ocean Glass 16:9)", "VV TikTok (Ocean Glass 9:16)"}
     for pack in STARTER_PACKS:
         fp = d / f"{pack['id']}.json"
         should_write = not fp.is_file()
@@ -1246,7 +1247,8 @@ def ensure_starter_packs(packs_dir: Optional[Path] = None) -> Path:
                 cur = json.loads(fp.read_text(encoding="utf-8"))
                 if cur.get("builtin") and int(cur.get("pack_version", 1)) < STARTER_PACK_SCHEMA_VERSION:
                     updated = dict(pack)
-                    updated["name"] = cur.get("name") or pack["name"]
+                    old_name = str(cur.get("name") or "")
+                    updated["name"] = pack["name"] if (not old_name or old_name in legacy_builtin_names) else old_name
                     updated["pack_version"] = STARTER_PACK_SCHEMA_VERSION
                     fp.write_text(json.dumps(updated, ensure_ascii=False, indent=2), encoding="utf-8")
                     continue

@@ -752,6 +752,19 @@ def run_pipeline(
         log("WARN", f"Contact Sheet export skipped: {exc}")
 
     log("DONE", f"Pre-processing complete ({len(clips)} videos, {len(audio_assets)} audio). Context -> {output_context_path.name}")
+    try:
+        from agent_live import emit_agent_live
+        emit_agent_live(
+            "analyze",
+            1,
+            f"Đã phân tích xong {len(clips)} clip ({source_dir.name})",
+            f"Sẵn sàng dựng · {output_context_path.name}",
+            progress=0.22,
+            project_name=source_dir.name,
+            preview_image=str(sheet_paths[0]) if ("sheet_paths" in locals() and sheet_paths) else "",
+        )
+    except Exception:
+        pass
 
 
 def main() -> None:

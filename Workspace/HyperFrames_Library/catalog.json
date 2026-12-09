@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "design_system": "VV Ocean Liquid Glass (iCiel Panton + Apple Liquid Glass + Water-Element Ocean Palette)",
+  "design_system": "Style Review Công nghệ 2 — Ocean Liquid Glass (iCiel Panton + Apple Liquid Glass + Water-Element Ocean Palette)",
   "palette": {
     "ocean_primary": "#0EA5E9",
     "glacial_aqua": "#38BDF8",
@@ -14,7 +14,7 @@
   "templates": [
     {
       "id": "vv_yt_chapter_slate",
-      "name": "VV YouTube — Chapter Slate (Mở mục 01/02/03)",
+      "name": "Ocean Glass 16:9 — Chapter Slate (Mở mục 01/02/03)",
       "aspect": "16:9",
       "width": 1920,
       "height": 1080,
@@ -38,7 +38,7 @@
     },
     {
       "id": "vv_yt_spec_sidebar",
-      "name": "VV YouTube — Floating Liquid Glass Spec Sidebar",
+      "name": "Ocean Glass 16:9 — Floating Liquid Glass Spec Sidebar",
       "aspect": "16:9",
       "width": 1920,
       "height": 1080,
@@ -69,7 +69,7 @@
     },
     {
       "id": "vv_yt_callout_pointer",
-      "name": "VV YouTube — Animated SVG Elbow Callout Pointer",
+      "name": "Ocean Glass 16:9 — Animated SVG Elbow Callout Pointer",
       "aspect": "16:9",
       "width": 1920,
       "height": 1080,
@@ -94,7 +94,7 @@
     },
     {
       "id": "vv_yt_ab_audio_meter",
-      "name": "VV YouTube — Live A/B Audio / ANC Equalizer Badge",
+      "name": "Ocean Glass 16:9 — Live A/B Audio / ANC Equalizer Badge",
       "aspect": "16:9",
       "width": 1920,
       "height": 1080,
@@ -118,7 +118,7 @@
     },
     {
       "id": "vv_yt_vs_compare",
-      "name": "VV YouTube — Side-by-Side VS Split Comparison",
+      "name": "Ocean Glass 16:9 — Side-by-Side VS Split Comparison",
       "aspect": "16:9",
       "width": 1920,
       "height": 1080,
@@ -157,7 +157,7 @@
     },
     {
       "id": "vv_yt_benchmark_bars",
-      "name": "VV YouTube — Animated Benchmark & Chart Bars",
+      "name": "Ocean Glass 16:9 — Animated Benchmark & Chart Bars",
       "aspect": "16:9",
       "width": 1920,
       "height": 1080,
@@ -187,7 +187,7 @@
     },
     {
       "id": "vv_yt_pro_con_verdict",
-      "name": "VV YouTube — Pro / Con & Price Verdict Card",
+      "name": "Ocean Glass 16:9 — Pro / Con & Price Verdict Card",
       "aspect": "16:9",
       "width": 1920,
       "height": 1080,
@@ -219,7 +219,7 @@
     },
     {
       "id": "vv_tt_hook_banner",
-      "name": "VV TikTok — 3s High-Retention Hook Pop Banner",
+      "name": "Ocean Glass 9:16 — 3s High-Retention Hook Pop Banner",
       "aspect": "9:16",
       "width": 1080,
       "height": 1920,
@@ -241,7 +241,7 @@
     },
     {
       "id": "vv_tt_spec_pill",
-      "name": "VV TikTok — Compact Ocean Glass Spec Pill",
+      "name": "Ocean Glass 9:16 — Compact Ocean Glass Spec Pill",
       "aspect": "9:16",
       "width": 1080,
       "height": 1920,
@@ -265,7 +265,7 @@
     },
     {
       "id": "vv_tt_feature_ring",
-      "name": "VV TikTok — Rotating SVG Focus Ring Callout",
+      "name": "Ocean Glass 9:16 — Rotating SVG Focus Ring Callout",
       "aspect": "9:16",
       "width": 1080,
       "height": 1920,
@@ -289,7 +289,7 @@
     },
     {
       "id": "vv_tt_ab_state_badge",
-      "name": "VV TikTok — Live A/B Audio & Mode Badge",
+      "name": "Ocean Glass 9:16 — Live A/B Audio & Mode Badge",
       "aspect": "9:16",
       "width": 1080,
       "height": 1920,
@@ -312,7 +312,7 @@
     },
     {
       "id": "vv_tt_price_verdict",
-      "name": "VV TikTok — Closing Price & Verdict Glass Card",
+      "name": "Ocean Glass 9:16 — Closing Price & Verdict Glass Card",
       "aspect": "9:16",
       "width": 1080,
       "height": 1920,

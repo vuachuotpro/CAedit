@@ -106,6 +106,7 @@ Copy-Item -Force $FfmpegExe.FullName  "$DistApp\bin\ffmpeg.exe"
 Copy-Item -Force $FfprobeExe.FullName "$DistApp\bin\ffprobe.exe"
 
 Write-Host "[6/6] Smoke-testing All-in-One Windows Runtime & Creating CAedit_Windows.zip..." -ForegroundColor Cyan
+$env:PYTHONUTF8 = "1"
 & "$DistApp\bin\ffmpeg.exe" -version | Select-Object -First 1
 & $PortPy "$DistApp\Engine\agent_toolkit.py" list-templates | Select-Object -First 12
 & $PortPy -c "import PIL, numpy, cv2, faster_whisper, huggingface_hub; print('[OK] All Windows AI libraries imported cleanly!')"
@@ -114,4 +115,4 @@ Write-Host "[6/6] Smoke-testing All-in-One Windows Runtime & Creating CAedit_Win
 Remove-Item -Recurse -Force $BuildTmp
 Compress-Archive -Path "$DistApp\*" -DestinationPath $DistZip -CompressionLevel Optimal -Force
 $ZipMB = [math]::Round((Get-Item $DistZip).Length / 1MB, 1)
-Write-Host "[OK] Packaged Standalone All-in-One CAedit v2.0 for Windows -> $DistZip ($ZipMB MB)" -ForegroundColor Green
+Write-Host "[OK] Packaged Standalone All-in-One CAedit v2.0.1 for Windows -> $DistZip ($ZipMB MB)" -ForegroundColor Green

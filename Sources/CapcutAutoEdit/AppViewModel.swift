@@ -9,6 +9,27 @@ struct DBBackupItem: Identifiable, Hashable {
     let displayName: String
 }
 
+struct AgentLiveEvent: Codable, Hashable {
+    let time: String
+    let stage: String
+    let text: String
+}
+
+struct AgentLiveStatus: Codable, Equatable {
+    let active: Bool
+    let updated_at: Double
+    let stage: String
+    let step_index: Int
+    let title: String
+    let detail: String
+    let progress: Double
+    let project_name: String?
+    let preview_image: String?
+    let plan_path: String?
+    let qc_passed: Bool?
+    let recent_events: [AgentLiveEvent]?
+}
+
 @MainActor
 final class AppViewModel: ObservableObject {
     @Published var sourceDirectory: String = ""
@@ -41,8 +62,10 @@ final class AppViewModel: ObservableObject {
     @Published var customBriefPrompt: String = ""
     @Published var freeSpaceGB: Double = StorageChecker.freeDiskSpaceGB()
     @Published var consoleLogs: [String] = [
-        "[SYS] CAedit v2.0 sẵn sàng · Chế độ mặc định: AI Agent · Dữ liệu: ~/Documents/CAedit_Data"
+        "[SYS] CAedit v2.0.1 sẵn sàng · Chế độ mặc định: AI Agent · Dữ liệu: ~/Documents/CAedit_Data"
     ]
+    @Published var agentLive: AgentLiveStatus? = nil
+    @Published var agentLiveDismissedAt: Double = 0
     @Published var isRunning: Bool = false
     @Published var isPreprocessDone: Bool = false
     @Published var isLoadedFromCache: Bool = false
@@ -64,12 +87,70 @@ final class AppViewModel: ObservableObject {
 
     private var activeProcess: Process?
     private var phaseStartDate: Date?
+    private var agentLiveTimer: Timer?
+    private var lastAgentLiveMtime: Date?
+    private var lastLoadedAgentPlanPath: String = ""
 
     let minRequiredStorageGB: Double = 50.0
 
     init() {
         bootstrapSharedDataFolderIfNeeded()
         refreshDBBackups()
+        startAgentLiveWatcher()
+    }
+
+    var isAgentLiveVisible: Bool {
+        guard let st = agentLive else { return false }
+        if st.updated_at <= agentLiveDismissedAt { return false }
+        let age = Date().timeIntervalSince1970 - st.updated_at
+        return st.active ? (age < 900) : (age < 420)
+    }
+
+    func dismissAgentLiveBanner() {
+        if let st = agentLive {
+            agentLiveDismissedAt = st.updated_at
+        }
+    }
+
+    private func startAgentLiveWatcher() {
+        agentLiveTimer?.invalidate()
+        agentLiveTimer = Timer.scheduledTimer(withTimeInterval: 0.9, repeats: true) { [weak self] _ in
+            Task { @MainActor in
+                self?.pollAgentLiveStatus()
+            }
+        }
+    }
+
+    private func pollAgentLiveStatus() {
+        let liveURL = caeditDataRootURL.appendingPathComponent("Cache/agent_live.json")
+        let fm = FileManager.default
+        guard fm.fileExists(atPath: liveURL.path),
+              let attrs = try? fm.attributesOfItem(atPath: liveURL.path),
+              let mtime = attrs[.modificationDate] as? Date else {
+            return
+        }
+        if let prevMtime = lastAgentLiveMtime, prevMtime == mtime {
+            return
+        }
+        lastAgentLiveMtime = mtime
+        guard let data = try? Data(contentsOf: liveURL),
+              let decoded = try? JSONDecoder().decode(AgentLiveStatus.self, from: data) else {
+            return
+        }
+        let age = Date().timeIntervalSince1970 - decoded.updated_at
+        guard age < 900 else { return }
+        agentLive = decoded
+        // Auto-load exported Agent director plan into CAedit so Timeline Draft unlocks automatically!
+        if let pPath = decoded.plan_path, !pPath.isEmpty, pPath != lastLoadedAgentPlanPath,
+           fm.fileExists(atPath: pPath),
+           let planStr = try? String(contentsOfFile: pPath, encoding: .utf8),
+           JSONSanitizer.extractValidJSON(from: planStr) != nil {
+            lastLoadedAgentPlanPath = pPath
+            if !isRunning {
+                aiResponseJSON = planStr
+                appendLog("[AI AGENT] Tự động nạp kịch bản '\(decoded.project_name ?? "Dự án mới")' vào Timeline Draft!")
+            }
+        }
     }
 
     /// Seed ~/Documents/CAedit_Data/ (HyperFrames_Library, Skills, Style_Profiles, Models.nosync, Theme_Packs, Cache)

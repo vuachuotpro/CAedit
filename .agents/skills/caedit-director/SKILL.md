@@ -74,8 +74,8 @@ For **2–6 standout moments** per video (key specs, animated callout pointers, 
    - Design like Apple Keynote / MKBHD / The Verge: deep translucent dark glass (`rgba(11, 15, 25, 0.84)`), hairline luminous borders (`1.5px solid rgba(255,255,255,0.16)`), 1 restrained brand accent color matching the active Theme Pack, generous padding, clean typographic hierarchy, and crisp custom inline SVGs (animated elbow pointers, pulsing target rings, waveform bars, check/cross badges, animated counter numbers).
    - Keep safe margins (`>= 64px` from edges on 16:9; `>= 48px` horizontal and `>= 180px` top/bottom safe zones on 9:16 TikTok/Reels/Shorts).
 
-### VV Ocean Liquid Glass Design System (`vv_youtube` 16:9 & `vv_tiktok` 9:16)
-When the active Theme Pack is **`vv_youtube`** or **`vv_tiktok`** (Vật Vờ Studio tech review pacing × Water-Element Ocean Palette × Apple Liquid Glass):
+### Style Review Công nghệ 2 — Ocean Liquid Glass (`vv_youtube` 16:9 & `vv_tiktok` 9:16)
+When the active Theme Pack is **`vv_youtube`** (*Review Công nghệ 2 — YouTube 16:9*) or **`vv_tiktok`** (*Review Công nghệ 2 — TikTok 9:16*) (modern tech review pacing × Water-Element Ocean Palette × Apple Liquid Glass):
 1. **Color Tokens (Luxury Ocean / Sky-Water Tech)**:
    - Deep Liquid Glass Card: `background: linear-gradient(135deg, rgba(14, 165, 233, 0.16) 0%, rgba(8, 22, 40, 0.80) 48%, rgba(6, 16, 30, 0.88) 100%);`
    - Specular Glass Rim: `border: 1.5px solid rgba(186, 230, 253, 0.38); box-shadow: 0 24px 56px rgba(2, 12, 27, 0.52), inset 0 1.5px 0 rgba(255, 255, 255, 0.32), inset 0 -1px 0 rgba(56, 189, 248, 0.22);`

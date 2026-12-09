@@ -92,13 +92,29 @@
     .status-bar {
       font-size: 11.5px; color: var(--aqua); min-height: 18px; font-weight: 600;
     }
+    .agent-live {
+      display: none; margin: 10px 18px 0 18px; padding: 10px 14px; border-radius: 12px;
+      background: linear-gradient(90deg, rgba(14,165,233,0.20), rgba(12,20,34,0.92));
+      border: 1px solid rgba(56,189,248,0.48);
+      align-items: center; justify-content: space-between; gap: 12px;
+    }
+    .agent-live.show { display: flex; }
+    .agent-live.done { border-color: rgba(52,211,153,0.55); background: linear-gradient(90deg, rgba(52,211,153,0.18), rgba(12,20,34,0.92)); }
+    .live-steps { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
+    .step-chip {
+      font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 999px;
+      background: rgba(255,255,255,0.06); color: rgba(255,255,255,0.45);
+    }
+    .step-chip.cur { background: #38bdf8; color: #060b14; }
+    .step-chip.ok { background: rgba(56,189,248,0.18); color: #38bdf8; }
+    .agent-live.done .step-chip.ok { background: rgba(52,211,153,0.20); color: #34d399; }
   </style>
 </head>
 <body>
   <header>
     <div class="brand">
       <div class="dot" id="statusDot"></div>
-      <h1>CAedit v2</h1>
+      <h1>CAedit v2.0.1</h1>
       <span id="platformBadge">Auto-Editor for CapCut · Windows</span>
     </div>
     <div class="top-actions">
@@ -106,6 +122,16 @@
       <button class="btn-ghost" onclick="openCapCutDrafts()">🎬 CapCut Drafts</button>
     </div>
   </header>
+
+  <div class="agent-live" id="agentLiveBar">
+    <div>
+      <div style="font-size:11px;font-weight:900;letter-spacing:0.08em;color:#38bdf8;" id="liveBadge">● AI AGENT ĐANG ĐIỀU KHIỂN</div>
+      <div style="font-size:13px;font-weight:800;margin-top:2px;" id="liveTitle"></div>
+      <div style="font-size:11.5px;color:#94a3b8;" id="liveDetail"></div>
+      <div class="live-steps" id="liveSteps"></div>
+    </div>
+    <button class="btn-ghost" onclick="dismissLive()" style="padding:4px 9px;">✕</button>
+  </div>
 
   <main>
     <section class="col">
@@ -243,9 +269,36 @@
       if (window.pywebview && state.capcutRoot) await window.pywebview.api.open_path(state.capcutRoot);
     }
 
+    let dismissedLiveAt = 0;
+    function dismissLive() { dismissedLiveAt = Date.now() / 1000; document.getElementById("agentLiveBar").classList.remove("show"); }
+
+    function renderAgentLive(live) {
+      const bar = document.getElementById("agentLiveBar");
+      if (!live || (live.updated_at || 0) <= dismissedLiveAt) {
+        bar.classList.remove("show");
+        return;
+      }
+      const isDone = live.stage === "done" || (!live.active && live.qc_passed === true);
+      bar.classList.add("show");
+      bar.classList.toggle("done", isDone);
+      const badge = document.getElementById("liveBadge");
+      badge.textContent = (isDone ? "✓ AI AGENT HOÀN TẤT" : "● AI AGENT ĐANG ĐIỀU KHIỂN") + (live.project_name ? " · " + live.project_name : "");
+      badge.style.color = isDone ? "#34d399" : "#38bdf8";
+      document.getElementById("liveTitle").textContent = live.title || "";
+      document.getElementById("liveDetail").textContent = live.detail || "";
+      const names = ["1. Dữ liệu", "2. Khung hình", "3. HyperFrames", "4. Xuất CapCut", "5. QC"];
+      const stepIdx = Number(live.step_index || 1);
+      document.getElementById("liveSteps").innerHTML = names.map((nm, i) => {
+        const idx = i + 1;
+        const cls = (isDone || stepIdx > idx) ? "step-chip ok" : (stepIdx === idx ? "step-chip cur" : "step-chip");
+        return `<span class="${cls}">${nm}</span>`;
+      }).join("");
+    }
+
     async function pollLogs() {
       if (!window.pywebview) return;
       const st = await window.pywebview.api.poll_status();
+      renderAgentLive(st.agent_live);
       document.getElementById("stopBtn").style.display = st.is_running ? "inline-block" : "none";
       document.getElementById("statusDot").style.background = st.is_running ? "#0ea5e9" : "#34d399";
       const lb = document.getElementById("logBox");

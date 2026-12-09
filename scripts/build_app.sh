@@ -9,7 +9,7 @@ RES_DIR="$APP_BUNDLE/Contents/Resources"
 ICON_TMP_DIR="$ROOT_DIR/.build/icon_tmp"
 PY_FRAMEWORK="/Library/Frameworks/Python.framework/Versions/3.15"
 
-echo "[1/6] Compiling SwiftUI release binary for ${APP_NAME} v2.0 (Standalone All-in-One)..."
+echo "[1/6] Compiling SwiftUI release binary for ${APP_NAME} v2.0.1 (Standalone All-in-One)..."
 cd "$ROOT_DIR"
 swift build -c release
 
@@ -20,6 +20,13 @@ cp "$BIN_PATH" "$APP_BUNDLE/Contents/MacOS/${EXEC_NAME}"
 
 echo "[2/6] Generating CAedit macOS AppIcon.icns..."
 PY_BIN="$ROOT_DIR/.venv/bin/python3"
+if [ ! -x "$PY_BIN" ] && [ -x "/Applications/CAedit.app/Contents/Resources/python_runtime/bin/python3.15" ]; then
+  PY_BIN="/Applications/CAedit.app/Contents/Resources/python_runtime/bin/python3.15"
+  export PYTHONHOME="/Applications/CAedit.app/Contents/Resources/python_runtime"
+  export PYTHONPATH="/Applications/CAedit.app/Contents/Resources/python_site"
+  export PYTHONNOUSERSITE=1
+  export PYTHONDONTWRITEBYTECODE=1
+fi
 [ -x "$PY_BIN" ] || PY_BIN="python3"
 "$PY_BIN" - <<'PY' "$ICON_TMP_DIR/icon_1024.png"
 import sys
@@ -130,23 +137,37 @@ find "$PY_DST/lib" -name "*.so" -o -name "*.dylib" | while read -r mod; do
   fi
 done
 
-# Copy verified MLX/Qwen/Whisper/Pillow site-packages (skip __pycache__ & pip/setuptools tests)
-rsync -a --exclude='__pycache__' --exclude='*.pyc' --exclude='.DS_Store' \
-  "$ROOT_DIR/.venv/lib/python3.15/site-packages/" "$RES_DIR/python_site/"
+# Copy verified MLX/Qwen/Whisper/Pillow site-packages (prefer .venv, fallback to installed /Applications/CAedit.app!)
+if [ -d "$ROOT_DIR/.venv/lib/python3.15/site-packages" ]; then
+  SITE_SRC="$ROOT_DIR/.venv/lib/python3.15/site-packages/"
+elif [ -d "/Applications/CAedit.app/Contents/Resources/python_site" ]; then
+  SITE_SRC="/Applications/CAedit.app/Contents/Resources/python_site/"
+else
+  echo "[ERROR] Cannot find python site-packages (.venv or /Applications/CAedit.app)." >&2
+  exit 1
+fi
+rsync -a --exclude='__pycache__' --exclude='*.pyc' --exclude='.DS_Store' "$SITE_SRC" "$RES_DIR/python_site/"
 
 echo "[5/6] Bundling static macOS arm64 ffmpeg & ffprobe..."
-FF_TMP="$ICON_TMP_DIR/ff"
-mkdir -p "$FF_TMP"
-if curl -fsSL --connect-timeout 15 "https://ffmpeg.martin-riedl.de/redirect/latest/macos/arm64/release/ffmpeg.zip" -o "$FF_TMP/ffmpeg.zip" && \
-   curl -fsSL --connect-timeout 15 "https://ffmpeg.martin-riedl.de/redirect/latest/macos/arm64/release/ffprobe.zip" -o "$FF_TMP/ffprobe.zip"; then
-  unzip -qo "$FF_TMP/ffmpeg.zip" -d "$FF_TMP/ff_out"
-  unzip -qo "$FF_TMP/ffprobe.zip" -d "$FF_TMP/fp_out"
-  cp "$FF_TMP/ff_out/ffmpeg" "$RES_DIR/bin/ffmpeg"
-  cp "$FF_TMP/fp_out/ffprobe" "$RES_DIR/bin/ffprobe"
+if [ -x "/Applications/CAedit.app/Contents/Resources/bin/ffmpeg" ] && [ -x "/Applications/CAedit.app/Contents/Resources/bin/ffprobe" ]; then
+  cp "/Applications/CAedit.app/Contents/Resources/bin/ffmpeg" "$RES_DIR/bin/ffmpeg"
+  cp "/Applications/CAedit.app/Contents/Resources/bin/ffprobe" "$RES_DIR/bin/ffprobe"
   chmod +x "$RES_DIR/bin/ffmpeg" "$RES_DIR/bin/ffprobe"
-  echo "  [OK] Bundled static arm64 ffmpeg & ffprobe!"
+  echo "  [OK] Reused verified static arm64 ffmpeg & ffprobe!"
 else
-  echo "  [WARN] Could not download static ffmpeg; app will fall back to system/Homebrew ffmpeg."
+  FF_TMP="$ICON_TMP_DIR/ff"
+  mkdir -p "$FF_TMP"
+  if curl -fsSL --connect-timeout 15 "https://ffmpeg.martin-riedl.de/redirect/latest/macos/arm64/release/ffmpeg.zip" -o "$FF_TMP/ffmpeg.zip" && \
+     curl -fsSL --connect-timeout 15 "https://ffmpeg.martin-riedl.de/redirect/latest/macos/arm64/release/ffprobe.zip" -o "$FF_TMP/ffprobe.zip"; then
+    unzip -qo "$FF_TMP/ffmpeg.zip" -d "$FF_TMP/ff_out"
+    unzip -qo "$FF_TMP/ffprobe.zip" -d "$FF_TMP/fp_out"
+    cp "$FF_TMP/ff_out/ffmpeg" "$RES_DIR/bin/ffmpeg"
+    cp "$FF_TMP/fp_out/ffprobe" "$RES_DIR/bin/ffprobe"
+    chmod +x "$RES_DIR/bin/ffmpeg" "$RES_DIR/bin/ffprobe"
+    echo "  [OK] Bundled static arm64 ffmpeg & ffprobe!"
+  else
+    echo "  [WARN] Could not download static ffmpeg; app will fall back to system/Homebrew ffmpeg."
+  fi
 fi
 
 echo "[6/6] Writing Info.plist & signing standalone ${APP_NAME}.app..."
@@ -168,9 +189,9 @@ cat > "$APP_BUNDLE/Contents/Info.plist" <<EOF
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>2.0.0</string>
+    <string>2.0.1</string>
     <key>CFBundleVersion</key>
-    <string>2</string>
+    <string>3</string>
     <key>LSMinimumSystemVersion</key>
     <string>13.0</string>
     <key>NSHighResolutionCapable</key>
@@ -192,4 +213,4 @@ find "$RES_DIR/python_site" -type f \( -name "*.so" -o -name "*.dylib" \) -exec 
 codesign --force --sign - "$APP_BUNDLE"
 codesign --verify --strict "$APP_BUNDLE"
 rm -rf "$ICON_TMP_DIR"
-echo "[OK] Packaged & Signature-Verified Standalone All-in-One ${APP_NAME} v2.0.0 -> $APP_BUNDLE ($(du -sh "$APP_BUNDLE" | awk '{print $1}'))"
+echo "[OK] Packaged & Signature-Verified Standalone All-in-One ${APP_NAME} v2.0.1 -> $APP_BUNDLE ($(du -sh "$APP_BUNDLE" | awk '{print $1}'))"

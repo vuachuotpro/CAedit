@@ -2727,11 +2727,32 @@ def main() -> None:
     output_root = Path(args.output_root)
     output_root.mkdir(parents=True, exist_ok=True)
 
+    from agent_live import emit_agent_live
+    proj_lbl = str(plan.get("project_name") or "CAedit_Project")
+    emit_agent_live(
+        "export",
+        4,
+        f"AI Agent đang xuất dự án CapCut: {proj_lbl}",
+        "Biên dịch timeline · S-Log3 · Text · Motion Overlays",
+        progress=0.80,
+        project_name=proj_lbl,
+        plan_path=str(Path(args.plan).resolve()),
+    )
+
     project_dir, draft_meta = build_capcut_project(plan, sample_dir, output_root)
     log("Engine", f"Wrote native CapCut v193 draft_info.json & draft_meta_info.json -> {project_dir}")
 
     update_root_meta_info(output_root, project_dir, draft_meta)
     log("DONE", f"CapCut project ready at: {project_dir}")
+    emit_agent_live(
+        "export",
+        4,
+        f"Đã ghi xong dự án CapCut: {draft_meta.get('draft_name', proj_lbl)}",
+        "Đang chuyển sang bước hậu kiểm QC tự động...",
+        progress=0.90,
+        project_name=str(draft_meta.get("draft_name") or proj_lbl),
+        plan_path=str(Path(args.plan).resolve()),
+    )
 
 
 if __name__ == "__main__":
