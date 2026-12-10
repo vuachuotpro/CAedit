@@ -2,14 +2,18 @@
 # Bundles: CAedit.exe (PyWebView GUI) + Portable Python 3.11 Runtime + AI Engine Libraries
 #          (faster-whisper, opencv, Pillow, numpy, huggingface_hub) + Static ffmpeg.exe/ffprobe.exe
 #          + Engine/ + Workspace/ (12 HyperFrames, Style Profiles, CapCut Templates, LUTs) + Skills/
+param(
+    [string]$Version = "v2.0.2"
+)
 $ErrorActionPreference = "Stop"
+if (-not $Version.StartsWith("v")) { $Version = "v$Version" }
 
 $RootDir = Split-Path -Parent $PSScriptRoot
 Set-Location $RootDir
 
 $BuildTmp = Join-Path $RootDir "build_win_tmp"
 $DistApp  = Join-Path $RootDir "dist\CAedit"
-$DistZip  = Join-Path $RootDir "dist\CAedit_Windows.zip"
+$DistZip  = Join-Path $RootDir "dist\CAedit-$Version-Windows-x64.zip"
 
 Write-Host "[1/6] Setting up build venv for PyInstaller GUI..." -ForegroundColor Cyan
 if (-not (Test-Path ".venv_win")) {
@@ -105,7 +109,7 @@ if (-not $FfmpegExe -or -not $FfprobeExe) {
 Copy-Item -Force $FfmpegExe.FullName  "$DistApp\bin\ffmpeg.exe"
 Copy-Item -Force $FfprobeExe.FullName "$DistApp\bin\ffprobe.exe"
 
-Write-Host "[6/6] Smoke-testing All-in-One Windows Runtime & Creating CAedit_Windows.zip..." -ForegroundColor Cyan
+Write-Host "[6/6] Smoke-testing All-in-One Windows Runtime & Creating CAedit-$Version-Windows-x64.zip..." -ForegroundColor Cyan
 $env:PYTHONUTF8 = "1"
 & "$DistApp\bin\ffmpeg.exe" -version | Select-Object -First 1
 & $PortPy "$DistApp\Engine\agent_toolkit.py" list-templates | Select-Object -First 12
@@ -115,4 +119,4 @@ $env:PYTHONUTF8 = "1"
 Remove-Item -Recurse -Force $BuildTmp
 Compress-Archive -Path "$DistApp\*" -DestinationPath $DistZip -CompressionLevel Optimal -Force
 $ZipMB = [math]::Round((Get-Item $DistZip).Length / 1MB, 1)
-Write-Host "[OK] Packaged Standalone All-in-One CAedit v2.0.1 for Windows -> $DistZip ($ZipMB MB)" -ForegroundColor Green
+Write-Host "[OK] Packaged Standalone All-in-One CAedit $Version for Windows -> $DistZip ($ZipMB MB)" -ForegroundColor Green

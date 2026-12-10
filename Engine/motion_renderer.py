@@ -380,6 +380,91 @@ def _render_frame(
 # Public API: Render Motion Overlay directly to ProRes 4444 Alpha .mov (Zero temp PNGs)
 # ---------------------------------------------------------------------------
 
+def _find_or_install_hyperframes_cli(
+    workspace_root: Path,
+    env: Dict[str, str],
+    progress_cb: Optional[Callable[[str], None]] = None,
+) -> Tuple[str, Optional[Path]]:
+    """
+    Locate HyperFrames CLI (`hyperframes`) in:
+      1. `workspace_root/Workspace/Tools/hyperframes/node_modules/.bin/hyperframes`
+      2. `~/Documents/CAedit_Data/Tools/hyperframes/node_modules/.bin/hyperframes`
+      3. System `PATH`
+    If not found and `npm` is available, automatically install `hyperframes` + `gsap`.
+    Returns `(hf_bin_path, tools_dir_or_none)`.
+    """
+    import shutil
+
+    ws_tools = workspace_root / "Workspace" / "Tools" / "hyperframes"
+    shared_tools = Path.home() / "Documents" / "CAedit_Data" / "Tools" / "hyperframes"
+
+    for tools_dir in (ws_tools, shared_tools):
+        candidate = tools_dir / "node_modules" / ".bin" / "hyperframes"
+        if candidate.is_file():
+            return str(candidate), tools_dir
+
+    global_hf = shutil.which("hyperframes", path=env.get("PATH", ""))
+    if global_hf:
+        return global_hf, None
+
+    npm_bin = shutil.which("npm", path=env.get("PATH", ""))
+    if not npm_bin:
+        if progress_cb:
+            progress_cb("HyperFrames CLI chưa được cài và không tìm thấy Node.js/npm để tự cài (cài Node.js bằng `brew install node`).")
+        return "", None
+
+    # Use shared data dir when running inside a .app bundle or read-only workspace
+    in_app_bundle = ".app/" in str(workspace_root) or str(workspace_root).endswith(".app")
+    target_dir = shared_tools if in_app_bundle else ws_tools
+    try:
+        target_dir.mkdir(parents=True, exist_ok=True)
+    except Exception:
+        target_dir = shared_tools
+        target_dir.mkdir(parents=True, exist_ok=True)
+
+    # Copy package.json / package-lock.json from workspace if target doesn't have one
+    for fname in ("package.json", "package-lock.json"):
+        src_pkg = ws_tools / fname
+        dst_pkg = target_dir / fname
+        if src_pkg.is_file() and not dst_pkg.is_file():
+            try:
+                shutil.copy2(src_pkg, dst_pkg)
+            except Exception:
+                pass
+
+    if progress_cb:
+        progress_cb(f"Đang tự động cài đặt HyperFrames CLI tại {target_dir}...")
+
+    if (target_dir / "package.json").is_file():
+        install_cmd = [npm_bin, "install", "--no-audit", "--no-fund"]
+    else:
+        install_cmd = [npm_bin, "install", "--no-audit", "--no-fund", "hyperframes", "gsap"]
+
+    try:
+        proc = subprocess.run(
+            install_cmd,
+            cwd=str(target_dir),
+            env=env,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            timeout=300,
+            check=False,
+        )
+        installed_bin = target_dir / "node_modules" / ".bin" / "hyperframes"
+        if proc.returncode == 0 and installed_bin.is_file():
+            if progress_cb:
+                progress_cb("Đã tự động cài đặt HyperFrames CLI thành công.")
+            return str(installed_bin), target_dir
+        if progress_cb:
+            err_s = (proc.stderr or proc.stdout or b"").decode("utf-8", errors="ignore")[:240]
+            progress_cb(f"Tự động cài HyperFrames CLI thất bại (rc={proc.returncode}): {err_s}")
+    except Exception as exc:
+        if progress_cb:
+            progress_cb(f"Lỗi khi tự động cài HyperFrames CLI: {exc}")
+
+    return "", None
+
+
 def render_hyperframes_mov(
     html_source: Path,
     out_mov: Path,
@@ -402,13 +487,34 @@ def render_hyperframes_mov(
         target_arg = str(project_dir)
 
     workspace_root = Path(__file__).resolve().parent.parent
-    local_hf = workspace_root / "Workspace" / "Tools" / "hyperframes" / "node_modules" / ".bin" / "hyperframes"
-    local_gsap = workspace_root / "Workspace" / "Tools" / "hyperframes" / "node_modules" / "gsap" / "dist" / "gsap.min.js"
-    if local_gsap.is_file() and not (project_dir / "gsap.min.js").exists():
-        try:
-            shutil.copy2(local_gsap, project_dir / "gsap.min.js")
-        except Exception:
-            pass
+    ws_hf_dir = workspace_root / "Workspace" / "Tools" / "hyperframes"
+    shared_hf_dir = Path.home() / "Documents" / "CAedit_Data" / "Tools" / "hyperframes"
+
+    env = dict(os.environ)
+    extra_paths = [
+        "/opt/homebrew/bin",
+        "/usr/local/bin",
+        str(ws_hf_dir / "node_modules" / ".bin"),
+        str(shared_hf_dir / "node_modules" / ".bin"),
+    ]
+    env["PATH"] = ":".join(extra_paths + [env.get("PATH", "")])
+
+    hf_bin, resolved_tools_dir = _find_or_install_hyperframes_cli(workspace_root, env, progress_cb)
+    if not hf_bin:
+        return None
+
+    # Stage gsap.min.js from workspace or resolved HyperFrames tools dir
+    gsap_candidates = [ws_hf_dir / "node_modules" / "gsap" / "dist" / "gsap.min.js"]
+    if resolved_tools_dir:
+        gsap_candidates.append(resolved_tools_dir / "node_modules" / "gsap" / "dist" / "gsap.min.js")
+    for local_gsap in gsap_candidates:
+        if local_gsap.is_file() and not (project_dir / "gsap.min.js").exists():
+            try:
+                shutil.copy2(local_gsap, project_dir / "gsap.min.js")
+            except Exception:
+                pass
+            break
+
     # Auto-stage installed User Panton Vietnamese fonts into project_dir/fonts/ so @font-face works 100% offline!
     user_fonts_dir = Path.home() / "Library" / "Fonts"
     if user_fonts_dir.is_dir():
@@ -423,15 +529,6 @@ def render_hyperframes_mov(
                         shutil.copy2(pf, dst_pf)
                     except Exception:
                         pass
-    env = dict(os.environ)
-    extra_paths = ["/opt/homebrew/bin", "/usr/local/bin", str(local_hf.parent)]
-    env["PATH"] = ":".join(extra_paths + [env.get("PATH", "")])
-
-    hf_bin = str(local_hf) if local_hf.is_file() else (shutil.which("hyperframes", path=env["PATH"]) or "")
-    if not hf_bin:
-        if progress_cb:
-            progress_cb("HyperFrames CLI chưa được cài tại Workspace/Tools/hyperframes.")
-        return None
 
     cmd = [hf_bin, "render", str(project_dir), "--format", "mov", "--fps", str(fps), "--output", str(out_mov)]
     if src.is_file() and src.name != "index.html":

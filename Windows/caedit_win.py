@@ -76,7 +76,7 @@ class CAeditBridge:
         self.data_root = bootstrap_caedit_data_dir(APP_ROOT)
         configure_model_cache_env()
         self.logs: List[str] = [
-            f"[SYS] CAedit v2.0.1 Desktop sẵn sàng ({get_platform_summary()})",
+            f"[SYS] CAedit v2.0.2 Desktop sẵn sàng ({get_platform_summary()})",
             f"[SYS] Chế độ mặc định: AI Agent · Dữ liệu chung: {self.data_root}",
         ]
         self.is_running: bool = False
@@ -141,7 +141,7 @@ class CAeditBridge:
             self._append_log(f"[WARN] Không tải được Theme Packs: {exc}")
 
         return {
-            "version": "2.0.1",
+            "version": "2.0.2",
             "platform": get_platform_summary(),
             "default_target": "ai_agent",
             "data_root": str(self.data_root),
