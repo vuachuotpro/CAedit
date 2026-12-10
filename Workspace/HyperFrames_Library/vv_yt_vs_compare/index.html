@@ -52,6 +52,7 @@
       box-shadow: 0 0 36px rgba(56, 189, 248, 0.72), inset 0 2px 4px rgba(255, 255, 255, 0.45);
       font-size: 32px; font-weight: 900; font-style: italic; color: #FFFFFF; letter-spacing: 0.04em;
     }
+    .empty-hide, .eyebrow:empty, .kicker:empty, .tag:empty, .title:empty, .ptitle:empty, .sub:empty, .highlight:empty, .val-badge:empty, .label:empty, .price:empty, .verdict:empty, .rows:empty, .bars:empty { display: none !important; }
   </style>
 </head>
 <body>
@@ -72,6 +73,31 @@
       </div>
     </div>
   </div>
+  <script>
+    (function() {
+      document.querySelectorAll(".eyebrow, .kicker, .tag, .title, .ptitle, .sub, .highlight, .val-badge, .label, .price, .verdict, .cta-row, .rows, .bars").forEach(function(el) {
+        if (!el.textContent || !el.textContent.trim()) { el.style.display = "none"; }
+      });
+      var footer = document.getElementById("footer");
+      if (footer) {
+        var pv = footer.querySelector(".price-val");
+        var pbox = footer.querySelector(".price-box");
+        if (pbox && pv && !pv.textContent.trim()) { pbox.style.display = "none"; }
+        var vd = footer.querySelector(".verdict");
+        if ((!vd || !vd.textContent.trim()) && (!pv || !pv.textContent.trim())) { footer.style.display = "none"; }
+      }
+      var cols = document.querySelector(".cols");
+      if (cols) {
+        var pro = cols.querySelector(".col.pro");
+        var con = cols.querySelector(".col.con");
+        var hasPro = pro && pro.querySelector(".list") && pro.querySelector(".list").textContent.trim().length > 0;
+        var hasCon = con && con.querySelector(".list") && con.querySelector(".list").textContent.trim().length > 0;
+        if (pro && !hasPro) pro.style.display = "none";
+        if (con && !hasCon) con.style.display = "none";
+        if (hasPro !== hasCon) cols.style.gridTemplateColumns = "1fr";
+      }
+    })();
+  </script>
   <script>
     const D = Number("{{DURATION}}") || 4.5;
     const tl = gsap.timeline({ paused: true });

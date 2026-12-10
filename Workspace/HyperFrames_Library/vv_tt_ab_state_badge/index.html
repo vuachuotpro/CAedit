@@ -22,6 +22,7 @@
     .meta { display: flex; flex-direction: column; }
     .kicker { font-size: 14px; font-weight: 900; letter-spacing: 0.14em; text-transform: uppercase; color: #BAE6FD; }
     .label { font-size: 30px; font-weight: 900; color: {{STATE_COLOR}}; letter-spacing: 0.03em; text-transform: uppercase; line-height: 1.1; }
+    .empty-hide, .eyebrow:empty, .kicker:empty, .tag:empty, .title:empty, .ptitle:empty, .sub:empty, .highlight:empty, .val-badge:empty, .label:empty, .price:empty, .verdict:empty, .rows:empty, .bars:empty { display: none !important; }
   </style>
 </head>
 <body>
@@ -38,6 +39,31 @@
       </div>
     </div>
   </div>
+  <script>
+    (function() {
+      document.querySelectorAll(".eyebrow, .kicker, .tag, .title, .ptitle, .sub, .highlight, .val-badge, .label, .price, .verdict, .cta-row, .rows, .bars").forEach(function(el) {
+        if (!el.textContent || !el.textContent.trim()) { el.style.display = "none"; }
+      });
+      var footer = document.getElementById("footer");
+      if (footer) {
+        var pv = footer.querySelector(".price-val");
+        var pbox = footer.querySelector(".price-box");
+        if (pbox && pv && !pv.textContent.trim()) { pbox.style.display = "none"; }
+        var vd = footer.querySelector(".verdict");
+        if ((!vd || !vd.textContent.trim()) && (!pv || !pv.textContent.trim())) { footer.style.display = "none"; }
+      }
+      var cols = document.querySelector(".cols");
+      if (cols) {
+        var pro = cols.querySelector(".col.pro");
+        var con = cols.querySelector(".col.con");
+        var hasPro = pro && pro.querySelector(".list") && pro.querySelector(".list").textContent.trim().length > 0;
+        var hasCon = con && con.querySelector(".list") && con.querySelector(".list").textContent.trim().length > 0;
+        if (pro && !hasPro) pro.style.display = "none";
+        if (con && !hasCon) con.style.display = "none";
+        if (hasPro !== hasCon) cols.style.gridTemplateColumns = "1fr";
+      }
+    })();
+  </script>
   <script>
     const D = Number("{{DURATION}}") || 3.0;
     const isActive = "{{ACTIVE_WAVE}}" !== "false";

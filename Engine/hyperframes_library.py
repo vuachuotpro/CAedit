@@ -132,21 +132,30 @@ def _render_spec_rows(rows: Any) -> str:
             lbl = _esc(item[0])
             val = _esc(item[1])
             hl = str(item[2]).strip().lower() if len(item) >= 3 else ""
+        elif isinstance(item, str) and item.strip():
+            s = item.strip()
+            if "|" in s:
+                k, v = s.split("|", 1)
+                lbl, val = _esc(k.strip()), _esc(v.strip())
+            elif ":" in s and len(s.split(":", 1)[0]) <= 24:
+                k, v = s.split(":", 1)
+                lbl, val = _esc(k.strip()), _esc(v.strip())
+            else:
+                lbl, val = _esc(s), ""
+            hl = ""
         else:
             continue
         cls = "val"
         if hl in ("accent", "gold"):
             cls += f" {hl}"
-        parts.append(f'<div class="row"><span class="lbl">{lbl}</span><span class="{cls}">{val}</span></div>')
+        val_html = f'<span class="{cls}">{val}</span>' if val else ""
+        parts.append(f'<div class="row"><span class="lbl">{lbl}</span>{val_html}</div>')
     return "\n        ".join(parts)
 
 
 def _render_benchmark_bars(bars: Any) -> Tuple[str, str]:
     if not isinstance(bars, list) or not bars:
-        bars = [
-            {"name": "Mẫu chính", "value": 2450000, "unit": "điểm", "lead": True},
-            {"name": "Thế hệ trước", "value": 1980000, "unit": "điểm", "lead": False},
-        ]
+        return "", "[]"
     max_val = max((float(b.get("value") or 0) for b in bars if isinstance(b, dict)), default=1.0)
     if max_val <= 0:
         max_val = 1.0
@@ -270,14 +279,54 @@ def instantiate_template(
     if not src_html.is_file():
         raise FileNotFoundError(f"Template HTML not found: {src_html}")
 
-    # Merge user variables over schema defaults
-    defaults: Dict[str, Any] = {
-        k: v.get("default")
-        for k, v in (meta.get("variables") or {}).items()
+    # Structural/layout defaults only (NEVER inject fake product strings like "38 GIỜ" or "Snapdragon 8 Elite"!)
+    structural_keys = {
+        "duration", "side", "top_px", "accent_hex", "state",
+        "position", "active_wave", "direction", "x", "y", "tx", "ty", "chapter_num",
     }
-    merged: Dict[str, Any] = dict(defaults)
+    raw_vars_meta = meta.get("variables") or {}
+    merged: Dict[str, Any] = {}
+    for k, vmeta in raw_vars_meta.items():
+        if k in structural_keys and "default" in vmeta:
+            merged[k] = vmeta.get("default")
     if variables:
-        merged.update(variables)
+        for k, val in variables.items():
+            if val is not None:
+                merged[k] = val
+
+    # Map common aliases so AI payloads never drop data or hit empty fields unexpectedly
+    if not merged.get("accent_hex") and merged.get("accent_color"):
+        merged["accent_hex"] = merged["accent_color"]
+    if template_id == "vv_tt_spec_pill":
+        if not merged.get("value"):
+            merged["value"] = merged.get("val") or merged.get("badge") or ""
+        # If AI passed `items` (e.g. ["Pin 38 giờ", "Sạc nhanh"]), map cleanly when value/subtitle missing
+        if not merged.get("value") and isinstance(merged.get("items"), list) and merged["items"]:
+            first_it = str(merged["items"][0]).strip()
+            if "|" in first_it:
+                p1, p2 = [x.strip() for x in first_it.split("|", 1)]
+                if not merged.get("eyebrow"):
+                    merged["eyebrow"] = p1
+                merged["value"] = p2
+            else:
+                merged["value"] = first_it
+    elif template_id == "vv_tt_hook_banner":
+        if not merged.get("highlight") and merged.get("subtitle"):
+            merged["highlight"] = merged["subtitle"]
+    elif template_id == "vv_tt_price_verdict":
+        if not merged.get("price") and merged.get("price_value"):
+            merged["price"] = merged["price_value"]
+        if not merged.get("verdict") and merged.get("subtitle"):
+            merged["verdict"] = merged["subtitle"]
+    elif template_id == "vv_yt_spec_sidebar":
+        if not merged.get("rows") and isinstance(merged.get("items"), list):
+            merged["rows"] = merged["items"]
+    elif template_id == "vv_yt_pro_con_verdict":
+        if not merged.get("price_value") and merged.get("price"):
+            merged["price_value"] = merged["price"]
+        if not merged.get("pros") and not merged.get("cons") and isinstance(merged.get("items"), list):
+            merged["pros"] = [x for x in merged["items"] if not str(x).strip().startswith("-")]
+            merged["cons"] = [str(x).lstrip("- ").strip() for x in merged["items"] if str(x).strip().startswith("-")]
 
     duration = float(merged.get("duration") or meta.get("default_duration") or 3.2)
     duration = max(1.0, min(15.0, duration))
@@ -290,8 +339,8 @@ def instantiate_template(
     if template_id == "vv_yt_chapter_slate":
         subs.update({
             "CHAPTER_NUM": _esc(merged.get("chapter_num") or "01"),
-            "EYEBROW": _esc(merged.get("eyebrow") or "CHƯƠNG MỚI"),
-            "TITLE": _esc(merged.get("title") or "THIẾT KẾ"),
+            "EYEBROW": _esc(merged.get("eyebrow") or ""),
+            "TITLE": _esc(merged.get("title") or ""),
             "SUBTITLE": _esc(merged.get("subtitle") or ""),
         })
 
@@ -302,8 +351,8 @@ def instantiate_template(
         subs.update({
             "SIDE": side,
             "SIDE_CSS": "left: 72px;" if side == "left" else "right: 72px;",
-            "EYEBROW": _esc(merged.get("eyebrow") or "THÔNG SỐ NỔI BẬT"),
-            "TITLE": _esc(merged.get("title") or "Cấu hình chi tiết"),
+            "EYEBROW": _esc(merged.get("eyebrow") or ""),
+            "TITLE": _esc(merged.get("title") or ""),
             "SPEC_ROWS_HTML": _render_spec_rows(merged.get("rows")),
         })
 
@@ -313,14 +362,14 @@ def instantiate_template(
         geom = _compute_yt_callout_geometry(tx, ty, str(merged.get("direction") or "auto"))
         subs.update(geom)
         subs.update({
-            "EYEBROW": _esc(merged.get("eyebrow") or "CHI TIẾT PHẦN CỨNG"),
-            "TITLE": _esc(merged.get("title") or "Chi tiết nổi bật"),
+            "EYEBROW": _esc(merged.get("eyebrow") or ""),
+            "TITLE": _esc(merged.get("title") or ""),
             "SUBTITLE": _esc(merged.get("subtitle") or ""),
         })
 
     elif template_id in ("vv_yt_ab_audio_meter", "vv_tt_ab_state_badge"):
-        st = str(merged.get("state") or "on").strip().lower()
-        color, border, default_wave = STATE_STYLE_PRESETS.get(st, STATE_STYLE_PRESETS["on"])
+        st = str(merged.get("state") or "ocean").strip().lower()
+        color, border, default_wave = STATE_STYLE_PRESETS.get(st, STATE_STYLE_PRESETS["ocean"])
         if "active_wave" in (variables or {}):
             active_wave = bool(merged.get("active_wave"))
         else:
@@ -331,17 +380,17 @@ def instantiate_template(
             "STATE_COLOR": color,
             "STATE_BORDER": border,
             "ACTIVE_WAVE": "true" if active_wave else "false",
-            "EYEBROW": _esc(merged.get("eyebrow") or "TRẠNG THÁI"),
-            "LABEL": _esc(merged.get("label") or "ĐANG BẬT"),
+            "EYEBROW": _esc(merged.get("eyebrow") or ""),
+            "LABEL": _esc(merged.get("label") or ""),
         })
 
     elif template_id == "vv_yt_vs_compare":
         subs.update({
-            "LEFT_SUB": _esc(merged.get("left_sub") or "PHIÊN BẢN A"),
-            "LEFT_TITLE": _esc(merged.get("left_title") or "Model A"),
+            "LEFT_SUB": _esc(merged.get("left_sub") or ""),
+            "LEFT_TITLE": _esc(merged.get("left_title") or ""),
             "LEFT_ITEMS_HTML": _render_spec_rows(merged.get("left_items")),
-            "RIGHT_SUB": _esc(merged.get("right_sub") or "PHIÊN BẢN B"),
-            "RIGHT_TITLE": _esc(merged.get("right_title") or "Model B"),
+            "RIGHT_SUB": _esc(merged.get("right_sub") or ""),
+            "RIGHT_TITLE": _esc(merged.get("right_title") or ""),
             "RIGHT_ITEMS_HTML": _render_spec_rows(merged.get("right_items")),
         })
 
@@ -353,27 +402,27 @@ def instantiate_template(
         subs.update({
             "SIDE": side,
             "SIDE_CSS": "left: 72px;" if side == "left" else "right: 72px;",
-            "EYEBROW": _esc(merged.get("eyebrow") or "BENCHMARK"),
-            "TITLE": _esc(merged.get("title") or "So sánh hiệu năng"),
+            "EYEBROW": _esc(merged.get("eyebrow") or ""),
+            "TITLE": _esc(merged.get("title") or ""),
             "BARS_HTML": bars_html,
             "BARS_JSON": bars_json,
         })
 
     elif template_id == "vv_yt_pro_con_verdict":
         subs.update({
-            "EYEBROW": _esc(merged.get("eyebrow") or "TỔNG KẾT"),
-            "TITLE": _esc(merged.get("title") or "Đánh giá nhanh"),
+            "EYEBROW": _esc(merged.get("eyebrow") or ""),
+            "TITLE": _esc(merged.get("title") or ""),
             "PROS_HTML": _render_pro_con_items(merged.get("pros"), "✓"),
             "CONS_HTML": _render_pro_con_items(merged.get("cons"), "✕"),
             "VERDICT": _esc(merged.get("verdict") or ""),
-            "PRICE_LABEL": _esc(merged.get("price_label") or "GIÁ THAM KHẢO"),
+            "PRICE_LABEL": _esc(merged.get("price_label") or ""),
             "PRICE_VALUE": _esc(merged.get("price_value") or ""),
         })
 
     elif template_id == "vv_tt_hook_banner":
         subs.update({
-            "EYEBROW": _esc(merged.get("eyebrow") or "REVIEW NHANH"),
-            "TITLE": _esc(merged.get("title") or "ĐIỂM NỔI BẬT NHẤT"),
+            "EYEBROW": _esc(merged.get("eyebrow") or ""),
+            "TITLE": _esc(merged.get("title") or ""),
             "HIGHLIGHT": _esc(merged.get("highlight") or ""),
         })
 
@@ -385,8 +434,8 @@ def instantiate_template(
         top_px = max(185, min(1380, top_px))
         subs.update({
             "TOP_PX": str(top_px),
-            "EYEBROW": _esc(merged.get("eyebrow") or "THÔNG SỐ"),
-            "TITLE": _esc(merged.get("title") or "Nổi bật"),
+            "EYEBROW": _esc(merged.get("eyebrow") or ""),
+            "TITLE": _esc(merged.get("title") or ""),
             "VALUE": _esc(merged.get("value") or ""),
         })
 
@@ -396,17 +445,17 @@ def instantiate_template(
         geom = _compute_tt_ring_geometry(tx, ty)
         subs.update(geom)
         subs.update({
-            "EYEBROW": _esc(merged.get("eyebrow") or "CHI TIẾT"),
-            "TITLE": _esc(merged.get("title") or "Điểm ăn tiền"),
+            "EYEBROW": _esc(merged.get("eyebrow") or ""),
+            "TITLE": _esc(merged.get("title") or ""),
             "SUBTITLE": _esc(merged.get("subtitle") or ""),
         })
 
     elif template_id == "vv_tt_price_verdict":
         subs.update({
-            "EYEBROW": _esc(merged.get("eyebrow") or "GIÁ BÁN & CHỐT LẠI"),
+            "EYEBROW": _esc(merged.get("eyebrow") or ""),
             "PRICE": _esc(merged.get("price") or ""),
             "VERDICT": _esc(merged.get("verdict") or ""),
-            "CTA": _esc(merged.get("cta") or "Anh em nghĩ sao? Bình luận nhé"),
+            "CTA": _esc(merged.get("cta") or ""),
         })
 
     raw_html = src_html.read_text(encoding="utf-8")

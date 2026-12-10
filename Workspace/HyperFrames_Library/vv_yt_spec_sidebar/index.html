@@ -31,6 +31,7 @@
     }
     .lbl { font-size: 19px; font-weight: 300; color: #BAE6FD; }
     .val { font-size: 24px; font-weight: 900; color: #FCD34D; text-align: right; white-space: nowrap; }
+    .empty-hide, .eyebrow:empty, .kicker:empty, .tag:empty, .title:empty, .ptitle:empty, .sub:empty, .highlight:empty, .val-badge:empty, .label:empty, .price:empty, .verdict:empty, .rows:empty, .bars:empty { display: none !important; }
   </style>
 </head>
 <body>
@@ -41,6 +42,31 @@
       <div class="rows">{{SPEC_ROWS_HTML}}</div>
     </div>
   </div>
+  <script>
+    (function() {
+      document.querySelectorAll(".eyebrow, .kicker, .tag, .title, .ptitle, .sub, .highlight, .val-badge, .label, .price, .verdict, .cta-row, .rows, .bars").forEach(function(el) {
+        if (!el.textContent || !el.textContent.trim()) { el.style.display = "none"; }
+      });
+      var footer = document.getElementById("footer");
+      if (footer) {
+        var pv = footer.querySelector(".price-val");
+        var pbox = footer.querySelector(".price-box");
+        if (pbox && pv && !pv.textContent.trim()) { pbox.style.display = "none"; }
+        var vd = footer.querySelector(".verdict");
+        if ((!vd || !vd.textContent.trim()) && (!pv || !pv.textContent.trim())) { footer.style.display = "none"; }
+      }
+      var cols = document.querySelector(".cols");
+      if (cols) {
+        var pro = cols.querySelector(".col.pro");
+        var con = cols.querySelector(".col.con");
+        var hasPro = pro && pro.querySelector(".list") && pro.querySelector(".list").textContent.trim().length > 0;
+        var hasCon = con && con.querySelector(".list") && con.querySelector(".list").textContent.trim().length > 0;
+        if (pro && !hasPro) pro.style.display = "none";
+        if (con && !hasCon) con.style.display = "none";
+        if (hasPro !== hasCon) cols.style.gridTemplateColumns = "1fr";
+      }
+    })();
+  </script>
   <script>
     const D = Number("{{DURATION}}") || 4.0;
     const isLeft = "{{SIDE}}" === "left";

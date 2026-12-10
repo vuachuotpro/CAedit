@@ -595,13 +595,20 @@ def render_motion_overlay_mov(
                 if "duration" not in merged_vars and spec.get("duration_ms") is not None:
                     merged_vars["duration"] = round(max(1.2, min(10.0, float(spec["duration_ms"]) / 1000.0)), 2)
                 for k in ("title", "eyebrow", "subtitle", "side", "rows", "bars", "pros", "cons",
-                          "verdict", "price", "price_value", "price_label", "highlight", "value",
-                          "label", "state", "position", "cta", "chapter_num", "x", "y", "top_px",
+                          "verdict", "price", "price_value", "price_label", "highlight", "value", "val", "badge",
+                          "label", "state", "position", "cta", "chapter_num", "x", "y", "target_x", "target_y",
+                          "top_px", "items", "accent_hex", "accent_color",
                           "left_title", "left_sub", "left_items", "right_title", "right_sub", "right_items"):
                     if k not in merged_vars and k in spec and spec[k] is not None:
                         merged_vars[k] = spec[k]
+                if "x" not in merged_vars and spec.get("target_x") is not None:
+                    merged_vars["x"] = spec["target_x"]
+                if "y" not in merged_vars and spec.get("target_y") is not None:
+                    merged_vars["y"] = spec["target_y"]
+                if "accent_hex" not in merged_vars and spec.get("accent_color"):
+                    merged_vars["accent_hex"] = spec["accent_color"]
                 hkey = hashlib.md5(
-                    json.dumps({"id": hf_tpl_id, "vars": merged_vars, "fps": fps}, sort_keys=True, ensure_ascii=False).encode("utf-8")
+                    json.dumps({"id": hf_tpl_id, "vars": merged_vars, "fps": fps, "v": 3}, sort_keys=True, ensure_ascii=False).encode("utf-8")
                 ).hexdigest()[:12]
                 out_hf = output_dir / f"hf_{hf_tpl_id}_{hkey}.mov"
                 if out_hf.is_file() and out_hf.stat().st_size > 8192:
