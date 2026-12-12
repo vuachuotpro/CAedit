@@ -20,23 +20,26 @@ python -m pip install --upgrade pip pyinstaller pywebview psutil pillow
 
 Write-Host "[2/6] Building CAedit.exe (with CAedit.ico + Engine imports)..." -ForegroundColor Cyan
 $IconPath = Join-Path $Root "Windows\CAedit.ico"
+$UiPath = Join-Path $Root "Windows\ui"
+$EnginePath = Join-Path $Root "Engine"
 pyinstaller `
   --noconfirm `
   --clean `
   --windowed `
   --name "CAedit" `
   --icon "$IconPath" `
-  --paths "Engine" `
+  --paths "$EnginePath" `
   --hidden-import "platform_compat" `
   --hidden-import "theme_packs" `
   --hidden-import "psutil" `
   --hidden-import "webview" `
   --contents-directory "_internal" `
-  --add-data "Windows\ui;Windows\ui" `
+  --add-data "$UiPath;Windows\ui" `
   --distpath "$BuildTmp\pyi_dist" `
   --workpath "$BuildTmp\pyi_work" `
   --specpath "$BuildTmp" `
-  Windows\caedit_win.py
+  (Join-Path $Root "Windows\caedit_win.py")
+if ($LASTEXITCODE -ne 0) { throw "PyInstaller failed with exit code $LASTEXITCODE" }
 
 Copy-Item -Recurse -Force "$BuildTmp\pyi_dist\CAedit\*" $DistApp
 
