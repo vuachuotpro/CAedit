@@ -25,13 +25,12 @@ from typing import Any, Dict, List, Optional
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from agent_live import emit_agent_live
-from hyperframes_library import get_template_meta, instantiate_template, list_templates
 from media_inspector import find_binary
-from motion_renderer import render_hyperframes_mov
 from platform_compat import (
     get_caedit_data_root,
     get_capcut_cache_effect_dir,
-    get_hyperframes_library_dir,
+    get_fonts_dir,
+    get_luts_dir,
     get_models_dir,
     get_skills_dir,
     get_style_profiles_dir,
@@ -151,29 +150,16 @@ def cmd_inspect_catalog(_args: argparse.Namespace) -> None:
         except Exception:
             pass
 
-    hf_bin = ws / "Workspace" / "Tools" / "hyperframes" / "node_modules" / ".bin" / "hyperframes"
-    gsap_js = ws / "Workspace" / "Tools" / "hyperframes" / "node_modules" / "gsap" / "dist" / "gsap.min.js"
-    hf_templates = list_templates()
-
     out = {
         "caedit_data_dir": str(get_caedit_data_root()),
         "models_dir": str(get_models_dir()),
-        "hyperframes_library_dir": str(get_hyperframes_library_dir()),
+        "luts_dir": str(get_luts_dir()),
+        "fonts_dir": str(get_fonts_dir()),
         "skills_dir": str(get_skills_dir()),
-        "hyperframes_ready": hf_bin.is_file(),
-        "hyperframes_bin": str(hf_bin),
-        "local_gsap_js": str(gsap_js) if gsap_js.is_file() else "",
-        "hyperframes_template_count": len(hf_templates),
-        "hyperframes_templates": [
-            {
-                "id": t.get("id"),
-                "name": t.get("name"),
-                "aspect": t.get("aspect"),
-                "category": t.get("category"),
-                "tags": t.get("tags"),
-            }
-            for t in hf_templates
-        ],
+        "hyperframes_enabled": False,
+        "hyperframes_notice": "HyperFrames tạm gỡ để tối ưu và sẽ phát hành lại ở bản sau. Chỉ sử dụng hiệu ứng CapCut thuần.",
+        "preferred_fonts": ["iCiel Panton Black", "iCiel Panton Black Italic", "iCiel Panton Light", "Oswald-Bold", "Oswald-SemiBold"],
+        "preferred_sfx": ["pop", "ding", "cutlin", "swish", "transition_sfx", "camera_shutter", "ui_hint", "ui_prompt", "wrong", "wrong_soft"],
         "theme_packs": pack_summary,
         "curated_assets": lib_items,
         "verified_full_vn_fonts": vn_fonts,

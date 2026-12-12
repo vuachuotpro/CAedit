@@ -836,29 +836,65 @@ struct ContentView: View {
                 )
             }
 
-            // Missing LUTs Banner (only if LOG footage lacks .cube)
-            if !vm.missingLUTs.isEmpty {
-                HStack(spacing: 10) {
-                    Image(systemName: "exclamationmark.triangle.fill")
-                        .foregroundColor(.yellow)
-                    Text("Thiếu LUT: \(vm.missingLUTs.joined(separator: ", "))")
-                        .font(.system(size: 11.5, weight: .medium))
-                        .foregroundColor(.white)
-                    Spacer()
-                    if let first = vm.missingLUTs.first {
-                        Button("Import .cube") { vm.importLUTFile(for: first) }
-                            .buttonStyle(.plain)
-                            .font(.system(size: 11, weight: .semibold))
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 4)
-                            .background(Capsule().fill(Color.yellow.opacity(0.22)))
+            // Missing LUTs Banner or DeLog swap button (ONLY if LOG footage)
+            Group {
+                if !vm.missingLUTs.isEmpty {
+                    HStack(spacing: 10) {
+                        Image(systemName: "exclamationmark.triangle.fill")
                             .foregroundColor(.yellow)
+                        Text("Thiếu file DeLog (.cube): \(vm.missingLUTs.joined(separator: ", "))")
+                            .font(.system(size: 11.5, weight: .medium))
+                            .foregroundColor(.white)
+                        Spacer()
+                        if let first = vm.missingLUTs.first {
+                            Button("Cài file DeLog") { vm.importLUTFile(for: first) }
+                                .buttonStyle(.plain)
+                                .font(.system(size: 11, weight: .semibold))
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 4)
+                                .background(Capsule().fill(Color.yellow.opacity(0.22)))
+                                .foregroundColor(.yellow)
+                        }
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
+                    .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.yellow.opacity(0.10)))
+                    .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.yellow.opacity(0.35), lineWidth: 0.8))
+                } else if vm.isPreprocessDone && !vm.detectedLogProfiles.isEmpty {
+                    // Shown ONLY after analysis finishes AND footage is LOG — allows swapping DeLog LUT anytime
+                    HStack(spacing: 10) {
+                        Image(systemName: "camera.filters")
+                            .foregroundColor(.cyan)
+                        Text("Phát hiện video LOG (\(vm.detectedLogProfiles.joined(separator: ", "))) · DeLog đã sẵn sàng")
+                            .font(.system(size: 11.5, weight: .medium))
+                            .foregroundColor(.white.opacity(0.88))
+                        Spacer()
+                        if let firstLog = vm.detectedLogProfiles.first {
+                            Button("Đổi file DeLog") { vm.importLUTFile(for: firstLog) }
+                                .buttonStyle(.plain)
+                                .font(.system(size: 11, weight: .semibold))
+                                .padding(.horizontal, 11)
+                                .padding(.vertical, 4.5)
+                                .background(Capsule().fill(Color.cyan.opacity(0.20)))
+                                .overlay(Capsule().strokeBorder(Color.cyan.opacity(0.45), lineWidth: 0.8))
+                                .foregroundColor(.cyan)
+                        }
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 7.5)
+                    .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.cyan.opacity(0.08)))
+                    .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.cyan.opacity(0.28), lineWidth: 0.8))
+                }
+            }
+            .alert("Thiếu file màu DeLog (.cube)", isPresented: $vm.showMissingDeLogAlert) {
+                if let first = vm.missingLUTs.first {
+                    Button("Chọn file DeLog (.cube)") {
+                        vm.importLUTFile(for: first)
                     }
                 }
-                .padding(.horizontal, 12)
-                .padding(.vertical, 8)
-                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.yellow.opacity(0.10)))
-                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.yellow.opacity(0.35), lineWidth: 0.8))
+                Button("Để sau", role: .cancel) { }
+            } message: {
+                Text("Video quay ở chuẩn LOG (\(vm.missingLUTs.joined(separator: ", "))) nhưng chưa có file LUT DeLog (.cube). Bạn hãy chọn file .cube để CAedit tự động khôi phục màu chuẩn khi dựng CapCut.")
             }
 
             // Multi-Phase Live Progress Card (Resets cleanly per stage + ETA)

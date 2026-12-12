@@ -76,6 +76,8 @@ final class AppViewModel: ObservableObject {
     @Published var currentPhaseLabel: String = ""
     @Published var currentStageText: String = ""
     @Published var missingLUTs: [String] = []
+    @Published var detectedLogProfiles: [String] = []
+    @Published var showMissingDeLogAlert: Bool = false
     @Published var aiResponseJSON: String = ""
     @Published var lastContextJSON: String = ""
     @Published var copyFeedback: Bool = false
@@ -153,20 +155,19 @@ final class AppViewModel: ObservableObject {
         }
     }
 
-    /// Seed ~/Documents/CAedit_Data/ (HyperFrames_Library, Skills, Style_Profiles, Models.nosync, Theme_Packs, Cache)
-    /// from app bundle/workspace without overwriting user edits.
+    /// Seed ~/Documents/CAedit_Data/ (Skills, Style_Profiles, Models.nosync, Theme_Packs, Shared_Assets, Cache)
+    /// from app bundle/workspace without overwriting user edits. Also installs bundled Oswald & iCiel Panton fonts.
     func bootstrapSharedDataFolderIfNeeded() {
         let fm = FileManager.default
         let root = caeditDataRootURL
         let subdirs = [
             "Models.nosync/hub",
-            "HyperFrames_Library",
             "Theme_Packs",
             "Style_Profiles",
             "Skills/caedit-director",
             "CapCut_Templates",
-            "Shared_Assets",
-            "Cache/Motion_Overlays",
+            "Shared_Assets/LUTS",
+            "Shared_Assets/Fonts",
             "Cache/CapCut_Backups",
         ]
         for s in subdirs {
@@ -188,10 +189,12 @@ final class AppViewModel: ObservableObject {
             }
         }
         let src = projectRootURL
-        copyMissingTree(from: src.appendingPathComponent("Workspace/HyperFrames_Library"), to: root.appendingPathComponent("HyperFrames_Library"))
         copyMissingTree(from: src.appendingPathComponent("Workspace/Style_Profiles"), to: root.appendingPathComponent("Style_Profiles"))
         copyMissingTree(from: src.appendingPathComponent("Workspace/CapCut_Templates"), to: root.appendingPathComponent("CapCut_Templates"))
         copyMissingTree(from: src.appendingPathComponent("Workspace/Shared_Assets"), to: root.appendingPathComponent("Shared_Assets"))
+        let userFonts = fm.homeDirectoryForCurrentUser.appendingPathComponent("Library/Fonts", isDirectory: true)
+        try? fm.createDirectory(at: userFonts, withIntermediateDirectories: true)
+        copyMissingTree(from: src.appendingPathComponent("Workspace/Shared_Assets/Fonts"), to: userFonts)
         let skillCand1 = src.appendingPathComponent(".agents/skills/caedit-director")
         let skillCand2 = src.appendingPathComponent("Skills/caedit-director")
         if fm.fileExists(atPath: skillCand1.path) {
@@ -444,6 +447,24 @@ final class AppViewModel: ObservableObject {
         lastContextJSON = content
         isPreprocessDone = true
         isLoadedFromCache = true
+        var foundLogs = Set<String>()
+        if let arr = obj["detected_log_profiles"] as? [String] {
+            for p in arr where !p.isEmpty { foundLogs.insert(p) }
+        }
+        for c in clips {
+            if let m = c["metadata"] as? [String: Any],
+               (m["color_space"] as? String) == "LOG",
+               let lp = m["log_profile"] as? String, !lp.isEmpty {
+                foundLogs.insert(lp)
+            }
+        }
+        detectedLogProfiles = Array(foundLogs).sorted()
+        if let miss = obj["missing_luts"] as? [String], !miss.isEmpty {
+            missingLUTs = miss
+            showMissingDeLogAlert = true
+        } else {
+            missingLUTs = []
+        }
         resetTwoPassState()
         aiResponseJSON = ""
         progressCurrent = clips.count
@@ -743,10 +764,21 @@ final class AppViewModel: ObservableObject {
             return
         }
 
+        if clean.hasPrefix("[LOG_DETECTED] ") {
+            let listStr = String(clean.dropFirst("[LOG_DETECTED] ".count))
+            let profiles = listStr.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+            detectedLogProfiles = profiles
+            consoleLogs.append("[Color] Phát hiện footage LOG: \(profiles.joined(separator: ", ")).")
+            return
+        }
+
         if clean.hasPrefix("[LUT_MISSING] ") {
             let listStr = String(clean.dropFirst("[LUT_MISSING] ".count))
             let profiles = listStr.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
             missingLUTs = profiles
+            if !profiles.isEmpty {
+                showMissingDeLogAlert = true
+            }
             consoleLogs.append("[WARN] Thiếu LUT .cube cho footage LOG: \(profiles.joined(separator: ", ")).")
             return
         }
@@ -773,16 +805,23 @@ final class AppViewModel: ObservableObject {
         default: targetFilename = profile.replacingOccurrences(of: " ", with: "_") + ".cube"
         }
 
-        let lutsDir = projectRootURL.appendingPathComponent("Workspace/Shared_Assets/LUTS")
-        let destURL = lutsDir.appendingPathComponent(targetFilename)
+        let lutsDirs = [
+            projectRootURL.appendingPathComponent("Workspace/Shared_Assets/LUTS"),
+            caeditDataRootURL.appendingPathComponent("Shared_Assets/LUTS"),
+        ]
         do {
-            try FileManager.default.createDirectory(at: lutsDir, withIntermediateDirectories: true)
-            if FileManager.default.fileExists(atPath: destURL.path) {
-                try FileManager.default.removeItem(at: destURL)
+            for dir in lutsDirs {
+                try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+                let destURL = dir.appendingPathComponent(targetFilename)
+                if FileManager.default.fileExists(atPath: destURL.path) {
+                    try FileManager.default.removeItem(at: destURL)
+                }
+                try FileManager.default.copyItem(at: sourceURL, to: destURL)
             }
-            try FileManager.default.copyItem(at: sourceURL, to: destURL)
             missingLUTs.removeAll { $0 == profile }
-            appendLog("[OK] Đã lưu LUT cho \(profile)")
+            if missingLUTs.isEmpty { showMissingDeLogAlert = false }
+            showBanner("Đã cập nhật file DeLog (.cube) cho \(profile)")
+            appendLog("[OK] Đã lưu LUT DeLog (\(sourceURL.lastPathComponent)) cho \(profile)")
         } catch {
             appendLog("[ERROR] Không thể lưu LUT: \(error.localizedDescription)")
         }
@@ -805,7 +844,9 @@ final class AppViewModel: ObservableObject {
         isPreprocessDone = false
         progressCurrent = 0
         progressTotal = 0
+        detectedLogProfiles = []
         missingLUTs = []
+        showMissingDeLogAlert = false
         resetTwoPassState()
         aiResponseJSON = ""
         phaseStartDate = Date()

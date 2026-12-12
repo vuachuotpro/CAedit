@@ -1,88 +1,160 @@
 #!/usr/bin/env python3
 """
-caedit_win.py - CAedit v2 Cross-Platform Desktop GUI (Windows / macOS) powered by PyWebView.
+caedit_win.py - CAedit v2.1 Native Windows Desktop App (PyWebView + Obsidian UI matching macOS).
 
-- Defaults to AI Agent (Antigravity) orchestration mode on startup.
-- Shares 100% of Engine/ and ~/Documents/CAedit_Data/ (Models.nosync, HyperFrames_Library,
-  Theme_Packs, Style_Profiles, Skills, Cache) with the macOS SwiftUI version.
-- Supports both PyWebView native window (Windows Edge WebView2) and local web fallback.
+Features:
+  - 100% UI parity with macOS (3 tabs: Bộ Chủ Đề / Thiết lập & AI / Timeline Draft, big AI Agent/AI Chat toggle).
+  - Real-time Hardware Telemetry (CPU / GPU / RAM / Disk) with accurate Windows on ARM64 (Snapdragon) detection.
+  - Pure CapCut native engine (4 unified Theme Packs: Review, Vlog, Recap, Ẩm thực; Oswald + iCiel Panton).
+  - Smart DeLog workflow: popup alert when LOG footage lacks .cube LUT + "Đổi file DeLog" button only for LOG videos.
+  - Crash shield (native Windows error dialog + crash log) & automatic WebView2 Runtime bootstrap check.
 """
 
 from __future__ import annotations
 
 import json
 import os
+from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
 import threading
-import webbrowser
-from pathlib import Path
+import time
+import traceback
 from typing import Any, Dict, List, Optional
+import webbrowser
+
+APP_VERSION = "2.1.0"
+IS_WIN = sys.platform == "win32"
 
 
-def get_app_root() -> Path:
+def _resolve_roots() -> tuple[Path, Path]:
     if getattr(sys, "frozen", False):
         exe_dir = Path(sys.executable).resolve().parent
-        if (exe_dir / "Engine").is_dir():
-            return exe_dir
-        if hasattr(sys, "_MEIPASS"):
-            return Path(sys._MEIPASS)  # type: ignore[attr-defined]
-    return Path(__file__).resolve().parent.parent
+        engine_dir = exe_dir / "Engine"
+        if not engine_dir.is_dir() and hasattr(sys, "_MEIPASS"):
+            engine_dir = Path(sys._MEIPASS) / "Engine"  # type: ignore[attr-defined]
+        return exe_dir, engine_dir
+    app_root = Path(__file__).resolve().parent.parent
+    return app_root, app_root / "Engine"
 
 
-APP_ROOT = get_app_root()
-ENGINE_DIR = APP_ROOT / "Engine"
+APP_ROOT, ENGINE_DIR = _resolve_roots()
 if str(ENGINE_DIR) not in sys.path:
     sys.path.insert(0, str(ENGINE_DIR))
 
 from platform_compat import (  # noqa: E402
-    IS_WIN,
     bootstrap_caedit_data_dir,
-    configure_model_cache_env,
     get_caedit_data_root,
     get_capcut_drafts_root,
-    get_hyperframes_library_dir,
+    get_fonts_dir,
+    get_hardware_telemetry,
+    get_luts_dir,
     get_models_dir,
-    get_motion_cache_dir,
-    get_platform_summary,
     get_skills_dir,
     get_style_profiles_dir,
     get_theme_packs_dir_shared,
+    is_arm64_host,
 )
 from theme_packs import load_all_theme_packs  # noqa: E402
 
-
 MODE_LABELS = {
     "review": "Review",
-    "recap": "Recap/Montage",
-    "vlog": "Vlog/Travel",
-    "food_silent": "Ẩm thực - Silent",
+    "vlog": "Vlog",
+    "recap": "Recap",
+    "food_silent": "Ẩm thực",
 }
 
 STYLE_FILE_MAP = {
     "review": "EROS_Style_Review.json",
-    "recap": "EROS_Style_Recap.json",
     "vlog": "EROS_Style_Vlog.json",
+    "recap": "EROS_Style_Recap.json",
     "food_silent": "EROS_Style_Food_Silent.json",
 }
 
 
-class CAeditBridge:
-    """JS <-> Python API bridge exposed to PyWebView."""
+def _show_win_error(title: str, message: str) -> None:
+    if IS_WIN:
+        try:
+            import ctypes
+            ctypes.windll.user32.MessageBoxW(0, message, title, 0x10)
+            return
+        except Exception:
+            pass
+    print(f"[{title}] {message}", file=sys.stderr)
 
+
+def _check_webview2_installed() -> bool:
+    if not IS_WIN:
+        return True
+    try:
+        import winreg  # type: ignore
+        guid = "{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
+        keys = [
+            (winreg.HKEY_LOCAL_MACHINE, rf"SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{guid}"),
+            (winreg.HKEY_LOCAL_MACHINE, rf"SOFTWARE\Microsoft\EdgeUpdate\Clients\{guid}"),
+            (winreg.HKEY_CURRENT_USER, rf"Software\Microsoft\EdgeUpdate\Clients\{guid}"),
+        ]
+        for root, path in keys:
+            try:
+                with winreg.OpenKey(root, path) as k:
+                    pv, _ = winreg.QueryValueEx(k, "pv")
+                    if pv and str(pv) != "0.0.0.0":
+                        return True
+            except OSError:
+                continue
+    except Exception:
+        return True
+    return False
+
+
+def _ensure_webview2_if_missing() -> None:
+    if not IS_WIN or _check_webview2_installed():
+        return
+    local_installer = APP_ROOT / "redist" / "MicrosoftEdgeWebview2Setup.exe"
+    if local_installer.is_file():
+        try:
+            subprocess.run([str(local_installer), "/silent", "/install"], timeout=180, check=False)
+            return
+        except Exception:
+            pass
+    try:
+        import urllib.request
+        tmp = Path(tempfile.gettempdir()) / "MicrosoftEdgeWebview2Setup.exe"
+        urllib.request.urlretrieve("https://go.microsoft.com/fwlink/p/?LinkId=2124703", str(tmp))
+        subprocess.run([str(tmp), "/silent", "/install"], timeout=180, check=False)
+    except Exception:
+        pass
+
+
+class CAeditBridge:
     def __init__(self) -> None:
         self.data_root = bootstrap_caedit_data_dir(APP_ROOT)
-        configure_model_cache_env()
-        self.logs: List[str] = [
-            f"[SYS] CAedit v2.0.2 Desktop sẵn sàng ({get_platform_summary()})",
-            f"[SYS] Chế độ mặc định: AI Agent · Dữ liệu chung: {self.data_root}",
-        ]
-        self.is_running: bool = False
+        self.logs: List[str] = []
         self.active_proc: Optional[subprocess.Popen[str]] = None
+        self.is_running: bool = False
+        self.progress_current: int = 0
+        self.progress_total: int = 0
+        self.current_phase: str = ""
+        self.current_stage: str = ""
+        self.detected_log_profiles: List[str] = []
+        self.missing_luts: List[str] = []
+        self.show_missing_delog_popup: bool = False
         self._lock = threading.Lock()
         self._window: Any = None
+        # Warm up psutil cpu_percent baseline
+        try:
+            import psutil  # type: ignore
+            psutil.cpu_percent(interval=None)
+        except Exception:
+            pass
+        hw = get_hardware_telemetry()
+        self._append_log(
+            f"[SYS] CAedit v{APP_VERSION} · {hw['cpu_name']} ({hw['arch_label']}) · GPU: {hw['gpu_name']} · RAM {hw['ram_total_gb']}GB"
+        )
+        self._append_log(f"[SYS] Thư mục dữ liệu chung: {self.data_root}")
 
     def set_window(self, win: Any) -> None:
         self._window = win
@@ -90,42 +162,81 @@ class CAeditBridge:
     def _append_log(self, line: str) -> None:
         with self._lock:
             self.logs.append(line)
-            if len(self.logs) > 300:
-                self.logs = self.logs[-300:]
+            if len(self.logs) > 400:
+                self.logs = self.logs[-400:]
 
     def _python_exe(self) -> str:
-        # 1. Bundled All-in-One portable Windows Python runtime right next to CAedit.exe!
-        bundled_py = APP_ROOT / "python_runtime" / ("python.exe" if IS_WIN else "bin/python3")
-        if bundled_py.is_file():
-            return str(bundled_py)
+        env_py = os.environ.get("CAEDIT_PYTHON", "").strip()
+        if env_py and Path(env_py).is_file():
+            return env_py
+        for cand in (
+            APP_ROOT / "python_env" / "python.exe",
+            APP_ROOT / "python_env" / "Scripts" / "python.exe",
+            APP_ROOT / "python_env" / "bin" / "python3",
+        ):
+            if cand.is_file():
+                return str(cand)
         if not getattr(sys, "frozen", False):
             return sys.executable
-        for cand in ("python", "python3"):
-            found = __import__("shutil").which(cand)
-            if found:
-                return found
-        return sys.executable
+        return shutil.which("python") or shutil.which("python3") or "python"
 
     def _build_env(self, theme_pack_id: str = "auto") -> Dict[str, str]:
-        env = dict(os.environ)
-        models_dir = get_models_dir()
-        bundled_bin = APP_ROOT / "bin"
-        if bundled_bin.is_dir():
-            sep = ";" if IS_WIN else ":"
-            env["PATH"] = f"{bundled_bin}{sep}{env.get('PATH', '')}"
-        env["PYTHONPATH"] = str(ENGINE_DIR)
-        env["PYTHONUNBUFFERED"] = "1"
+        env = os.environ.copy()
         env["PYTHONUTF8"] = "1"
+        env["PYTHONIOENCODING"] = "utf-8"
+        env["PYTHONDONTWRITEBYTECODE"] = "1"
+        models_dir = get_models_dir()
         env["CAEDIT_DATA_DIR"] = str(self.data_root)
-        env["CAEDIT_MODELS_DIR"] = str(models_dir)
         env["HF_HOME"] = str(models_dir)
         env["HUGGINGFACE_HUB_CACHE"] = str(models_dir / "hub")
         env["CAEDIT_THEME_PACKS_DIR"] = str(get_theme_packs_dir_shared())
-        env["CAEDIT_HYPERFRAMES_DIR"] = str(get_hyperframes_library_dir())
         env["CAEDIT_STYLE_PROFILES_DIR"] = str(get_style_profiles_dir())
-        env["CAEDIT_MOTION_CACHE_DIR"] = str(get_motion_cache_dir())
         env["CAEDIT_THEME_PACK_ID"] = theme_pack_id
+        # Put bundled ffmpeg on PATH first
+        ffmpeg_dir = APP_ROOT / "bin"
+        if ffmpeg_dir.is_dir():
+            env["PATH"] = str(ffmpeg_dir) + os.pathsep + env.get("PATH", "")
+        # Safe CPU ISA for Snapdragon ARM64 running x64 emulation (avoids AVX2 crashes in ctranslate2/whisper)
+        if IS_WIN and is_arm64_host():
+            env.setdefault("CT2_FORCE_CPU_ISA", "GENERIC")
+            env.setdefault("CAEDIT_WHISPER_COMPUTE", "int8")
         return env
+
+    def _sync_log_status_from_file(self, analysis_file: Path) -> None:
+        self.detected_log_profiles = []
+        self.missing_luts = []
+        if not analysis_file.is_file():
+            return
+        try:
+            obj = json.loads(analysis_file.read_text(encoding="utf-8"))
+            found = set(obj.get("detected_log_profiles") or [])
+            for c in obj.get("clips") or []:
+                m = c.get("metadata") or {}
+                if m.get("color_space") == "LOG" and m.get("log_profile"):
+                    found.add(str(m["log_profile"]))
+            self.detected_log_profiles = sorted(found)
+            miss = [str(x) for x in (obj.get("missing_luts") or []) if x]
+            # Re-check whether user already installed the .cube file
+            luts_dirs = [get_luts_dir(), APP_ROOT / "Workspace" / "Shared_Assets" / "LUTS"]
+            still_missing = []
+            for prof in miss:
+                fname = self._lut_filename_for(prof)
+                if not any((d / fname).is_file() for d in luts_dirs):
+                    still_missing.append(prof)
+            self.missing_luts = still_missing
+            if still_missing:
+                self.show_missing_delog_popup = True
+        except Exception:
+            pass
+
+    @staticmethod
+    def _lut_filename_for(profile: str) -> str:
+        mapping = {
+            "Sony S-Log3": "Sony_SLog3_to_Rec709.cube",
+            "Apple Log": "Apple_Log_to_Rec709.cube",
+            "DJI D-Log M": "DJI_DLogM_to_Rec709.cube",
+        }
+        return mapping.get(profile, profile.replace(" ", "_") + ".cube")
 
     def get_initial_state(self) -> Dict[str, Any]:
         packs = []
@@ -136,20 +247,45 @@ class CAeditBridge:
                     "name": p.get("name"),
                     "subtitle": p.get("subtitle", ""),
                     "target_modes": p.get("target_modes", []),
+                    "preview_palette": p.get("preview_palette", {}),
+                    "copywriting_vibe": p.get("copywriting_vibe", ""),
+                    "text_roles": p.get("text_roles", {}),
+                    "transitions": p.get("transitions", {}),
+                    "sound_profile": p.get("sound_profile", {}),
                 })
         except Exception as exc:
-            self._append_log(f"[WARN] Không tải được Theme Packs: {exc}")
+            self._append_log(f"[WARN] Không tải được Bộ Chủ Đề: {exc}")
 
         return {
-            "version": "2.0.2",
-            "platform": get_platform_summary(),
+            "version": APP_VERSION,
+            "telemetry": get_hardware_telemetry(),
             "default_target": "ai_agent",
             "data_root": str(self.data_root),
             "models_dir": str(get_models_dir()),
             "capcut_drafts_root": str(get_capcut_drafts_root()),
             "theme_packs": packs,
+            "drafts": self.list_capcut_drafts(),
             "logs": list(self.logs),
         }
+
+    def list_capcut_drafts(self) -> List[Dict[str, Any]]:
+        root = get_capcut_drafts_root()
+        out: List[Dict[str, Any]] = []
+        if not root.is_dir():
+            return out
+        try:
+            dirs = [d for d in root.iterdir() if d.is_dir() and (d / "draft_info.json").is_file()]
+            dirs.sort(key=lambda p: p.stat().st_mtime, reverse=True)
+            for d in dirs[:25]:
+                st = d.stat()
+                out.append({
+                    "name": d.name,
+                    "path": str(d),
+                    "mtime": time.strftime("%d/%m/%Y %H:%M", time.localtime(st.st_mtime)),
+                })
+        except Exception:
+            pass
+        return out
 
     def poll_status(self) -> Dict[str, Any]:
         live_obj: Optional[Dict[str, Any]] = None
@@ -157,28 +293,68 @@ class CAeditBridge:
             live_file = self.data_root / "Cache" / "agent_live.json"
             if live_file.is_file():
                 data = json.loads(live_file.read_text(encoding="utf-8"))
-                import time as _time
-                age = _time.time() - float(data.get("updated_at") or 0)
+                age = time.time() - float(data.get("updated_at") or 0)
                 if age < (900 if data.get("active") else 420):
                     live_obj = data
         except Exception:
             live_obj = None
+
         with self._lock:
             return {
                 "is_running": self.is_running,
+                "progress_current": self.progress_current,
+                "progress_total": self.progress_total,
+                "current_phase": self.current_phase,
+                "current_stage": self.current_stage,
+                "detected_log_profiles": list(self.detected_log_profiles),
+                "missing_luts": list(self.missing_luts),
+                "show_missing_delog_popup": self.show_missing_delog_popup,
+                "telemetry": get_hardware_telemetry(),
                 "logs": list(self.logs),
                 "agent_live": live_obj,
             }
 
-    def pick_folder(self) -> Dict[str, Any]:
+    def dismiss_delog_popup(self) -> Dict[str, Any]:
+        self.show_missing_delog_popup = False
+        return {"ok": True}
+
+    def import_lut_file(self, profile: str) -> Dict[str, Any]:
+        if self._window is None:
+            return {"ok": False, "error": "Cửa sổ chưa sẵn sàng."}
+        try:
+            import webview  # type: ignore
+            res = self._window.create_file_dialog(
+                webview.OPEN_DIALOG,
+                allow_multiple=False,
+                file_types=("LUT Files (*.cube)", "All files (*.*)"),
+            )
+            if not res or len(res) == 0:
+                return {"ok": False, "cancelled": True}
+            src = Path(str(res[0]))
+            if not src.is_file():
+                return {"ok": False, "error": "File .cube không hợp lệ."}
+            target_name = self._lut_filename_for(profile)
+            for d in (get_luts_dir(), APP_ROOT / "Workspace" / "Shared_Assets" / "LUTS"):
+                d.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(src, d / target_name)
+            self.missing_luts = [p for p in self.missing_luts if p != profile]
+            if not self.missing_luts:
+                self.show_missing_delog_popup = False
+            self._append_log(f"[OK] Đã cài file DeLog ({src.name}) cho {profile}")
+            return {"ok": True, "filename": src.name, "profile": profile, "missing_luts": self.missing_luts}
+        except Exception as exc:
+            self._append_log(f"[ERROR] Không thể cài file DeLog: {exc}")
+            return {"ok": False, "error": str(exc)}
+
+    def pick_folder(self, mode: str = "review") -> Dict[str, Any]:
         if self._window is not None:
             try:
                 import webview  # type: ignore
                 res = self._window.create_file_dialog(webview.FOLDER_DIALOG)
                 if res and len(res) > 0:
-                    return self.inspect_folder(str(res[0]), "review")
+                    return self.inspect_folder(str(res[0]), mode)
             except Exception as exc:
-                self._append_log(f"[WARN] Folder dialog error: {exc}")
+                self._append_log(f"[WARN] Lỗi chọn thư mục: {exc}")
         return {"ok": False, "path": ""}
 
     def inspect_folder(self, folder_path: str, mode: str) -> Dict[str, Any]:
@@ -190,6 +366,7 @@ class CAeditBridge:
         cache_dir = p / "Analysis_Cache"
         analysis_file = cache_dir / f"analysis_{mode}.json"
         sheets = sorted(str(s) for s in cache_dir.glob("director_contact_sheet*.jpg")) if cache_dir.is_dir() else []
+        self._sync_log_status_from_file(analysis_file)
         return {
             "ok": True,
             "path": str(p),
@@ -197,6 +374,9 @@ class CAeditBridge:
             "has_cache": analysis_file.is_file(),
             "analysis_path": str(analysis_file),
             "contact_sheets": sheets,
+            "detected_log_profiles": list(self.detected_log_profiles),
+            "missing_luts": list(self.missing_luts),
+            "show_missing_delog_popup": self.show_missing_delog_popup,
         }
 
     def open_path(self, target: str) -> Dict[str, Any]:
@@ -235,15 +415,24 @@ class CAeditBridge:
             "--mode", mode,
             "--style", str(style_path),
             "--out", str(out_json),
+            "--luts-dir", str(get_luts_dir()),
         ]
         if brief.strip():
             cmd.extend(["--brief", brief.strip()])
 
         self.is_running = True
+        self.progress_current = 0
+        self.progress_total = 0
+        self.current_phase = "Đang chuẩn bị phân tích..."
+        self.current_stage = ""
+        self.detected_log_profiles = []
+        self.missing_luts = []
+        self.show_missing_delog_popup = False
         self._append_log(f"[AI] Bắt đầu phân tích ({MODE_LABELS.get(mode, mode)}) -> {src.name}")
 
         def _worker() -> None:
             try:
+                creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if IS_WIN else 0
                 proc = subprocess.Popen(
                     cmd,
                     env=self._build_env(theme_pack_id),
@@ -252,15 +441,41 @@ class CAeditBridge:
                     text=True,
                     encoding="utf-8",
                     errors="replace",
+                    creationflags=creationflags,
                 )
                 self.active_proc = proc
                 assert proc.stdout is not None
-                for line in proc.stdout:
-                    s = line.rstrip()
-                    if s:
-                        self._append_log(s)
+                for raw_line in proc.stdout:
+                    s = raw_line.rstrip()
+                    if not s:
+                        continue
+                    if s.startswith("[PHASE] "):
+                        self.current_phase = s[8:].strip()
+                    elif s.startswith("[PROGRESS] "):
+                        payload = s[11:].strip()
+                        parts = payload.split(" ", 1)
+                        if "/" in parts[0]:
+                            try:
+                                a, b = parts[0].split("/", 1)
+                                self.progress_current = int(a)
+                                self.progress_total = int(b)
+                            except ValueError:
+                                pass
+                        self.current_stage = parts[1] if len(parts) > 1 else payload
+                    elif s.startswith("[LOG_DETECTED] "):
+                        self.detected_log_profiles = [x.strip() for x in s[15:].split(",") if x.strip()]
+                    elif s.startswith("[LUT_MISSING] "):
+                        self.missing_luts = [x.strip() for x in s[14:].split(",") if x.strip()]
+                        if self.missing_luts:
+                            self.show_missing_delog_popup = True
+                    self._append_log(s)
                 rc = proc.wait()
-                self._append_log("[OK] Phân tích hoàn tất!" if rc == 0 else f"[ERROR] Phân tích dừng (mã {rc})")
+                if rc == 0:
+                    self._sync_log_status_from_file(out_json)
+                    self.current_phase = "Phân tích hoàn tất"
+                    self._append_log("[OK] Phân tích hoàn tất!")
+                else:
+                    self._append_log(f"[ERROR] Phân tích dừng (mã {rc})")
             except Exception as exc:
                 self._append_log(f"[ERROR] Lỗi chạy pipeline: {exc}")
             finally:
@@ -297,18 +512,17 @@ class CAeditBridge:
 
         if target == "ai_agent":
             pack_note = (
-                "Chủ kênh để `Tự động` — AI Agent toàn quyền xem footage, chạy `inspect-catalog` + `list-templates` "
-                "để tự đề xuất Bộ Chủ Đề & mẫu HyperFrames phù hợp nhất!"
+                "Chủ kênh để `Tự động` — AI Agent toàn quyền xem footage và chọn 1 trong 4 Bộ Chủ Đề (`review`, `vlog`, `recap`, `am_thuc`)."
                 if theme_pack_id == "auto"
                 else f"Chủ kênh chọn sẵn Bộ Chủ Đề: `{theme_pack_id}`."
             )
-            prompt = f"""# CAedit v2 × AI Agent — LỆNH ĐIỀU PHỐI DỰNG VIDEO TỰ ĐỘNG (A → Z)
+            prompt = f"""# CAedit v2.1 × AI Agent — LỆNH ĐIỀU PHỐI DỰNG VIDEO TỰ ĐỘNG (PURE CAPCUT)
 
-Hãy đóng vai **Đạo diễn & Tổng biên tập dựng phim chuyên nghiệp**, sử dụng trực tiếp bộ công cụ `CAedit` trên máy để dựng hoàn chỉnh và xuất thẳng ra **CapCut Pro**.
+Hãy đóng vai **Đạo diễn & Tổng biên tập dựng phim chuyên nghiệp**, sử dụng trực tiếp bộ công cụ `CAedit` trên máy để dựng hoàn chỉnh bằng **100% hiệu ứng CapCut thuần** (không dùng HyperFrames) và xuất thẳng ra **CapCut Pro**.
 
 ## 1. THÔNG TIN DỰ ÁN & ĐƯỜNG DẪN THẬT TRÊN MÁY
 - **CAedit Engine Path**: `{APP_ROOT}`
-- **Thư mục Dữ liệu chung (Templates · Skills · Theme Packs · Models)**: `{self.data_root}`
+- **Thư mục Dữ liệu chung (Theme Packs · Skills · LUTs · Models)**: `{self.data_root}`
 - **Thư mục Footage**: `{src}`
 - **Chế độ dựng (`mode`)**: `{mode}` ({MODE_LABELS.get(mode, mode)})
 - **Tên dự án CapCut đề xuất**: `{proj_name}`
@@ -319,28 +533,29 @@ Hãy đóng vai **Đạo diễn & Tổng biên tập dựng phim chuyên nghiệ
 - **Thư mục CapCut Drafts**: `{capcut_root}`
 - **Ghi chú / Brief của chủ kênh**: {brief_text}
 
-## 2. BỘ CHỦ ĐỀ
+## 2. BỘ CHỦ ĐỀ & QUY CHUẨN CHỮ / ÂM THANH
 - **`theme_pack_id`**: `{theme_pack_id}` — {pack_note}
+- **Phông chữ duy nhất**: CHỈ dùng **`iCiel Panton`** (`Black`, `Black Italic`, `Light`) và **`Oswald`** (`Oswald-Bold`, `Oswald-SemiBold`). Hạn chế tối đa text đóng khung (`bg_pill: false`) để tối ưu tiếng Việt.
+- **Đa dạng text cho Review (13 role)**: phối linh hoạt `hook_title`, `chapter_title`, `popup_callout` (kèm âm `pop`), `spec_callout` (`cutlin`), `stat_metric` (`ding`), `pro_point` (`ding`), `con_warning` (âm `wrong`/`wrong_soft` dịu tai), `compare_label`, `quote_highlight`, `price_highlight`, `lower_third` (im lặng), `cta_badge`.
 
 ## 3. QUY TRÌNH THỰC THI
 0. Đọc Skill Đạo diễn tại `{skill_doc}` và chạy `"{py_exe}" "{ENGINE_DIR / 'agent_toolkit.py'}" inspect-catalog`.
-1. Đọc toàn bộ `{analysis_path}` + mở xem ảnh Contact Sheet. Dùng `extract-frame` cho các góc quan trọng cần đặt chữ/đồ họa.
-2. Tra cứu kho 12 mẫu HyperFrames tại `{get_hyperframes_library_dir()}` bằng `list-templates`, gọi `use-template` cho 2–6 khoảnh khắc đắt giá và tự duyệt mắt qua `--preview-png`.
-3. Lập kịch bản `{plan_path}` chuẩn xác (không cụt giữa câu, giữ cảnh hành động sau câu dẫn, không đặt transition ẩn dưới B-Roll, đóng chữ đúng nhịp bằng `end_keyword`).
-4. Xuất sang CapCut bằng:
-   `"{py_exe}" "{ENGINE_DIR / 'capcut_engine.py'}" --plan "{plan_path}" --template "{self.data_root / 'CapCut_Templates' / 'Sample_Draft'}" --output-root "{capcut_root}"`
-5. Chạy hậu kiểm `qc-draft` đảm bảo `qc_passed: true` rồi báo cáo ngắn gọn bằng tiếng Việt!
+1. Đọc toàn bộ `{analysis_path}` + mở xem ảnh Contact Sheet. Dùng `extract-frame` cho các góc quan trọng cần đặt chữ gọn sạch.
+2. Lập kịch bản `{plan_path}` chuẩn xác (không cụt giữa câu, giữ cảnh hành động sau câu dẫn, không đặt transition ẩn dưới B-Roll, đóng chữ đúng nhịp bằng `end_keyword`).
+3. Xuất sang CapCut bằng:
+   `"{py_exe}" "{ENGINE_DIR / 'capcut_engine.py'}" --plan "{plan_path}" --template "{self.data_root / 'CapCut_Templates' / 'Sample_Draft'}" --output-root "{capcut_root}" --live`
+4. Chạy hậu kiểm `qc-draft` đảm bảo `qc_passed: true` rồi báo cáo ngắn gọn bằng tiếng Việt!
 """
             return {"ok": True, "prompt": prompt}
 
-        # AI Chat mode (Gemini Web / ChatGPT)
         context_text = analysis_path.read_text(encoding="utf-8") if analysis_path.is_file() else "{}"
         prompt = (
-            f"SYSTEM ROLE: CAedit v2 — CapCut AutoEdit Director AI\n"
+            f"SYSTEM ROLE: CAedit v2.1 — CapCut AutoEdit Director AI (Pure CapCut Native Effects)\n"
             f"MODE: {MODE_LABELS.get(mode, mode)} ({mode}) | THEME_PACK: {theme_pack_id}\n"
             f"BRIEF: {brief_text}\n"
-            f"RULES: Giữ trọn câu nói hoàn chỉnh & cảnh demo sau câu dẫn; không đặt transition ẩn dưới B-Roll; "
-            f"luôn đóng text bằng end_keyword; có thể gọi 12 mẫu HyperFrames Ocean Glass qua motion_overlays[].hf_template + hf_vars.\n"
+            f"RULES: Chỉ dùng hiệu ứng CapCut thuần (KHÔNG HyperFrames), CHỈ dùng font iCiel Panton & Oswald (hạn chế đóng khung), "
+            f"phối đa dạng text roles (popup_callout + pop, pro_point + ding, con_warning + wrong dịu tai, spec_callout + cutlin), "
+            f"giữ trọn câu nói & cảnh demo, luôn đóng text bằng end_keyword.\n"
             f"Return ONLY valid JSON matching CAedit schema (`project_name`, `project_aspect_ratio`, `theme_pack_id`, `timeline`).\n\n"
             f"ANALYSIS DATA:\n{context_text[:120000]}"
         )
@@ -376,10 +591,12 @@ Hãy đóng vai **Đạo diễn & Tổng biên tập dựng phim chuyên nghiệ
             "--live",
         ]
         self.is_running = True
+        self.current_phase = "Đang xuất dự án CapCut..."
         self._append_log(f"[ENGINE] Đang xuất dự án '{obj.get('project_name', 'CAedit_Project')}' vào CapCut...")
 
         def _worker() -> None:
             try:
+                creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if IS_WIN else 0
                 proc = subprocess.Popen(
                     cmd,
                     env=self._build_env(theme_pack_id),
@@ -388,6 +605,7 @@ Hãy đóng vai **Đạo diễn & Tổng biên tập dựng phim chuyên nghiệ
                     text=True,
                     encoding="utf-8",
                     errors="replace",
+                    creationflags=creationflags,
                 )
                 self.active_proc = proc
                 assert proc.stdout is not None
@@ -396,6 +614,7 @@ Hãy đóng vai **Đạo diễn & Tổng biên tập dựng phim chuyên nghiệ
                     if s:
                         self._append_log(s)
                 rc = proc.wait()
+                self.current_phase = "Xuất CapCut hoàn tất" if rc == 0 else "Xuất CapCut lỗi"
                 self._append_log("[OK] Đã xuất dự án CapCut thành công!" if rc == 0 else f"[ERROR] Xuất CapCut lỗi (mã {rc})")
             except Exception as exc:
                 self._append_log(f"[ERROR] Lỗi xuất CapCut: {exc}")
@@ -409,26 +628,48 @@ Hãy đóng vai **Đạo diễn & Tổng biên tập dựng phim chuyên nghiệ
 
 
 def main() -> None:
-    bridge = CAeditBridge()
-    ui_html = APP_ROOT / "Windows" / "ui" / "index.html"
-    if not ui_html.is_file() and hasattr(sys, "_MEIPASS"):
-        ui_html = Path(sys._MEIPASS) / "Windows" / "ui" / "index.html"  # type: ignore[attr-defined]
     try:
-        import webview  # type: ignore
-        win = webview.create_window(
-            "CAedit v2 — Auto-Editor for CapCut",
-            url=ui_html.as_uri(),
-            js_api=bridge,
-            width=1020,
-            height=680,
-            min_size=(860, 560),
-            background_color="#0A0E17",
-        )
-        bridge.set_window(win)
-        webview.start(debug=False)
-    except ImportError:
-        print("[CAedit] PyWebView chưa cài — mở giao diện bằng trình duyệt mặc định (cài `pip install pywebview` để chạy cửa sổ native).")
-        webbrowser.open(ui_html.as_uri())
+        _ensure_webview2_if_missing()
+        bridge = CAeditBridge()
+        ui_html = APP_ROOT / "Windows" / "ui" / "index.html"
+        if not ui_html.is_file() and hasattr(sys, "_MEIPASS"):
+            ui_html = Path(sys._MEIPASS) / "Windows" / "ui" / "index.html"  # type: ignore[attr-defined]
+        if not ui_html.is_file():
+            _show_win_error("CAedit — Thiếu giao diện", f"Không tìm thấy file giao diện tại:\n{ui_html}")
+            return
+        try:
+            import webview  # type: ignore
+            win = webview.create_window(
+                f"CAedit v{APP_VERSION} — Auto-Editor for CapCut",
+                url=ui_html.as_uri(),
+                js_api=bridge,
+                width=1160,
+                height=740,
+                min_size=(960, 620),
+                background_color="#0A0E17",
+            )
+            bridge.set_window(win)
+            webview.start(debug=False)
+        except Exception as wv_exc:
+            # Never crash silently — log and open browser fallback with clear notice
+            crash_log = get_caedit_data_root() / "Cache" / "win_webview_fallback.log"
+            crash_log.parent.mkdir(parents=True, exist_ok=True)
+            crash_log.write_text(f"{wv_exc}\n{traceback.format_exc()}", encoding="utf-8")
+            _show_win_error(
+                "CAedit — Cần Microsoft Edge WebView2",
+                f"Không thể khởi chạy cửa sổ ứng dụng (thiếu WebView2 Runtime).\n"
+                f"Chi tiết: {wv_exc}\n\n"
+                f"Vui lòng cài lại bằng CAedit-Setup.exe hoặc cài Microsoft Edge WebView2 Runtime.",
+            )
+            webbrowser.open("https://developer.microsoft.com/en-us/microsoft-edge/webview2/")
+    except Exception as exc:
+        try:
+            crash_log = Path.home() / "Documents" / "CAedit_Data" / "Cache" / "win_crash.log"
+            crash_log.parent.mkdir(parents=True, exist_ok=True)
+            crash_log.write_text(f"{exc}\n{traceback.format_exc()}", encoding="utf-8")
+        except Exception:
+            pass
+        _show_win_error("CAedit — Lỗi khởi động", f"Ứng dụng gặp lỗi khi khởi động:\n{exc}\n\nLog chi tiết lưu tại Documents\\CAedit_Data\\Cache\\win_crash.log")
 
 
 if __name__ == "__main__":

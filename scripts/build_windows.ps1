@@ -1,122 +1,109 @@
-# Build CAedit v2.0 Standalone ALL-IN-ONE Windows Package
-# Bundles: CAedit.exe (PyWebView GUI) + Portable Python 3.11 Runtime + AI Engine Libraries
-#          (faster-whisper, opencv, Pillow, numpy, huggingface_hub) + Static ffmpeg.exe/ffprobe.exe
-#          + Engine/ + Workspace/ (12 HyperFrames, Style Profiles, CapCut Templates, LUTs) + Skills/
+# Build All-in-One Windows 1-Click Installer (CAedit-v<Ver>-Windows-Setup.exe)
+# Bundles: CAedit.exe (with CAedit.ico) + Embedded Python 3.11 + AI libs + FFmpeg + Oswald & iCiel Panton + WebView2/VC++ bootstrappers
 param(
-    [string]$Version = "v2.0.2"
+    [string]$Version = "2.1.0"
 )
+
 $ErrorActionPreference = "Stop"
-if (-not $Version.StartsWith("v")) { $Version = "v$Version" }
+$VerClean = $Version.TrimStart("v")
+$Root = Split-Path -Parent $PSScriptRoot
+Set-Location $Root
 
-$RootDir = Split-Path -Parent $PSScriptRoot
-Set-Location $RootDir
-
-$BuildTmp = Join-Path $RootDir "build_win_tmp"
-$DistApp  = Join-Path $RootDir "dist\CAedit"
-$DistZip  = Join-Path $RootDir "dist\CAedit-$Version-Windows-x64.zip"
-
-Write-Host "[1/6] Setting up build venv for PyInstaller GUI..." -ForegroundColor Cyan
-if (-not (Test-Path ".venv_win")) {
-    python -m venv .venv_win
-}
-$BuildPy = Join-Path $RootDir ".venv_win\Scripts\python.exe"
-& $BuildPy -m pip install --upgrade pip
-& $BuildPy -m pip install pywebview pyinstaller Pillow
-
-Write-Host "[2/6] Building CAedit.exe (Native PyWebView GUI)..." -ForegroundColor Cyan
-if (Test-Path $DistApp)  { Remove-Item -Recurse -Force $DistApp }
-if (Test-Path $DistZip)  { Remove-Item -Force $DistZip }
+$DistApp = Join-Path $Root "dist\CAedit-Windows-x64"
+$BuildTmp = Join-Path $Root "dist\_win_build_tmp"
+if (Test-Path $DistApp) { Remove-Item -Recurse -Force $DistApp }
 if (Test-Path $BuildTmp) { Remove-Item -Recurse -Force $BuildTmp }
-New-Item -ItemType Directory -Force -Path $BuildTmp | Out-Null
+New-Item -ItemType Directory -Force -Path $DistApp, $BuildTmp | Out-Null
 
-& $BuildPy -m PyInstaller `
-    --noconfirm `
-    --onedir `
-    --windowed `
-    --name "CAedit" `
-    --contents-directory "_internal" `
-    --add-data "Windows\ui;Windows\ui" `
-    Windows\caedit_win.py
+Write-Host "[1/6] Installing PyInstaller + PyWebView + psutil for GUI wrapper..." -ForegroundColor Cyan
+python -m pip install --upgrade pip pyinstaller pywebview psutil pillow
 
-Write-Host "[3/6] Copying Engine/, Workspace/, Skills/ & Windows/ui/ into All-in-One folder..." -ForegroundColor Cyan
-New-Item -ItemType Directory -Force -Path "$DistApp\Workspace\Shared_Assets" | Out-Null
-New-Item -ItemType Directory -Force -Path "$DistApp\Skills" | Out-Null
-New-Item -ItemType Directory -Force -Path "$DistApp\Windows\ui" | Out-Null
-New-Item -ItemType Directory -Force -Path "$DistApp\bin" | Out-Null
+Write-Host "[2/6] Building CAedit.exe (with CAedit.ico + Engine imports)..." -ForegroundColor Cyan
+$IconPath = Join-Path $Root "Windows\CAedit.ico"
+pyinstaller `
+  --noconfirm `
+  --clean `
+  --windowed `
+  --name "CAedit" `
+  --icon "$IconPath" `
+  --paths "Engine" `
+  --hidden-import "platform_compat" `
+  --hidden-import "theme_packs" `
+  --hidden-import "psutil" `
+  --hidden-import "webview" `
+  --contents-directory "_internal" `
+  --add-data "Windows\ui;Windows\ui" `
+  --distpath "$BuildTmp\pyi_dist" `
+  --workpath "$BuildTmp\pyi_work" `
+  --specpath "$BuildTmp" `
+  Windows\caedit_win.py
 
+Copy-Item -Recurse -Force "$BuildTmp\pyi_dist\CAedit\*" $DistApp
+
+Write-Host "[3/6] Copying CAedit Engine, Workspace, Skills & Fonts..." -ForegroundColor Cyan
 Copy-Item -Recurse -Force "Engine" "$DistApp\Engine"
-Get-ChildItem -Path "$DistApp\Engine" -Recurse -Directory -Filter "__pycache__" | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
-Copy-Item -Recurse -Force "Windows\ui\*" "$DistApp\Windows\ui\"
-Copy-Item -Recurse -Force "Workspace\CapCut_Templates" "$DistApp\Workspace\CapCut_Templates"
-Copy-Item -Recurse -Force "Workspace\Style_Profiles" "$DistApp\Workspace\Style_Profiles"
-Copy-Item -Recurse -Force "Workspace\HyperFrames_Library" "$DistApp\Workspace\HyperFrames_Library"
-if (Test-Path "Workspace\Shared_Assets\LUTS") { Copy-Item -Recurse -Force "Workspace\Shared_Assets\LUTS" "$DistApp\Workspace\Shared_Assets\LUTS" }
-if (Test-Path "Workspace\Shared_Assets\BGM")  { Copy-Item -Recurse -Force "Workspace\Shared_Assets\BGM"  "$DistApp\Workspace\Shared_Assets\BGM" }
-Copy-Item -Force "Workspace\Shared_Assets\capcut_catalog.json" "$DistApp\Workspace\Shared_Assets\"
-Copy-Item -Force "Workspace\Shared_Assets\capcut_sfx_library.json" "$DistApp\Workspace\Shared_Assets\"
+Copy-Item -Recurse -Force "Workspace" "$DistApp\Workspace"
+Copy-Item -Recurse -Force "Windows\ui" "$DistApp\Windows\ui"
 if (Test-Path ".agents\skills\caedit-director") {
-    Copy-Item -Recurse -Force ".agents\skills\caedit-director" "$DistApp\Skills\caedit-director"
+    New-Item -ItemType Directory -Force -Path "$DistApp\Skills\caedit-director" | Out-Null
+    Copy-Item -Recurse -Force ".agents\skills\caedit-director\*" "$DistApp\Skills\caedit-director"
 }
+Get-ChildItem -Path $DistApp -Include "__pycache__","*.pyc",".DS_Store" -Recurse -Force | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
 
-Write-Host "[4/6] Bundling Portable Windows x64 Python 3.11.9 + All AI Engine Libraries..." -ForegroundColor Cyan
-$PyRuntime = Join-Path $DistApp "python_runtime"
-New-Item -ItemType Directory -Force -Path $PyRuntime | Out-Null
-$EmbedZip = Join-Path $BuildTmp "python-3.11.9-embed-amd64.zip"
-Invoke-WebRequest -Uri "https://www.python.org/ftp/python/3.11.9/python-3.11.9-embed-amd64.zip" -OutFile $EmbedZip
-Expand-Archive -Path $EmbedZip -DestinationPath $PyRuntime -Force
+Write-Host "[4/6] Bundling Embedded Python 3.11 + AI Dependencies (zero manual install)..." -ForegroundColor Cyan
+$PyZip = Join-Path $BuildTmp "python-3.11.9-embed-amd64.zip"
+$PyEnv = Join-Path $DistApp "python_env"
+Invoke-WebRequest -Uri "https://www.python.org/ftp/python/3.11.9/python-3.11.9-embed-amd64.zip" -OutFile $PyZip
+Expand-Archive -Path $PyZip -DestinationPath $PyEnv -Force
 
-# Enable site-packages & Engine path in python311._pth
-$PthFile = Join-Path $PyRuntime "python311._pth"
-@"
-python311.zip
-.
-Lib\site-packages
-..\Engine
-import site
-"@ | Set-Content -Path $PthFile -Encoding ASCII
+$PthFile = Get-ChildItem -Path $PyEnv -Filter "python*._pth" | Select-Object -First 1
+$PthLines = Get-Content $PthFile.FullName | ForEach-Object { if ($_ -match "^#\s*import site") { "import site" } else { $_ } }
+$PthLines += "Lib\site-packages"
+$PthLines += "..\Engine"
+Set-Content -Path $PthFile.FullName -Value $PthLines -Encoding ASCII
 
-# Install pip + portable Windows AI stack directly into python_runtime\Lib\site-packages
 $GetPip = Join-Path $BuildTmp "get-pip.py"
 Invoke-WebRequest -Uri "https://bootstrap.pypa.io/get-pip.py" -OutFile $GetPip
-$PortPy = Join-Path $PyRuntime "python.exe"
+$PortPy = Join-Path $PyEnv "python.exe"
 & $PortPy $GetPip --no-warn-script-location
 & $PortPy -m pip install --no-cache-dir --no-warn-script-location `
-    "Pillow>=10.3.0" `
-    "numpy>=1.26.0" `
-    "scipy>=1.11.0" `
-    "faster-whisper>=1.0.3" `
-    "huggingface_hub>=0.23.0" `
-    "opencv-python-headless>=4.9.0" `
-    "requests>=2.31.0"
+  faster-whisper huggingface-hub opencv-python-headless Pillow numpy psutil soundfile scipy
 
-# Trim pip/tests/pycache from portable runtime to keep zip compact & clean
-Get-ChildItem -Path $PyRuntime -Recurse -Directory -Filter "__pycache__" | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
+Write-Host "[5/6] Bundling FFmpeg + WebView2 & VC++ Runtime Bootstrappers..." -ForegroundColor Cyan
+$BinDir = Join-Path $DistApp "bin"
+$RedistDir = Join-Path $DistApp "redist"
+New-Item -ItemType Directory -Force -Path $BinDir, $RedistDir | Out-Null
 
-Write-Host "[5/6] Bundling Static Windows x64 ffmpeg.exe & ffprobe.exe..." -ForegroundColor Cyan
-$FfZip = Join-Path $BuildTmp "ffmpeg-win64.zip"
-$FfExtract = Join-Path $BuildTmp "ffmpeg_out"
-try {
-    Invoke-WebRequest -Uri "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip" -OutFile $FfZip
-} catch {
-    Invoke-WebRequest -Uri "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip" -OutFile $FfZip
+$FfZip = Join-Path $BuildTmp "ffmpeg.zip"
+Invoke-WebRequest -Uri "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip" -OutFile $FfZip
+Expand-Archive -Path $FfZip -DestinationPath "$BuildTmp\ffmpeg" -Force
+$FfExe = Get-ChildItem -Path "$BuildTmp\ffmpeg" -Filter "ffmpeg.exe" -Recurse | Select-Object -First 1
+$FpExe = Get-ChildItem -Path "$BuildTmp\ffmpeg" -Filter "ffprobe.exe" -Recurse | Select-Object -First 1
+Copy-Item $FfExe.FullName "$BinDir\ffmpeg.exe"
+Copy-Item $FpExe.FullName "$BinDir\ffprobe.exe"
+
+# Official WebView2 Evergreen Bootstrapper (~1.7 MB) + VC++ Redistributable x64 (~24 MB)
+Invoke-WebRequest -Uri "https://go.microsoft.com/fwlink/p/?LinkId=2124703" -OutFile "$RedistDir\MicrosoftEdgeWebview2Setup.exe"
+Invoke-WebRequest -Uri "https://aka.ms/vs/17/release/vc_redist.x64.exe" -OutFile "$RedistDir\vc_redist.x64.exe"
+
+Write-Host "[6/6] Verifying Python AI Engine & Compiling 1-Click Installer (Inno Setup)..." -ForegroundColor Cyan
+& $PortPy -c "import PIL, numpy, cv2, faster_whisper, huggingface_hub, psutil; print('[OK] Windows AI Engine verified!')"
+& $PortPy "$DistApp\Engine\agent_toolkit.py" inspect-catalog | Select-Object -First 12
+
+# Locate Inno Setup Compiler (pre-installed on GitHub Actions windows-latest)
+$Iscc = @(
+    "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
+    "${env:ProgramFiles}\Inno Setup 6\ISCC.exe",
+    (Get-Command iscc.exe -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source)
+) | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
+
+if (-not $Iscc) {
+    throw "Inno Setup 6 (ISCC.exe) not found! Install via 'choco install innosetup' or GitHub Actions windows-latest."
 }
-Expand-Archive -Path $FfZip -DestinationPath $FfExtract -Force
-$FfmpegExe  = Get-ChildItem -Path $FfExtract -Recurse -Filter "ffmpeg.exe"  | Select-Object -First 1
-$FfprobeExe = Get-ChildItem -Path $FfExtract -Recurse -Filter "ffprobe.exe" | Select-Object -First 1
-if (-not $FfmpegExe -or -not $FfprobeExe) {
-    throw "Could not locate ffmpeg.exe / ffprobe.exe in downloaded archive!"
-}
-Copy-Item -Force $FfmpegExe.FullName  "$DistApp\bin\ffmpeg.exe"
-Copy-Item -Force $FfprobeExe.FullName "$DistApp\bin\ffprobe.exe"
 
-Write-Host "[6/6] Smoke-testing All-in-One Windows Runtime & Creating CAedit-$Version-Windows-x64.zip..." -ForegroundColor Cyan
-$env:PYTHONUTF8 = "1"
-& "$DistApp\bin\ffmpeg.exe" -version | Select-Object -First 1
-& $PortPy "$DistApp\Engine\agent_toolkit.py" list-templates | Select-Object -First 12
-& $PortPy -c "import PIL, numpy, cv2, faster_whisper, huggingface_hub; print('[OK] All Windows AI libraries imported cleanly!')"
+& $Iscc "/DAppVersion=$VerClean" (Join-Path $Root "scripts\CAedit_Setup.iss")
 
-# Clean build temp and zip using optimal compression
 Remove-Item -Recurse -Force $BuildTmp
-Compress-Archive -Path "$DistApp\*" -DestinationPath $DistZip -CompressionLevel Optimal -Force
-$ZipMB = [math]::Round((Get-Item $DistZip).Length / 1MB, 1)
-Write-Host "[OK] Packaged Standalone All-in-One CAedit $Version for Windows -> $DistZip ($ZipMB MB)" -ForegroundColor Green
+$SetupExe = Join-Path $Root "dist\CAedit-v$VerClean-Windows-Setup.exe"
+$SetupMB = [math]::Round((Get-Item $SetupExe).Length / 1MB, 1)
+Write-Host "[OK] Built 1-Click Windows Installer -> $SetupExe ($SetupMB MB)" -ForegroundColor Green

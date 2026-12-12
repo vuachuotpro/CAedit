@@ -1,324 +1,596 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="vi">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CAedit v2 — Auto-Editor for CapCut</title>
+  <title>CAedit v2.1 — Auto-Editor for CapCut</title>
   <style>
     :root {
-      --bg: #080d17;
-      --card: rgba(16, 24, 38, 0.82);
-      --border: rgba(186, 230, 253, 0.18);
-      --accent: #0ea5e9;
-      --aqua: #38bdf8;
-      --text: #f8fafc;
-      --muted: #94a3b8;
+      --bg: #0A0E17;
+      --bg2: #0F1523;
+      --glass: rgba(255, 255, 255, 0.045);
+      --glass-strong: rgba(255, 255, 255, 0.075);
+      --border: rgba(255, 255, 255, 0.11);
+      --text: #F1F5F9;
+      --muted: rgba(241, 245, 249, 0.60);
+      --accent: #38BDF8;
+      --accent-glow: rgba(56, 189, 248, 0.25);
+      --green: #34D399;
+      --amber: #FBBF24;
+      --red: #FB7185;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
-      background: radial-gradient(circle at 12% 10%, rgba(14,165,233,0.16), transparent 45%),
-                  radial-gradient(circle at 88% 90%, rgba(56,189,248,0.12), transparent 50%),
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(circle at 12% 0%, rgba(56, 189, 248, 0.14), transparent 40%),
+                  radial-gradient(circle at 88% 100%, rgba(99, 102, 241, 0.12), transparent 45%),
                   var(--bg);
       color: var(--text);
-      height: 100vh; display: flex; flex-direction: column; overflow: hidden;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      user-select: none;
     }
+
+    /* TOP HEADER BAR (Matches macOS) */
     header {
-      display: flex; align-items: center; justify-content: space-between;
-      padding: 12px 18px; border-bottom: 1px solid var(--border);
-      background: rgba(8, 13, 23, 0.78);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 18px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(10, 14, 23, 0.82);
+      backdrop-filter: blur(18px);
+      gap: 12px;
+      flex-shrink: 0;
     }
     .brand { display: flex; align-items: center; gap: 10px; }
-    .dot { width: 9px; height: 9px; border-radius: 50%; background: #34d399; box-shadow: 0 0 8px #34d399; }
-    .brand h1 { font-size: 15px; font-weight: 800; letter-spacing: 0.02em; }
-    .brand span { font-size: 12px; color: var(--muted); }
-    .top-actions { display: flex; gap: 8px; }
-    .btn-ghost {
+    .brand img { width: 28px; height: 28px; border-radius: 7px; box-shadow: 0 2px 10px rgba(56,189,248,0.28); }
+    .brand-title { font-weight: 800; font-size: 14.5px; letter-spacing: 0.3px; }
+    .ver-badge {
+      font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 99px;
+      background: rgba(56, 189, 248, 0.16); color: var(--accent); border: 1px solid rgba(56, 189, 248, 0.35);
+    }
+
+    /* 3 TABS PILL */
+    .tabs {
+      display: flex; gap: 4px; background: rgba(255,255,255,0.05);
+      padding: 3px; border-radius: 99px; border: 1px solid var(--border);
+    }
+    .tab-btn {
+      background: transparent; color: var(--muted); border: none; padding: 5px 14px;
+      border-radius: 99px; font-size: 12px; font-weight: 600; cursor: pointer; transition: 0.18s;
+    }
+    .tab-btn.active { background: rgba(56, 189, 248, 0.22); color: #fff; box-shadow: inset 0 0 0 1px rgba(56,189,248,0.45); }
+
+    /* HARDWARE TELEMETRY PILL (CPU / GPU / RAM / DISK) */
+    .telemetry {
+      display: flex; align-items: center; gap: 10px; font-family: "Cascadia Code", Consolas, monospace;
+      font-size: 10.5px; font-weight: 700; padding: 5px 11px; border-radius: 99px;
+      background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.16);
+    }
+    .tele-chip { display: flex; align-items: center; gap: 4px; }
+    .tele-lbl { color: var(--muted); font-weight: 600; }
+    .tele-val { color: #fff; }
+    .tele-arm { color: var(--accent); font-size: 10px; }
+
+    .header-actions { display: flex; align-items: center; gap: 8px; }
+    .icon-btn {
       background: rgba(255,255,255,0.06); color: var(--text); border: 1px solid var(--border);
-      padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 600; cursor: pointer;
+      padding: 5px 10px; border-radius: 8px; font-size: 11px; font-weight: 600; cursor: pointer;
     }
-    .btn-ghost:hover { background: rgba(255,255,255,0.12); }
-    main {
-      flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 14px;
-      padding: 14px 18px; overflow: hidden;
+    .icon-btn:hover { background: rgba(255,255,255,0.12); }
+
+    /* MAIN CONTENT */
+    main { flex: 1; overflow-y: auto; padding: 14px 18px; }
+    .tab-panel { display: none; height: 100%; }
+    .tab-panel.active { display: block; }
+
+    .grid-2 { display: grid; grid-template-columns: 1.05fr 1fr; gap: 14px; height: 100%; }
+    .card {
+      background: var(--glass); border: 1px solid var(--border); border-radius: 16px;
+      padding: 14px; display: flex; flex-direction: column; gap: 11px;
     }
-    .col {
-      background: var(--card); border: 1px solid var(--border); border-radius: 16px;
-      padding: 16px; display: flex; flex-direction: column; gap: 12px; overflow: hidden;
+    .card-title { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.7px; color: var(--muted); }
+
+    .folder-row { display: flex; gap: 8px; }
+    .folder-input {
+      flex: 1; background: rgba(0,0,0,0.32); border: 1px solid var(--border); border-radius: 10px;
+      padding: 8px 11px; color: var(--text); font-size: 12px; outline: none;
     }
-    .section-title { font-size: 12px; font-weight: 800; letter-spacing: 0.1em; color: var(--aqua); text-transform: uppercase; }
-    .row { display: flex; gap: 8px; align-items: center; }
-    input[type="text"], select, textarea {
-      width: 100%; background: rgba(6, 11, 20, 0.85); color: var(--text);
-      border: 1px solid var(--border); border-radius: 10px; padding: 9px 11px;
-      font-size: 13px; outline: none; font-family: inherit;
+    .btn {
+      background: rgba(255,255,255,0.08); color: #fff; border: 1px solid var(--border);
+      padding: 8px 14px; border-radius: 10px; font-size: 12px; font-weight: 700; cursor: pointer; transition: 0.16s;
     }
-    input:focus, select:focus, textarea:focus { border-color: var(--aqua); }
-    textarea { resize: none; }
-    .modes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
-    .mode-btn {
-      padding: 8px 6px; border-radius: 10px; border: 1px solid var(--border);
-      background: rgba(255,255,255,0.04); color: var(--muted); font-size: 12px; font-weight: 700; cursor: pointer;
-    }
-    .mode-btn.active { background: #ffffff; color: #090d16; border-color: #ffffff; }
-    .toggle-box {
-      display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
-      padding: 5px; border-radius: 14px; background: rgba(0,0,0,0.42); border: 1px solid rgba(255,255,255,0.18);
-    }
-    .toggle-btn {
-      padding: 11px 10px; border-radius: 10px; border: none; cursor: pointer;
-      background: transparent; color: rgba(255,255,255,0.72);
-      display: flex; flex-direction: column; align-items: center; gap: 2px;
-    }
-    .toggle-btn strong { font-size: 13px; }
-    .toggle-btn small { font-size: 11px; opacity: 0.72; }
-    .toggle-btn.active { background: #ffffff; color: #080c14; }
+    .btn:hover { background: rgba(255,255,255,0.15); }
     .btn-primary {
-      width: 100%; padding: 12px 14px; border-radius: 12px; border: none; cursor: pointer;
-      background: linear-gradient(135deg, var(--accent), #0284c7); color: #ffffff;
-      font-size: 13.5px; font-weight: 800; letter-spacing: 0.01em;
+      background: linear-gradient(135deg, #0284C7, #38BDF8); border-color: rgba(56,189,248,0.6); color: #04101B;
     }
     .btn-primary:hover { filter: brightness(1.08); }
-    .btn-white {
-      width: 100%; padding: 12px 14px; border-radius: 12px; border: none; cursor: pointer;
-      background: #ffffff; color: #090d16; font-size: 13.5px; font-weight: 800;
+    .btn-danger { background: rgba(251,113,133,0.18); border-color: rgba(251,113,133,0.45); color: var(--red); }
+
+    /* 4 MODE CARDS */
+    .mode-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .mode-card {
+      background: rgba(255,255,255,0.04); border: 1px solid var(--border); border-radius: 12px;
+      padding: 9px 8px; text-align: center; cursor: pointer; transition: 0.16s;
     }
-    .btn-white:hover { background: #e2e8f0; }
-    .log-box {
-      flex: 1; background: rgba(4, 8, 14, 0.9); border: 1px solid rgba(255,255,255,0.1);
-      border-radius: 10px; padding: 10px; font-family: Consolas, monospace; font-size: 11.5px;
-      color: #cbd5e1; overflow-y: auto; white-space: pre-wrap; line-height: 1.45;
+    .mode-card.active {
+      background: rgba(56, 189, 248, 0.18); border-color: var(--accent);
+      box-shadow: 0 0 0 1px rgba(56,189,248,0.35);
     }
-    .status-bar {
-      font-size: 11.5px; color: var(--aqua); min-height: 18px; font-weight: 600;
+    .mode-name { font-size: 12.5px; font-weight: 700; }
+    .mode-sub { font-size: 10px; color: var(--muted); margin-top: 2px; }
+
+    select, textarea {
+      width: 100%; background: rgba(0,0,0,0.32); border: 1px solid var(--border); border-radius: 10px;
+      padding: 8px 10px; color: var(--text); font-size: 12px; font-family: inherit; outline: none;
     }
-    .agent-live {
-      display: none; margin: 10px 18px 0 18px; padding: 10px 14px; border-radius: 12px;
-      background: linear-gradient(90deg, rgba(14,165,233,0.20), rgba(12,20,34,0.92));
-      border: 1px solid rgba(56,189,248,0.48);
-      align-items: center; justify-content: space-between; gap: 12px;
+    textarea { resize: vertical; user-select: text; }
+
+    /* DELOG BANNERS */
+    .delog-banner {
+      display: none; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 8px 11px; border-radius: 11px; font-size: 11.5px; font-weight: 600;
     }
-    .agent-live.show { display: flex; }
-    .agent-live.done { border-color: rgba(52,211,153,0.55); background: linear-gradient(90deg, rgba(52,211,153,0.18), rgba(12,20,34,0.92)); }
-    .live-steps { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
-    .step-chip {
-      font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 999px;
-      background: rgba(255,255,255,0.06); color: rgba(255,255,255,0.45);
+    .delog-banner.warn { background: rgba(251,191,36,0.12); border: 1px solid rgba(251,191,36,0.42); color: var(--amber); }
+    .delog-banner.ready { background: rgba(56,189,248,0.10); border: 1px solid rgba(56,189,248,0.35); color: var(--accent); }
+
+    /* BIG AI AGENT / AI CHAT TOGGLE */
+    .target-toggle {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 5px;
+      background: rgba(0,0,0,0.35); border: 1px solid var(--border); border-radius: 14px;
     }
-    .step-chip.cur { background: #38bdf8; color: #060b14; }
-    .step-chip.ok { background: rgba(56,189,248,0.18); color: #38bdf8; }
-    .agent-live.done .step-chip.ok { background: rgba(52,211,153,0.20); color: #34d399; }
+    .target-btn {
+      border: none; border-radius: 10px; padding: 11px 10px; font-size: 13px; font-weight: 800;
+      cursor: pointer; background: transparent; color: var(--muted); transition: 0.18s;
+    }
+    .target-btn.active {
+      background: linear-gradient(135deg, rgba(56,189,248,0.30), rgba(99,102,241,0.28));
+      color: #fff; box-shadow: inset 0 0 0 1px rgba(56,189,248,0.55);
+    }
+
+    /* LIVE HUD */
+    .live-hud {
+      display: none; padding: 10px 12px; border-radius: 12px;
+      background: linear-gradient(135deg, rgba(56,189,248,0.14), rgba(52,211,153,0.10));
+      border: 1px solid rgba(56,189,248,0.45);
+    }
+    .live-hud.show { display: block; }
+    .live-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--green); margin-right: 6px; animation: pulse 1.2s infinite; }
+    @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.35; } }
+
+    /* PROGRESS */
+    .progress-box { display: none; flex-direction: column; gap: 5px; padding: 9px 11px; border-radius: 11px; background: rgba(0,0,0,0.26); border: 1px solid var(--border); }
+    .progress-box.show { display: flex; }
+    .bar-bg { height: 6px; border-radius: 99px; background: rgba(255,255,255,0.10); overflow: hidden; }
+    .bar-fill { height: 100%; width: 0%; background: var(--accent); transition: width 0.25s; }
+
+    /* CONSOLE */
+    .console {
+      flex: 1; min-height: 110px; max-height: 190px; overflow-y: auto;
+      background: rgba(0,0,0,0.42); border: 1px solid var(--border); border-radius: 10px;
+      padding: 8px 10px; font-family: "Cascadia Code", Consolas, monospace; font-size: 10.8px;
+      line-height: 1.45; color: #CBD5E1; user-select: text; white-space: pre-wrap;
+    }
+
+    /* THEME PACKS GRID */
+    .packs-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
+    .pack-card {
+      background: var(--glass); border: 1px solid var(--border); border-radius: 16px; padding: 14px;
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .role-pill {
+      display: inline-block; font-size: 10.5px; padding: 3px 8px; border-radius: 99px; margin: 2px;
+      background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.12); color: #E2E8F0;
+    }
+
+    /* MODAL POPUP FOR MISSING DELOG */
+    .modal-backdrop {
+      display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.68); backdrop-filter: blur(6px);
+      align-items: center; justify-content: center; z-index: 999;
+    }
+    .modal-backdrop.show { display: flex; }
+    .modal {
+      width: 440px; background: #111827; border: 1px solid rgba(251,191,36,0.50); border-radius: 18px;
+      padding: 20px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 24px 60px rgba(0,0,0,0.65);
+    }
+    .toast {
+      position: fixed; bottom: 16px; right: 18px; background: #0F172A; border: 1px solid var(--accent);
+      color: #fff; padding: 9px 14px; border-radius: 10px; font-size: 12px; font-weight: 600;
+      display: none; z-index: 1000;
+    }
   </style>
 </head>
 <body>
   <header>
     <div class="brand">
-      <div class="dot" id="statusDot"></div>
-      <h1>CAedit v2.0.2</h1>
-      <span id="platformBadge">Auto-Editor for CapCut · Windows</span>
+      <img src="icon.png" alt="CAedit" onerror="this.style.display='none'" />
+      <div>
+        <div class="brand-title">CAedit <span class="ver-badge" id="verBadge">v2.1.0</span></div>
+        <div style="font-size:10px;color:var(--muted)" id="cpuSubLabel">Auto-Editor for CapCut · Pure CapCut</div>
+      </div>
     </div>
-    <div class="top-actions">
-      <button class="btn-ghost" onclick="openSharedData()">📂 Documents/CAedit_Data</button>
-      <button class="btn-ghost" onclick="openCapCutDrafts()">🎬 CapCut Drafts</button>
+
+    <div class="tabs">
+      <button class="tab-btn" onclick="switchTab('packs', this)">Bộ Chủ Đề (4)</button>
+      <button class="tab-btn active" onclick="switchTab('setup', this)">Thiết lập &amp; AI</button>
+      <button class="tab-btn" onclick="switchTab('drafts', this)">Timeline Draft</button>
+    </div>
+
+    <div class="telemetry" id="telemetryPill" title="Thông số phần cứng theo thời gian thực">
+      <div class="tele-chip"><span class="tele-lbl">CPU</span><span class="tele-val" id="tCpu">--%</span></div>
+      <div class="tele-chip"><span class="tele-lbl">GPU</span><span class="tele-val" id="tGpu">--</span></div>
+      <div class="tele-chip"><span class="tele-lbl">RAM</span><span class="tele-val" id="tRam">--</span></div>
+      <div class="tele-chip"><span class="tele-lbl">Ổ</span><span class="tele-val" id="tDisk">--</span></div>
+    </div>
+
+    <div class="header-actions">
+      <button class="icon-btn" onclick="openDataRoot()">Mở CAedit_Data</button>
     </div>
   </header>
 
-  <div class="agent-live" id="agentLiveBar">
-    <div>
-      <div style="font-size:11px;font-weight:900;letter-spacing:0.08em;color:#38bdf8;" id="liveBadge">● AI AGENT ĐANG ĐIỀU KHIỂN</div>
-      <div style="font-size:13px;font-weight:800;margin-top:2px;" id="liveTitle"></div>
-      <div style="font-size:11.5px;color:#94a3b8;" id="liveDetail"></div>
-      <div class="live-steps" id="liveSteps"></div>
-    </div>
-    <button class="btn-ghost" onclick="dismissLive()" style="padding:4px 9px;">✕</button>
-  </div>
-
   <main>
-    <section class="col">
-      <div class="section-title">1. Footage & Chế độ dựng</div>
-      <div class="row">
-        <input id="folderInput" type="text" placeholder="Chọn hoặc dán đường dẫn thư mục footage..." />
-        <button class="btn-ghost" onclick="pickFolder()" style="white-space:nowrap;">Chọn thư mục</button>
+    <!-- TAB 1: THIẾT LẬP & AI -->
+    <section id="tab-setup" class="tab-panel active">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title">1. Thư mục Footage &amp; Phong cách dựng</div>
+          <div class="folder-row">
+            <input id="folderInput" class="folder-input" placeholder="Chọn thư mục chứa video quay gốc..." />
+            <button class="btn" onclick="pickFolder()">Chọn thư mục</button>
+          </div>
+          <div id="folderMeta" style="font-size:11.5px;color:var(--muted)">Chưa chọn thư mục footage</div>
+
+          <div class="mode-grid">
+            <div class="mode-card active" data-mode="review" onclick="selectMode('review', this)">
+              <div class="mode-name">Review</div><div class="mode-sub">13 mẫu text</div>
+            </div>
+            <div class="mode-card" data-mode="vlog" onclick="selectMode('vlog', this)">
+              <div class="mode-name">Vlog</div><div class="mode-sub">Tự nhiên</div>
+            </div>
+            <div class="mode-card" data-mode="recap" onclick="selectMode('recap', this)">
+              <div class="mode-name">Recap</div><div class="mode-sub">Bám beat</div>
+            </div>
+            <div class="mode-card" data-mode="food_silent" onclick="selectMode('food_silent', this)">
+              <div class="mode-name">Ẩm thực</div><div class="mode-sub">Giữ ASMR</div>
+            </div>
+          </div>
+
+          <div>
+            <div class="card-title" style="margin-bottom:5px">Bộ Chủ Đề (Oswald &amp; iCiel Panton)</div>
+            <select id="packSelect">
+              <option value="auto">Tự động (AI Agent tự chọn theo nội dung)</option>
+            </select>
+          </div>
+
+          <div>
+            <div class="card-title" style="margin-bottom:5px">Ghi chú / Brief cho Đạo diễn</div>
+            <textarea id="briefInput" rows="3" placeholder="VD: Tập trung nhấn mạnh thời lượng pin, cảnh báo nhược điểm nhỏ nhẹ nhàng..."></textarea>
+          </div>
+
+          <!-- DELOG MISSING BANNER -->
+          <div id="delogMissingBanner" class="delog-banner warn">
+            <span id="delogMissingText">Thiếu file DeLog (.cube)</span>
+            <button class="btn" style="padding:4px 10px;font-size:11px;color:var(--amber);border-color:rgba(251,191,36,0.5)" onclick="importDeLog(true)">Cài file DeLog</button>
+          </div>
+
+          <!-- DELOG SWAP BUTTON (ONLY SHOWN AFTER ANALYSIS IF VIDEO IS LOG!) -->
+          <div id="delogReadyBanner" class="delog-banner ready">
+            <span id="delogReadyText">Video LOG · DeLog đã sẵn sàng</span>
+            <button class="btn" style="padding:4px 10px;font-size:11px;color:var(--accent);border-color:rgba(56,189,248,0.5)" onclick="importDeLog(false)">Đổi file DeLog</button>
+          </div>
+
+          <div id="progressBox" class="progress-box">
+            <div style="display:flex;justify-content:space-between;font-size:11.5px;font-weight:700">
+              <span id="phaseLbl">Đang xử lý...</span>
+              <span id="ratioLbl" style="color:var(--accent)">0/0</span>
+            </div>
+            <div class="bar-bg"><div id="barFill" class="bar-fill"></div></div>
+            <div id="stageLbl" style="font-size:10.5px;color:var(--muted)"></div>
+          </div>
+
+          <div style="display:flex;gap:8px;margin-top:auto">
+            <button id="btnAnalyze" class="btn btn-primary" style="flex:1" onclick="startAnalysis()">Phân tích Video</button>
+            <button id="btnStop" class="btn btn-danger" style="display:none" onclick="stopActive()">Dừng</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">2. Chế độ điều phối Đạo diễn</div>
+          <div class="target-toggle">
+            <button id="tglAgent" class="target-btn active" onclick="setTarget('ai_agent')">AI Agent (Antigravity)</button>
+            <button id="tglChat" class="target-btn" onclick="setTarget('ai_chat')">AI Chat (Gemini / GPT)</button>
+          </div>
+
+          <div id="liveHud" class="live-hud">
+            <div style="font-size:12px;font-weight:800"><span class="live-dot"></span><span id="liveTitle">AI Agent đang điều khiển CAedit...</span></div>
+            <div id="liveSub" style="font-size:11px;color:var(--muted);margin-top:3px"></div>
+          </div>
+
+          <button class="btn btn-primary" onclick="copyPrompt()" style="padding:11px;font-size:13px">Copy Prompt Đạo diễn</button>
+
+          <div id="chatExportBox" style="display:none;flex-direction:column;gap:8px">
+            <div class="card-title">Dán JSON kịch bản từ AI Chat</div>
+            <textarea id="jsonInput" rows="5" placeholder='Dán JSON {"project_name": "...", "timeline": {...}} vào đây...'></textarea>
+            <button class="btn btn-primary" onclick="exportCapCut()">Xuất sang CapCut</button>
+          </div>
+
+          <div class="card-title">Nhật ký hệ thống (Console)</div>
+          <div id="consoleBox" class="console">Đang khởi động CAedit...</div>
+        </div>
       </div>
-      <div class="modes" id="modeBar">
-        <button class="mode-btn active" data-mode="review" onclick="setMode('review')">Review</button>
-        <button class="mode-btn" data-mode="recap" onclick="setMode('recap')">Recap</button>
-        <button class="mode-btn" data-mode="vlog" onclick="setMode('vlog')">Vlog</button>
-        <button class="mode-btn" data-mode="food_silent" onclick="setMode('food_silent')">Ẩm thực</button>
-      </div>
-      <div id="packRow">
-        <select id="themePackSelect"></select>
-      </div>
-      <textarea id="briefInput" rows="3" placeholder="Ghi chú / Brief cho đạo diễn (tên sản phẩm, giá bán, đoạn cần giữ/bỏ)..."></textarea>
-      <div class="row">
-        <button class="btn-primary" id="analyzeBtn" onclick="startAnalysis()">Phân tích Local (ASR + Vision)</button>
-        <button class="btn-ghost" id="stopBtn" onclick="stopActive()" style="display:none;">Dừng</button>
-      </div>
-      <div class="section-title" style="margin-top:4px;">Nhật ký xử lý</div>
-      <div class="log-box" id="logBox">Đang khởi tạo CAedit v2...</div>
     </section>
 
-    <section class="col">
-      <div class="section-title">2. Chế độ điều phối AI</div>
-      <div class="toggle-box">
-        <button class="toggle-btn active" id="btnAgent" onclick="setTarget('ai_agent')">
-          <strong>AI Agent</strong>
-          <small>Antigravity / Claude (Mặc định)</small>
-        </button>
-        <button class="toggle-btn" id="btnChat" onclick="setTarget('ai_chat')">
-          <strong>AI Chat</strong>
-          <small>Gemini / ChatGPT Web</small>
-        </button>
+    <!-- TAB 2: BỘ CHỦ ĐỀ (4 PACKS) -->
+    <section id="tab-packs" class="tab-panel">
+      <div class="packs-grid" id="packsGrid"></div>
+    </section>
+
+    <!-- TAB 3: TIMELINE DRAFT -->
+    <section id="tab-drafts" class="tab-panel">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div class="card-title">Dự án CapCut gần đây trên máy</div>
+          <button class="icon-btn" onclick="openCapCutRoot()">Mở thư mục CapCut Drafts</button>
+        </div>
+        <div id="draftsList" style="display:flex;flex-direction:column;gap:8px"></div>
       </div>
-
-      <button class="btn-white" id="copyBtn" onclick="copyPrompt()">Copy Lệnh AI Agent (Antigravity)</button>
-      <div class="status-bar" id="statusBar"></div>
-
-      <div class="section-title" id="jsonTitle">3. Dán JSON kịch bản (chế độ AI Chat)</div>
-      <textarea id="jsonInput" style="flex:1; font-family:Consolas,monospace; font-size:12px;" placeholder="Ở chế độ AI Agent, bạn chỉ cần dán Lệnh vừa copy sang Antigravity — Agent sẽ tự dựng và xuất thẳng CapCut!&#10;&#10;Nếu dùng AI Chat, dán JSON trả về vào đây rồi bấm Tạo dự án CapCut."></textarea>
-      <button class="btn-primary" onclick="exportCapCut()">Tạo dự án CapCut</button>
     </section>
   </main>
 
-  <script>
-    let state = { mode: "review", target: "ai_agent", dataRoot: "", capcutRoot: "", packs: [] };
+  <!-- MISSING DELOG POPUP MODAL -->
+  <div id="delogModal" class="modal-backdrop">
+    <div class="modal">
+      <div style="font-size:15px;font-weight:800;color:var(--amber)">Thiếu file màu DeLog (.cube)</div>
+      <div id="delogModalMsg" style="font-size:12.5px;line-height:1.5;color:#E2E8F0">
+        Video quay ở chuẩn LOG nhưng máy chưa có file LUT DeLog (.cube). Hãy chọn file .cube để CAedit tự động khôi phục màu chuẩn khi xuất CapCut.
+      </div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:4px">
+        <button class="btn" onclick="dismissDeLogModal()">Để sau</button>
+        <button class="btn btn-primary" onclick="importDeLog(true)">Chọn file DeLog (.cube)</button>
+      </div>
+    </div>
+  </div>
 
-    function renderThemePacks() {
-      const sel = document.getElementById("themePackSelect");
-      const cur = sel.value || "auto";
-      const autoLabel = state.target === "ai_agent"
-        ? "Bộ Chủ Đề: Để AI Agent tự đề xuất"
-        : "Bộ Chủ Đề: Tự động theo Sub & Mood";
-      sel.innerHTML = `<option value="auto">${autoLabel}</option>` +
-        state.packs.map(p => `<option value="${p.id}">${p.name}</option>`).join("");
-      sel.value = cur;
-      document.getElementById("packRow").style.display = state.mode === "food_silent" ? "none" : "block";
+  <div id="toast" class="toast"></div>
+
+  <script>
+    let state = {
+      mode: 'review',
+      target: 'ai_agent',
+      dataRoot: '',
+      capcutRoot: '',
+      hasAnalyzed: false,
+      detectedLogs: [],
+      missingLuts: [],
+    };
+
+    function toast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.style.display = 'block';
+      clearTimeout(window._tToast);
+      window._tToast = setTimeout(() => el.style.display = 'none', 3000);
     }
 
-    function setMode(m) {
+    function switchTab(id, btn) {
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.getElementById('tab-' + id).classList.add('active');
+      btn.classList.add('active');
+    }
+
+    function selectMode(m, card) {
       state.mode = m;
-      document.querySelectorAll(".mode-btn").forEach(b => b.classList.toggle("active", b.dataset.mode === m));
-      renderThemePacks();
+      document.querySelectorAll('.mode-card').forEach(c => c.classList.remove('active'));
+      card.classList.add('active');
+      const fp = document.getElementById('folderInput').value.trim();
+      if (fp) inspectFolder(fp);
     }
 
     function setTarget(t) {
       state.target = t;
-      document.getElementById("btnAgent").classList.toggle("active", t === "ai_agent");
-      document.getElementById("btnChat").classList.toggle("active", t === "ai_chat");
-      document.getElementById("copyBtn").textContent = t === "ai_agent"
-        ? "Copy Lệnh AI Agent (Antigravity)"
-        : "Copy Yêu Cầu Đạo Diễn (AI Chat)";
-      renderThemePacks();
+      document.getElementById('tglAgent').classList.toggle('active', t === 'ai_agent');
+      document.getElementById('tglChat').classList.toggle('active', t === 'ai_chat');
+      document.getElementById('chatExportBox').style.display = t === 'ai_chat' ? 'flex' : 'none';
     }
 
-    function flashStatus(msg) {
-      const el = document.getElementById("statusBar");
-      el.textContent = msg;
-      setTimeout(() => { if (el.textContent === msg) el.textContent = ""; }, 4000);
+    function updateTelemetry(t) {
+      if (!t) return;
+      document.getElementById('tCpu').textContent = Math.round(t.cpu_percent || 0) + '%';
+      const gpuShort = (t.gpu_name || 'GPU').replace(/NVIDIA GeForce |AMD Radeon |Qualcomm\(R\) |Intel\(R\) /gi, '').slice(0, 16);
+      document.getElementById('tGpu').textContent = t.gpu_percent != null ? `${Math.round(t.gpu_percent)}%` : gpuShort;
+      document.getElementById('tRam').textContent = `${t.ram_used_gb || 0}/${t.ram_total_gb || 0}G`;
+      document.getElementById('tDisk').textContent = `${t.disk_free_gb || 0}G`;
+      const armTag = t.is_arm64 ? ' · ARM64 Snapdragon' : '';
+      document.getElementById('cpuSubLabel').textContent = `${t.cpu_name || 'Windows'}${armTag}`;
     }
 
-    async function pickFolder() {
-      if (!window.pywebview) return;
-      const res = await window.pywebview.api.pick_folder();
-      if (res && res.ok) {
-        document.getElementById("folderInput").value = res.path;
-        flashStatus(`Đã chọn ${res.clip_count} clip${res.has_cache ? " · Đã có cache phân tích" : ""}`);
+    function updateDeLogUI() {
+      const miss = state.missingLuts || [];
+      const logs = state.detectedLogs || [];
+      const missEl = document.getElementById('delogMissingBanner');
+      const readyEl = document.getElementById('delogReadyBanner');
+      if (miss.length > 0) {
+        missEl.style.display = 'flex';
+        readyEl.style.display = 'none';
+        document.getElementById('delogMissingText').textContent = 'Thiếu file DeLog (.cube): ' + miss.join(', ');
+      } else if (state.hasAnalyzed && logs.length > 0) {
+        missEl.style.display = 'none';
+        readyEl.style.display = 'flex';
+        document.getElementById('delogReadyText').textContent = `Video LOG (${logs.join(', ')}) · DeLog sẵn sàng`;
+      } else {
+        missEl.style.display = 'none';
+        readyEl.style.display = 'none';
       }
     }
 
+    async function initApp() {
+      if (!window.pywebview || !window.pywebview.api) return;
+      const s = await window.pywebview.api.get_initial_state();
+      document.getElementById('verBadge').textContent = 'v' + (s.version || '2.1.0');
+      state.dataRoot = s.data_root || '';
+      state.capcutRoot = s.capcut_drafts_root || '';
+      updateTelemetry(s.telemetry);
+
+      // Populate packs dropdown & Tab 2
+      const sel = document.getElementById('packSelect');
+      const grid = document.getElementById('packsGrid');
+      grid.innerHTML = '';
+      (s.theme_packs || []).forEach(p => {
+        const opt = document.createElement('option');
+        opt.value = p.id;
+        opt.textContent = `${p.name} — ${p.subtitle || ''}`;
+        sel.appendChild(opt);
+
+        const roles = Object.keys(p.text_roles || {});
+        const card = document.createElement('div');
+        card.className = 'pack-card';
+        card.innerHTML = `
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <div style="font-size:15px;font-weight:800;color:${(p.preview_palette||{}).accent||'#38BDF8'}">${p.name}</div>
+            <span class="ver-badge">${roles.length} mẫu text</span>
+          </div>
+          <div style="font-size:11.5px;color:var(--muted)">${p.subtitle || ''}</div>
+          <div>${roles.map(r => `<span class="role-pill">${r}</span>`).join('')}</div>
+        `;
+        grid.appendChild(card);
+      });
+
+      // Populate drafts Tab 3
+      const dList = document.getElementById('draftsList');
+      dList.innerHTML = (s.drafts || []).length
+        ? s.drafts.map(d => `
+            <div style="display:flex;justify-content:space-between;align-items:center;padding:9px 12px;border-radius:10px;background:rgba(255,255,255,0.04);border:1px solid var(--border)">
+              <div><div style="font-size:13px;font-weight:700">${d.name}</div><div style="font-size:10.5px;color:var(--muted)">${d.mtime}</div></div>
+              <button class="icon-btn" onclick="openAnyPath('${d.path.replace(/\\/g, '\\\\')}')">Mở thư mục</button>
+            </div>
+          `).join('')
+        : '<div style="font-size:12px;color:var(--muted)">Chưa tìm thấy dự án CapCut nào.</div>';
+
+      document.getElementById('consoleBox').textContent = (s.logs || []).join('\n');
+      setInterval(pollLoop, 1800);
+    }
+
+    async function pollLoop() {
+      if (!window.pywebview || !window.pywebview.api) return;
+      const st = await window.pywebview.api.poll_status();
+      updateTelemetry(st.telemetry);
+      document.getElementById('btnAnalyze').disabled = st.is_running;
+      document.getElementById('btnStop').style.display = st.is_running ? 'inline-block' : 'none';
+
+      const pBox = document.getElementById('progressBox');
+      if (st.is_running || (st.progress_total > 0 && st.current_phase)) {
+        pBox.classList.add('show');
+        document.getElementById('phaseLbl').textContent = st.current_phase || 'Đang xử lý...';
+        document.getElementById('ratioLbl').textContent = `${st.progress_current}/${st.progress_total}`;
+        document.getElementById('stageLbl').textContent = st.current_stage || '';
+        const pct = st.progress_total > 0 ? Math.min(100, Math.round((st.progress_current / st.progress_total) * 100)) : 20;
+        document.getElementById('barFill').style.width = pct + '%';
+      }
+
+      if (st.current_phase === 'Phân tích hoàn tất') state.hasAnalyzed = true;
+      state.detectedLogs = st.detected_log_profiles || [];
+      state.missingLuts = st.missing_luts || [];
+      updateDeLogUI();
+
+      if (st.show_missing_delog_popup && state.missingLuts.length > 0) {
+        document.getElementById('delogModalMsg').textContent =
+          `Video quay ở chuẩn LOG (${state.missingLuts.join(', ')}) nhưng chưa có file LUT DeLog (.cube). Chọn file .cube để CAedit tự động khôi phục màu chuẩn khi xuất CapCut.`;
+        document.getElementById('delogModal').classList.add('show');
+      }
+
+      const hud = document.getElementById('liveHud');
+      if (st.agent_live && st.agent_live.active) {
+        hud.classList.add('show');
+        document.getElementById('liveTitle').textContent = st.agent_live.title || 'AI Agent đang điều khiển CAedit...';
+        document.getElementById('liveSub').textContent = st.agent_live.detail || '';
+      } else {
+        hud.classList.remove('show');
+      }
+
+      const box = document.getElementById('consoleBox');
+      const txt = (st.logs || []).join('\n');
+      if (box.textContent !== txt) {
+        box.textContent = txt;
+        box.scrollTop = box.scrollHeight;
+      }
+    }
+
+    async function pickFolder() {
+      const r = await window.pywebview.api.pick_folder(state.mode);
+      if (r && r.ok) applyFolderInfo(r);
+    }
+    async function inspectFolder(fp) {
+      const r = await window.pywebview.api.inspect_folder(fp, state.mode);
+      if (r && r.ok) applyFolderInfo(r);
+    }
+    function applyFolderInfo(r) {
+      document.getElementById('folderInput').value = r.path;
+      state.hasAnalyzed = !!r.has_cache;
+      state.detectedLogs = r.detected_log_profiles || [];
+      state.missingLuts = r.missing_luts || [];
+      document.getElementById('folderMeta').textContent =
+        `${r.clip_count} clip video · ${r.has_cache ? 'Đã có dữ liệu phân tích sẵn' : 'Chưa phân tích'}`;
+      updateDeLogUI();
+    }
+
     async function startAnalysis() {
-      if (!window.pywebview) return;
-      const folder = document.getElementById("folderInput").value;
-      const brief = document.getElementById("briefInput").value;
-      const pack = document.getElementById("themePackSelect").value;
-      const res = await window.pywebview.api.start_analysis(folder, state.mode, brief, pack);
-      if (!res.ok) flashStatus("Lỗi: " + res.error);
+      const fp = document.getElementById('folderInput').value.trim();
+      if (!fp) return toast('Vui lòng chọn thư mục footage trước!');
+      const brief = document.getElementById('briefInput').value;
+      const pack = document.getElementById('packSelect').value;
+      const r = await window.pywebview.api.start_analysis(fp, state.mode, brief, pack);
+      if (!r.ok) toast(r.error || 'Lỗi chạy phân tích');
     }
 
     async function stopActive() {
-      if (window.pywebview) await window.pywebview.api.stop_active();
+      await window.pywebview.api.stop_active();
+      toast('Đã dừng tiến trình');
     }
 
     async function copyPrompt() {
-      if (!window.pywebview) return;
-      const folder = document.getElementById("folderInput").value;
-      const brief = document.getElementById("briefInput").value;
-      const pack = document.getElementById("themePackSelect").value;
-      const res = await window.pywebview.api.build_prompt(state.target, folder, state.mode, brief, pack);
-      if (res && res.ok) {
-        await navigator.clipboard.writeText(res.prompt);
-        flashStatus(state.target === "ai_agent"
-          ? "✓ Đã copy Lệnh AI Agent — dán vào Antigravity để dựng A→Z!"
-          : "✓ Đã copy Prompt Đạo diễn — dán sang Gemini Web!");
+      const fp = document.getElementById('folderInput').value.trim();
+      const brief = document.getElementById('briefInput').value;
+      const pack = document.getElementById('packSelect').value;
+      const r = await window.pywebview.api.build_prompt(state.target, fp, state.mode, brief, pack);
+      if (r && r.ok && r.prompt) {
+        try { await navigator.clipboard.writeText(r.prompt); } catch (e) {}
+        toast(state.target === 'ai_agent' ? 'Đã copy Prompt AI Agent!' : 'Đã copy Prompt AI Chat!');
       }
     }
 
     async function exportCapCut() {
-      if (!window.pywebview) return;
-      const raw = document.getElementById("jsonInput").value;
-      const pack = document.getElementById("themePackSelect").value;
-      const res = await window.pywebview.api.export_capcut(raw, pack);
-      flashStatus(res.ok ? "Đang xuất dự án sang CapCut..." : ("Lỗi: " + res.error));
+      const raw = document.getElementById('jsonInput').value;
+      const pack = document.getElementById('packSelect').value;
+      const r = await window.pywebview.api.export_capcut(raw, pack);
+      toast(r.ok ? 'Đang xuất dự án sang CapCut...' : (r.error || 'Lỗi xuất JSON'));
     }
 
-    async function openSharedData() {
-      if (window.pywebview && state.dataRoot) await window.pywebview.api.open_path(state.dataRoot);
-    }
-
-    async function openCapCutDrafts() {
-      if (window.pywebview && state.capcutRoot) await window.pywebview.api.open_path(state.capcutRoot);
-    }
-
-    let dismissedLiveAt = 0;
-    function dismissLive() { dismissedLiveAt = Date.now() / 1000; document.getElementById("agentLiveBar").classList.remove("show"); }
-
-    function renderAgentLive(live) {
-      const bar = document.getElementById("agentLiveBar");
-      if (!live || (live.updated_at || 0) <= dismissedLiveAt) {
-        bar.classList.remove("show");
-        return;
-      }
-      const isDone = live.stage === "done" || (!live.active && live.qc_passed === true);
-      bar.classList.add("show");
-      bar.classList.toggle("done", isDone);
-      const badge = document.getElementById("liveBadge");
-      badge.textContent = (isDone ? "✓ AI AGENT HOÀN TẤT" : "● AI AGENT ĐANG ĐIỀU KHIỂN") + (live.project_name ? " · " + live.project_name : "");
-      badge.style.color = isDone ? "#34d399" : "#38bdf8";
-      document.getElementById("liveTitle").textContent = live.title || "";
-      document.getElementById("liveDetail").textContent = live.detail || "";
-      const names = ["1. Dữ liệu", "2. Khung hình", "3. HyperFrames", "4. Xuất CapCut", "5. QC"];
-      const stepIdx = Number(live.step_index || 1);
-      document.getElementById("liveSteps").innerHTML = names.map((nm, i) => {
-        const idx = i + 1;
-        const cls = (isDone || stepIdx > idx) ? "step-chip ok" : (stepIdx === idx ? "step-chip cur" : "step-chip");
-        return `<span class="${cls}">${nm}</span>`;
-      }).join("");
-    }
-
-    async function pollLogs() {
-      if (!window.pywebview) return;
-      const st = await window.pywebview.api.poll_status();
-      renderAgentLive(st.agent_live);
-      document.getElementById("stopBtn").style.display = st.is_running ? "inline-block" : "none";
-      document.getElementById("statusDot").style.background = st.is_running ? "#0ea5e9" : "#34d399";
-      const lb = document.getElementById("logBox");
-      const nextText = (st.logs || []).join("\n");
-      if (lb.textContent !== nextText) {
-        lb.textContent = nextText;
-        lb.scrollTop = lb.scrollHeight;
+    async function importDeLog(fromMissing) {
+      const list = fromMissing ? state.missingLuts : state.detectedLogs;
+      const profile = (list && list[0]) || 'Sony S-Log3';
+      const r = await window.pywebview.api.import_lut_file(profile);
+      if (r && r.ok) {
+        document.getElementById('delogModal').classList.remove('show');
+        state.missingLuts = r.missing_luts || [];
+        updateDeLogUI();
+        toast(`Đã cài file DeLog (${r.filename}) cho ${profile}!`);
       }
     }
 
-    window.addEventListener("pywebviewready", async () => {
-      const init = await window.pywebview.api.get_initial_state();
-      state.dataRoot = init.data_root || "";
-      state.capcutRoot = init.capcut_drafts_root || "";
-      state.packs = init.theme_packs || [];
-      document.getElementById("platformBadge").textContent = "Auto-Editor for CapCut · " + (init.platform || "Windows");
-      setTarget(init.default_target || "ai_agent");
-      document.getElementById("logBox").textContent = (init.logs || []).join("\n");
-      setInterval(pollLogs, 600);
-    });
+    async function dismissDeLogModal() {
+      document.getElementById('delogModal').classList.remove('show');
+      await window.pywebview.api.dismiss_delog_popup();
+    }
+
+    function openDataRoot() { if (state.dataRoot) window.pywebview.api.open_path(state.dataRoot); }
+    function openCapCutRoot() { if (state.capcutRoot) window.pywebview.api.open_path(state.capcutRoot); }
+    function openAnyPath(p) { window.pywebview.api.open_path(p); }
+
+    window.addEventListener('pywebviewready', initApp);
   </script>
 </body>
 </html>

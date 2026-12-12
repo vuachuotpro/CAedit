@@ -34,7 +34,6 @@ from layout_engine import (
     sync_overlays_to_speech_words,
 )
 from media_inspector import inspect_media, is_sony_slog3_file
-from motion_renderer import render_motion_overlay_mov
 from capcut_transition_puller import CapCutTransitionPuller
 from srt_helper import write_srt_file
 from text_system import build_video_text_palette, resolve_text_design
@@ -209,22 +208,29 @@ def build_capcut_project(
     sfx_lib_data = json.loads(sfx_lib_path.read_text(encoding="utf-8")) if sfx_lib_path.exists() else {"sfx": {}, "bgm": {}}
     sfx_alias_map = {
         "lightbulb": "Culin. It looks like a light bulb mark is on the head.",
+        "cutlin": "Culin. It looks like a light bulb mark is on the head.",
+        "culin": "Culin. It looks like a light bulb mark is on the head.",
         "ding": "Ding",
         "bell": 'Bell ring "ding!"',
         "magic_reveal": "Magic reveal",
         "glitter": "Glitter glitter / Glocken beautiful rising sound",
-        "alert": "UI Hint",
-        "game_alert": 'fan"! 』\\ A certain famous infiltration game style alert sound(909167)',
+        "alert": "UI Prompt",
+        "warning": "UI Prompt",
+        "alert_soft": "UI Hint",
         "snap": "UI Hint",
         "finger_snap": "Snap Finger 2",
         "whoosh": "Swish",
+        "swoosh": "Swish",
         "swish": "Swish",
         "transition_sfx": "Transition E8",
         "wave": "Wave",
         "camera_shutter": "click (camera shutter sound single shot)(1111055)",
         "mouse_click": "Mouse click 1",
+        "pop": "[System sound set 01-popup](17675)",
         "popup": "[System sound set 01-popup](17675)",
+        "switch_pop": "Picone! Switch sound 5(945796)",
         "ui_hint": "UI Hint",
+        "ui_prompt": "UI Prompt",
         "ui_tips": "UI Tips",
         "typing": "UI Hint",
         "keyboard_typing": "Realistic sound effects for typing on keyboards",
@@ -232,8 +238,9 @@ def build_capcut_project(
         "coin": "coin! Get shop item 6",
         "correct": "UI Tips",
         "quiz_correct": "Quiz correct answer (Ping Pong)",
-        "wrong": "Image sound when angry(1122566)",
+        "wrong": "Wrong Answer",
         "quiz_wrong": "Wrong Answer",
+        "wrong_soft": "Boooo (wrong answer, wrong)(1040571)",
         "boo": "Boooo (wrong answer, wrong)(1040571)",
         "punch": "Damage hitting punch",
         "explosion": "Explosion",
@@ -406,7 +413,7 @@ def build_capcut_project(
     # Resolve Active Theme Pack (explicit `theme_pack_id` / env `CAEDIT_THEME_PACK_ID`, or auto-matched after SRT compile!)
     requested_pack_id = str(plan.get("theme_pack_id") or os.environ.get("CAEDIT_THEME_PACK_ID", "auto")).strip()
     active_theme_pack: Optional[Dict[str, Any]] = None
-    if detected_mode != "food_silent" and requested_pack_id and requested_pack_id != "auto":
+    if requested_pack_id and requested_pack_id != "auto":
         active_theme_pack = get_theme_pack_by_id(requested_pack_id)
         if active_theme_pack is not None:
             log("ThemePack", f"Active Theme Pack: '{active_theme_pack['name']}' (id={active_theme_pack['id']})")
@@ -1049,9 +1056,11 @@ def build_capcut_project(
                 slog3_broll_clips_count = len(broll_spans)
                 log("SLOG3", f"Added 2-layer Sony S-Log3 Adjust (Empty Grade + LUT) for {slog3_broll_clips_count} B-Roll clip(s).")
 
-    # Render Local Mini-HyperFrames Motion Overlays (ProRes 4444 Alpha .mov) & attach on Overlay Track
+    # HyperFrames motion overlays are temporarily disabled (pure native CapCut effects only)
     motion_clips_count = 0
     if motion_overlays_spec:
+        log("INFO", f"Bỏ qua {len(motion_overlays_spec)} motion_overlays (HyperFrames đang tạm tắt để tối ưu — chỉ dùng hiệu ứng CapCut thuần).")
+    if False:
         motion_track = copy.deepcopy(proto_track)
         motion_track["id"] = _new_uuid()
         motion_track["type"] = "video"
@@ -2040,7 +2049,9 @@ def build_capcut_project(
                         if not catalog_in_anims:
                             return None
                         semantic_map = {
-                            "zoom_pop": ("zoom in", "enlarged", "phóng to", "mini zoom", "grow"),
+                            "zoom_pop": ("zoom in", "enlarge in", "phóng to", "mini zoom", "grow"),
+                            "mini_zoom": ("mini zoom", "grow", "enlarge in", "zoom in"),
+                            "popup": ("bounce in", "mini zoom", "enlarge in"),
                             "bounce_in": ("bounce in", "bounce left"),
                             "slam_in": ("shrink in", "fold"),
                             "typewriter": ("type 1", "type 2"),
@@ -2048,6 +2059,8 @@ def build_capcut_project(
                             "slide_up": ("slide up", "showing up"),
                             "slide_drop": ("showing down", "tiếp xúc xuống"),
                             "wipe_lr": ("wipe in lr", "showing right"),
+                            "showing_right": ("showing right", "wipe in lr"),
+                            "star_pop": ("star launcher", "bounce in"),
                             "fade_smooth": ("fade in",),
                         }
                         req_key = (req_anim or "").lower().strip()

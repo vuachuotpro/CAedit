@@ -220,11 +220,16 @@ def configure_model_cache_env() -> Path:
     return mdir
 
 
-def get_hyperframes_library_dir() -> Path:
-    env_dir = os.environ.get("CAEDIT_HYPERFRAMES_DIR", "").strip()
-    if env_dir:
-        return Path(env_dir)
-    return get_caedit_data_root() / "HyperFrames_Library"
+def get_luts_dir() -> Path:
+    d = get_caedit_data_root() / "Shared_Assets" / "LUTS"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def get_fonts_dir() -> Path:
+    d = get_caedit_data_root() / "Shared_Assets" / "Fonts"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
 
 
 def get_theme_packs_dir_shared() -> Path:
@@ -266,14 +271,13 @@ def bootstrap_caedit_data_dir(bundle_root: Optional[Path] = None) -> Path:
     data_root = get_caedit_data_root()
     for sub in (
         get_models_dir() / "hub",
-        get_hyperframes_library_dir(),
         get_theme_packs_dir_shared(),
         get_style_profiles_dir(),
         get_skills_dir(),
-        get_motion_cache_dir(),
         get_capcut_backups_dir(),
         data_root / "CapCut_Templates",
-        data_root / "Shared_Assets",
+        data_root / "Shared_Assets" / "LUTS",
+        data_root / "Shared_Assets" / "Fonts",
     ):
         try:
             sub.mkdir(parents=True, exist_ok=True)
@@ -297,7 +301,6 @@ def bootstrap_caedit_data_dir(bundle_root: Optional[Path] = None) -> Path:
                 except OSError:
                     pass
 
-    _copy_missing_tree(src_root / "Workspace" / "HyperFrames_Library", get_hyperframes_library_dir())
     _copy_missing_tree(src_root / "Workspace" / "Style_Profiles", get_style_profiles_dir())
     _copy_missing_tree(src_root / "Workspace" / "CapCut_Templates", data_root / "CapCut_Templates")
     _copy_missing_tree(src_root / "Workspace" / "Shared_Assets", data_root / "Shared_Assets")
@@ -328,3 +331,170 @@ def bootstrap_caedit_data_dir(bundle_root: Optional[Path] = None) -> Path:
 
     return data_root
 
+
+def is_arm64_host() -> bool:
+    """True when running on Apple Silicon or Windows on ARM64 (Snapdragon X Elite/Plus/8cx), even under x64 Prism emulation."""
+    m = platform.machine().lower()
+    if "arm" in m or "aarch64" in m:
+        return True
+    if IS_WIN:
+        pa = (os.environ.get("PROCESSOR_ARCHITECTURE") or "").lower()
+        pw = (os.environ.get("PROCESSOR_ARCHITEW6432") or "").lower()
+        pid = (os.environ.get("PROCESSOR_IDENTIFIER") or "").lower()
+        if "arm" in pa or "arm" in pw or "arm" in pid or "qualcomm" in pid or "snapdragon" in pid:
+            return True
+        cpu_name = get_real_cpu_name().lower()
+        if "snapdragon" in cpu_name or "qualcomm" in cpu_name or "oryon" in cpu_name or "arm" in cpu_name:
+            return True
+    return False
+
+
+_CACHED_CPU_NAME: Optional[str] = None
+_CACHED_GPU_NAME: Optional[str] = None
+
+
+def get_real_cpu_name() -> str:
+    """Return real human-readable CPU name (fixes Windows x64 emulation misreporting Snapdragon as AMD64)."""
+    global _CACHED_CPU_NAME
+    if _CACHED_CPU_NAME:
+        return _CACHED_CPU_NAME
+    name = ""
+    if IS_WIN:
+        try:
+            import winreg  # type: ignore
+            with winreg.OpenKey(
+                winreg.HKEY_LOCAL_MACHINE,
+                r"HARDWARE\DESCRIPTION\System\CentralProcessor\0",
+            ) as k:
+                val, _ = winreg.QueryValueEx(k, "ProcessorNameString")
+                name = str(val or "").strip()
+        except Exception:
+            pass
+        if not name:
+            try:
+                out = subprocess.check_output(
+                    ["powershell", "-NoProfile", "-Command", "(Get-CimInstance Win32_Processor | Select-Object -First 1 -ExpandProperty Name)"],
+                    text=True,
+                    timeout=3,
+                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                ).strip()
+                if out:
+                    name = out
+            except Exception:
+                pass
+    elif IS_MAC:
+        try:
+            name = subprocess.check_output(["sysctl", "-n", "machdep.cpu.brand_string"], text=True, timeout=2).strip()
+        except Exception:
+            pass
+    if not name:
+        name = platform.processor() or platform.machine() or "CPU"
+    name = " ".join(name.split())
+    _CACHED_CPU_NAME = name
+    return name
+
+
+def get_real_gpu_name() -> str:
+    """Return primary GPU name (Adreno, NVIDIA RTX/GTX, AMD Radeon, Intel Iris/Arc, Apple Silicon)."""
+    global _CACHED_GPU_NAME
+    if _CACHED_GPU_NAME:
+        return _CACHED_GPU_NAME
+    name = ""
+    if IS_WIN:
+        try:
+            out = subprocess.check_output(
+                ["powershell", "-NoProfile", "-Command", "(Get-CimInstance Win32_VideoController | Select-Object -ExpandProperty Name) -join ' | '"],
+                text=True,
+                timeout=3,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            ).strip()
+            if out:
+                # Prefer discrete / Adreno over Microsoft Basic Display Adapter
+                parts = [p.strip() for p in out.split("|") if p.strip() and "basic display" not in p.lower()]
+                name = parts[0] if parts else out.split("|")[0].strip()
+        except Exception:
+            pass
+    elif IS_MAC:
+        name = get_real_cpu_name() + " GPU"
+    _CACHED_GPU_NAME = name or "Integrated GPU"
+    return _CACHED_GPU_NAME
+
+
+def get_hardware_telemetry() -> dict:
+    """Real-time CPU / GPU / RAM / Disk telemetry for Windows & macOS UI status bar."""
+    cpu_name = get_real_cpu_name()
+    gpu_name = get_real_gpu_name()
+    arm64 = is_arm64_host()
+
+    cpu_pct = 0.0
+    ram_used_gb = 0.0
+    ram_total_gb = 0.0
+    ram_pct = 0.0
+    disk_free_gb = 0.0
+    disk_total_gb = 0.0
+
+    try:
+        import psutil  # type: ignore
+        cpu_pct = round(float(psutil.cpu_percent(interval=None)), 1)
+        vm = psutil.virtual_memory()
+        ram_total_gb = round(vm.total / (1024 ** 3), 1)
+        ram_used_gb = round(vm.used / (1024 ** 3), 1)
+        ram_pct = round(float(vm.percent), 1)
+    except Exception:
+        if IS_WIN:
+            try:
+                import ctypes
+                class MEMORYSTATUSEX(ctypes.Structure):
+                    _fields_ = [
+                        ("dwLength", ctypes.c_ulong),
+                        ("dwMemoryLoad", ctypes.c_ulong),
+                        ("ullTotalPhys", ctypes.c_ulonglong),
+                        ("ullAvailPhys", ctypes.c_ulonglong),
+                        ("ullTotalPageFile", ctypes.c_ulonglong),
+                        ("ullAvailPageFile", ctypes.c_ulonglong),
+                        ("ullTotalVirtual", ctypes.c_ulonglong),
+                        ("ullAvailVirtual", ctypes.c_ulonglong),
+                        ("sullAvailExtendedVirtual", ctypes.c_ulonglong),
+                    ]
+                ms = MEMORYSTATUSEX()
+                ms.dwLength = ctypes.sizeof(MEMORYSTATUSEX)
+                if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(ms)):
+                    ram_total_gb = round(ms.ullTotalPhys / (1024 ** 3), 1)
+                    ram_used_gb = round((ms.ullTotalPhys - ms.ullAvailPhys) / (1024 ** 3), 1)
+                    ram_pct = float(ms.dwMemoryLoad)
+            except Exception:
+                pass
+
+    try:
+        du = shutil.disk_usage(str(get_caedit_data_root()))
+        disk_free_gb = round(du.free / (1024 ** 3), 1)
+        disk_total_gb = round(du.total / (1024 ** 3), 1)
+    except Exception:
+        pass
+
+    gpu_pct = None
+    if IS_WIN and "nvidia" in gpu_name.lower():
+        try:
+            out = subprocess.check_output(
+                ["nvidia-smi", "--query-gpu=utilization.gpu", "--format=csv,noheader,nounits"],
+                text=True,
+                timeout=1.5,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            ).strip()
+            gpu_pct = float(out.splitlines()[0].strip())
+        except Exception:
+            pass
+
+    return {
+        "cpu_name": cpu_name,
+        "gpu_name": gpu_name,
+        "is_arm64": arm64,
+        "arch_label": "ARM64 (Snapdragon)" if (IS_WIN and arm64) else (platform.machine() or "x64"),
+        "cpu_percent": cpu_pct,
+        "gpu_percent": gpu_pct,
+        "ram_used_gb": ram_used_gb,
+        "ram_total_gb": ram_total_gb,
+        "ram_percent": ram_pct,
+        "disk_free_gb": disk_free_gb,
+        "disk_total_gb": disk_total_gb,
+    }

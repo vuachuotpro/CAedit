@@ -474,11 +474,10 @@ struct PromptBuilder {
              * **Live A/B State & Demo Labels**: Whenever the Host switches or tests a live state (`"Chưa cắm mic"` → `"Đã cắm mic"`, `"Chống ồn: BẬT"` → `"Chống ồn: TẮT"`, `"Khoảng cách: 50–70m"`), add crisp silent `lower_third` state labels locked with `sync_keyword` + `end_keyword`.
              * **Concrete Product Specs, Chapters & Prices**: Add clean `chapter_title` headers on real topic shifts and concise `spec_callout` / `price_highlight` callouts evenly across the ENTIRE video (opening through outro).
            - Follow the **Active Theme Pack** below for locked visual styles, transitions, and sound restraint (keep auxiliary `lower_third` notes silent: `sfx_type: null`). Cross-check `product_hints` against ASR so brand names & numbers are spelled accurately.
-        4. **BROADCAST-GRADE HYPERFRAMES MOTION GRAPHICS (`motion_overlays` — OCEAN LIQUID GLASS)**:
-           - For **2–5 standout moments** (chapter opens, key specs, hardware closeups, ANC/mic A/B tests, VS comparisons, benchmarks, Pro/Con & price verdicts), you can trigger CAedit's pre-installed **Ocean Liquid Glass ProRes 4444 HyperFrames templates** directly by setting `"hf_template"` + `"hf_vars"` inside `timeline.motion_overlays`!
-           - Available 16:9 IDs: `vv_yt_chapter_slate`, `vv_yt_spec_sidebar`, `vv_yt_callout_pointer`, `vv_yt_ab_audio_meter`, `vv_yt_vs_compare`, `vv_yt_benchmark_bars`, `vv_yt_pro_con_verdict`.
-           - Available 9:16 IDs (TikTok safe-zone locked): `vv_tt_hook_banner`, `vv_tt_spec_pill`, `vv_tt_feature_ring`, `vv_tt_ab_state_badge`, `vv_tt_price_verdict`.
-           - Never overlap a `motion_overlay` with a `text_segment` at the same timestamp/region.
+        4. **PURE CAPCUT TYPOGRAPHY, VARIED TEXT ROLES & SOUND DESIGN (NO HYPERFRAMES)**:
+           - Use **ONLY** `iCiel Panton` (`Black`, `Black Italic`, `Light`) and `Oswald` (`Oswald-Bold`, `Oswald-SemiBold`). Avoid boxed/pill text backgrounds (`bg_pill: false`) to keep Vietnamese typography crisp and glitch-free.
+           - For **Review** videos, vary across rich text roles so the video never feels flat: `hook_title`, `chapter_title`, `popup_callout` (bouncy Popup + `pop` SFX), `spec_callout` (`cutlin`), `stat_metric` (`ding`), `pro_point` (`ding`), `con_warning` (gentle `wrong` / `wrong_soft` SFX — NEVER harsh siren), `compare_label`, `quote_highlight`, `price_highlight` (`pop`), `lower_third` (silent), `cta_badge`.
+           - Priority SFX: `pop` (paired with popup text), `ding`, `cutlin`, `swish`, `camera_shutter`, `ui_hint`, `wrong` / `wrong_soft` (soft warning for cons/mistakes).
         \(themePackSection)
         \(assetLibSection)
         \(mode.systemRules)
@@ -660,56 +659,48 @@ struct PromptBuilder {
 
         ## 2. BỘ CHỦ ĐỀ & QUY TẮC DỰNG ÁP DỤNG
         - **`theme_pack_id`**: `\(resolvedPackId)`
-        \(themePackSection.isEmpty ? "- **Toàn quyền AI Agent tự đề xuất**: Chủ kênh đang để `Tự động` — hãy tự xem tỷ lệ khung hình (`\(aspectRatio)`), nội dung thoại và chạy `inspect-catalog` + `list-templates` để tự chọn Bộ Chủ Đề (`vv_youtube`, `vv_tiktok`, `travel_vlog`, `tech_review_1`, `cinema_essay`, `recap_tech_event`...) cùng bộ HyperFrames phù hợp nhất!" : themePackSection)
+        \(themePackSection.isEmpty ? "- **Toàn quyền AI Agent tự đề xuất**: Chủ kênh đang để `Tự động` — hãy tự xem tỷ lệ khung hình (`\(aspectRatio)`), nội dung thoại và chạy `inspect-catalog` để chọn 1 trong 4 Bộ Chủ Đề chuẩn (`review`, `vlog`, `recap`, `am_thuc`) phù hợp nhất!" : themePackSection)
         - **Nguyên tắc chế độ `\(mode.label)`**:
         \(mode.systemRules)
 
-        ## 3. QUY TRÌNH ĐIỀU PHỐI BẮT BUỘC (ANTIGRAVITY AGENT × HYPERFRAMES)
+        ## 3. QUY TRÌNH ĐIỀU PHỐI BẮT BUỘC (ANTIGRAVITY AGENT × PURE CAPCUT)
         0. **Đọc Skill Đạo diễn & Tra danh mục tài nguyên trước tiên**:
-           - Đọc ngay `\(skillDocPath)` (hoặc `\(workspacePath)/.agents/skills/caedit-director/SKILL.md`) để nắm trọn bộ quy chuẩn phối chữ, hiệu ứng CapCut Pro, dựng **HyperFrames Motion Graphics** (ProRes 4444 nền trong suốt) và vòng lặp Visual QC.
-           - Chạy `"\(pyBinPath)" "\(workspacePath)/Engine/agent_toolkit.py" inspect-catalog` để xem toàn bộ font `FULL_VN`, Template CapCut, Transition Pro, SFX và xác nhận HyperFrames sẵn sàng.
+           - Đọc ngay `\(skillDocPath)` (hoặc `\(workspacePath)/.agents/skills/caedit-director/SKILL.md`) để nắm trọn bộ quy chuẩn phối chữ (chỉ dùng `iCiel Panton` & `Oswald`, hạn chế đóng khung), hiệu ứng CapCut thuần (100% native — HyperFrames đang tạm gỡ để tối ưu), SFX ưu tiên (`pop`, `ding`, `cutlin`, `swish`, `wrong` dịu tai) và vòng lặp QC.
+           - Chạy `"\(pyBinPath)" "\(workspacePath)/Engine/agent_toolkit.py" inspect-catalog` để xem 4 Bộ Chủ Đề (`review`, `vlog`, `recap`, `am_thuc`), font `FULL_VN`, Transition Pro và SFX.
         1. **Kiểm tra dữ liệu CAedit (KHÔNG phân tích lại nếu đã có sẵn)**:
            - Kiểm tra `\(analysisJSONPath)`. Nếu file đã tồn tại và đủ clip thì dùng ngay.
            - Chỉ chạy lại `Engine/pipeline.py` nếu file chưa có hoặc thiếu clip mới:
              `"\(pyBinPath)" "\(workspacePath)/Engine/pipeline.py" --source "\(folderLabel)" --mode \(mode.rawValue) --style "\(sharedDataDir)/Style_Profiles/EROS_Style_\(mode == .review ? "Review" : mode == .vlog ? "Vlog" : mode == .recap ? "Recap" : "Food_Silent").json" --out "\(analysisJSONPath)"`
         2. **Đọc sâu dữ liệu & soi khung hình có lưới tọa độ CapCut**:
            - Dùng Python đọc trọn vẹn `\(analysisJSONPath)`: toàn bộ `speech_segments` (từ câu `#1` đến tận câu kết, đánh số `#1..#N` theo đúng thứ tự clip `roll_type == "a_roll"` giống `Engine/srt_helper.py`), toàn bộ `action_timeline` từng giây của mọi clip B-Roll, `detected_text` (OCR), `asmr_peaks_ms`, và `creation_time`.
-           - Mở xem trực tiếp bằng `read_file` tất cả ảnh `director_contact_sheet*.jpg`. Với các cảnh quan trọng cần đặt **Motion Graphic / Callout Pointer**, trích xuất frame nét kèm lưới tọa độ X/Y CapCut bằng:
+           - Mở xem trực tiếp bằng `read_file` tất cả ảnh `director_contact_sheet*.jpg`. Với các cảnh quan trọng cần đặt chữ nổi bật, trích xuất frame nét kèm lưới tọa độ X/Y CapCut bằng:
              `"\(pyBinPath)" "\(workspacePath)/Engine/agent_toolkit.py" extract-frame --video "<clip_path>" --sec <giây> --out "<scratch>/frame.png"`
              rồi mở xem bằng `read_file` để căn vị trí chính xác, tuyệt đối không che mặt hay chi tiết sản phẩm.
-        3. **Thiết kế Motion Graphics đẳng cấp bằng HyperFrames (ProRes 4444 Alpha) + Visual QC**:
-           - Trước tiên tra cứu nhanh kho **12 mẫu HyperFrames Ocean Liquid Glass đã gắn tag** trong `\(sharedDataDir)/HyperFrames_Library/` (`vv_yt_*` 16:9 & `vv_tt_*` 9:16):
-             `"\(pyBinPath)" "\(workspacePath)/Engine/agent_toolkit.py" list-templates --aspect \(aspectRatio)`
-           - Chọn **2–6 khoảnh khắc đắt giá nhất** trong video (mở chương, thông số nổi bật, mũi tên callout chỉ vào chi tiết sản phẩm, test mic/ANC có sóng, so sánh VS, biểu đồ benchmark, thẻ Ưu/Nhược điểm & giá chốt) để gọi thẳng `use-template` (hoặc tự viết HTML5/SVG/GSAP custom nếu cần biến thể riêng):
-             `"\(pyBinPath)" "\(workspacePath)/Engine/agent_toolkit.py" use-template --id <template_id> --vars '<json>' --work-dir "<scratch>/hf_<tên>" --out "<motion_cache>/hf_<tên>.mov" --fps 30 --bg-video "<clip_nền>" --bg-sec <giây> --preview-png "<scratch>/preview_<tên>.png"`
-           - **BẮT BUỘC mở `<scratch>/preview_<tên>.png` bằng `read_file` để tự duyệt bằng mắt**: kiểm tra độ tương phản, căn lề, dấu tiếng Việt và độ thoáng khỏi khuôn mặt/chủ thể; chưa đẹp thì tinh chỉnh HTML/vars render lại (~4s) rồi mới đưa `"mov_path"` vào `timeline.motion_overlays` (neo bằng `srt_from` + `sync_keyword`!).
-        4. **Biên tập kịch bản JSON chất lượng cao (`\(planSavePath)`)**:
+        3. **Biên tập kịch bản JSON chất lượng cao (`\(planSavePath)`) — 100% Hiệu ứng CapCut thuần**:
            - Nếu video dài (> 10 phút hoặc nhiều chục clip), hãy **chia theo từng chương/phần** rồi ghép bằng Python thành file JSON hoàn chỉnh — tuyệt đối không bỏ sót hay làm qua loa nửa sau video.
            - **Cắt A-Roll chặt gọn nhưng KHÔNG BAO GIỜ CỤT GIỮA CÂU**:
              * Bỏ vấp, đếm nhịp (`1 2 3`, `lại`), khoảng nhai/chờ im lặng, chuyện hậu trường, câu nói lặp take hỏng; giữ trọn mạch nội dung hay đến hết outro.
-             * Nếu một câu tốt dính mở đầu hoặc đuôi vấp trong cùng `#cue`, giữ nguyên cue đó và truyền **`"start_phrase"`** / **`"end_phrase"`** (2–4 từ gốc chính xác) — `Engine/timeline_compiler.py` sẽ cắt chuẩn tới từng mili-giây bằng Qwen3-ForcedAligner!
+             * Nếu một câu tốt dính mở đầu hoặc đuôi vấp trong cùng `#cue`, giữ nguyên cue đó và truyền **`"start_phrase"`** / **`"end_phrase"`** (2–4 từ gốc chính xác) — `Engine/timeline_compiler.py` sẽ cắt chuẩn tới từng mili-giây!
            - **Phủ B-Roll đúng câu thoại & phối Transition/Motion sáng tạo có tiết chế**:
              * Neo từng `b_roll` bằng `"srt_from"` (1-based cue ID) + `"sync_keyword"`, trim `"in_ms".."out_ms"` ngay khoảnh khắc hành động đẹp nhất, `mute: true` (trừ ASMR thật: `is_asmr: true, volume: 0.42`), luôn để `"pre_lut_id": null`.
-             * Chỉ đặt CapCut Pro `transition` (`film_blur`, `film_flash`, `lumin_flash`, `zoom_switch`, `glide_fade`) tại điểm chuyển chương/đổi bối cảnh lớn; jump-cut cùng cảnh để `null`; dùng `motion_feel` (`slow_push_in` / `slow_pull_out`) tinh tế ở câu nhấn quan trọng.
-           - **Phối chữ có nhân tính, neo chặt SRT & đặt vị trí động theo khung hình thật**:
-             * Đặt nhãn trạng thái A/B sống động khi Host test trực tiếp (vd `CHƯA CẮM MIC` → `ĐÃ CẮM MIC`, `CHỐNG ỒN: BẬT` → `CHỐNG ỒN: TẮT`), tiêu đề chương, thông số/giá, ghi chú cảm nhận 2–5 từ (`lower_third` im lặng `sfx_type: null`).
-             * Neo từng `text_segment` bằng `"srt_from"` + `"sync_keyword"` (+ `"end_keyword"` hoặc `"srt_to"` nếu cần kết thúc chính xác theo câu nói), đặt `"x_pos"`/`"y_pos"` linh hoạt vào khoảng trống sạch nhìn thấy trên contact sheet / `extract-frame`.
+             * Chỉ đặt CapCut Pro `transition` (`pull_in`, `slide_zoom`, `film_blur`, `mix`, `black_fade`) tại điểm chuyển chương/đổi bối cảnh lớn; jump-cut cùng cảnh để `null`; dùng `motion_feel` (`slow_push_in` / `slow_pull_out`) tinh tế ở câu nhấn quan trọng.
+           - **Phối chữ đa dạng, sạch đẹp (CHỈ font `iCiel Panton` & `Oswald`, hạn chế đóng khung) + SFX chuẩn gu**:
+             * Đặc biệt với **Review**: dùng luân phiên nhiều role (`hook_title`, `chapter_title`, `popup_callout` + âm `pop`, `spec_callout` + `cutlin`, `stat_metric` + `ding`, `pro_point` + `ding`, `con_warning` + âm `wrong`/`wrong_soft` dịu tai, `compare_label`, `quote_highlight`, `price_highlight`, `lower_third` im lặng) để video sinh động, không bị nhạt.
+             * Neo từng `text_segment` bằng `"srt_from"` + `"sync_keyword"` (+ `"end_keyword"` hoặc `"srt_to"` để tắt đúng nhịp nói), đặt `"x_pos"`/`"y_pos"` linh hoạt vào khoảng trống sạch.
            - **Cấu trúc JSON chuẩn cho `Engine/capcut_engine.py`**:
-             * Root: `{"project_name": "\(suggestedProjectName)", "project_aspect_ratio": "\(aspectRatio)", "theme_pack_id": "\(resolvedPackId)", "mode": "\(mode.rawValue)", "timeline": {"video_segments": [...], "audio_segments": [], "sfx_events": [...], "text_segments": [...], "motion_overlays": [...]}}`.
-             * `motion_overlays` (HyperFrames): `{"title": "Tên đồ họa", "mov_path": "/abs/path/hf_xxx.mov", "srt_from": 1, "sync_keyword": "từ khóa trong thoại", "start_ms": 0, "duration_ms": 3500, "scale": 1.0, "x_pos": 0.0, "y_pos": 0.0}`.
-        5. **Xuất dự án CapCut & Tự kiểm tra QC tự động**:
+             * Root: `{"project_name": "\(suggestedProjectName)", "project_aspect_ratio": "\(aspectRatio)", "theme_pack_id": "\(resolvedPackId)", "mode": "\(mode.rawValue)", "timeline": {"video_segments": [...], "audio_segments": [], "sfx_events": [...], "text_segments": [...]}}`.
+        4. **Xuất dự án CapCut & Tự kiểm tra QC tự động**:
            - Xuất trực tiếp bằng lệnh (chạy với `BypassSandbox: true` vì ghi vào `~/Movies/CapCut/`):
-             `"\(pyBinPath)" "\(workspacePath)/Engine/capcut_engine.py" --plan "\(planSavePath)" --template "\(workspacePath)/Workspace/CapCut_Templates/Sample_Draft" --output-root "\(capCutOutputRoot)"`
+             `"\(pyBinPath)" "\(workspacePath)/Engine/capcut_engine.py" --plan "\(planSavePath)" --template "\(workspacePath)/Workspace/CapCut_Templates/Sample_Draft" --output-root "\(capCutOutputRoot)" --live`
            - Ngay sau khi xuất, bắt buộc chạy công cụ kiểm lỗi tự động:
              `"\(pyBinPath)" "\(workspacePath)/Engine/agent_toolkit.py" qc-draft --draft "\(capCutOutputRoot)/\(suggestedProjectName)" --analysis "\(analysisJSONPath)"`
            - Nếu còn bất kỳ cảnh báo nào (`warnings` không rỗng), tự sửa `\(planSavePath)` và xuất lại đến khi `qc_passed: true`.
-           - Báo cáo ngắn gọn bằng **tiếng Việt**: tên dự án CapCut, tổng thời lượng, tóm tắt các chương, danh sách các **HyperFrames Motion Graphics** đã thiết kế & duyệt mắt, số lượng A-Roll / B-Roll / Text / Transition, và sẵn sàng chỉnh sửa ngay theo góp ý của mình!
+           - Báo cáo ngắn gọn bằng **tiếng Việt**: tên dự án CapCut, tổng thời lượng, tóm tắt các chương, số lượng A-Roll / B-Roll / Text / Transition / SFX, và sẵn sàng chỉnh sửa ngay theo góp ý của mình!
         """
     }
 
-    /// Load saved Theme Packs from Application Support and build an active Theme Pack directive for AI Cloud.
+    /// Load saved Theme Packs from CAedit_Data and build an active Theme Pack directive for AI Cloud.
     private static func buildThemePackSection(mode: DirectorMode, themePackId: String, contextJSON: String) -> (String, String) {
-        if mode == .foodSilent { return ("", "auto") }
         let fm = FileManager.default
         let sharedPacks = fm.homeDirectoryForCurrentUser
             .appendingPathComponent("Documents/CAedit_Data/Theme_Packs")
@@ -746,19 +737,16 @@ struct PromptBuilder {
         if !pack.copywriting_vibe.isEmpty {
             lines.append("  * Copywriting & Aesthetic Vibe: \(pack.copywriting_vibe)")
         }
-        if let recHF = pack.recommended_hyperframes, !recHF.isEmpty {
-            lines.append("  * Recommended HyperFrames Templates (use via `motion_overlays[].hf_template` + `hf_vars` or `agent_toolkit.py use-template`): [\(recHF.joined(separator: ", "))]")
-        }
         let chTr = pack.transitions.chapter.joined(separator: ", ")
         let brTr = pack.transitions.broll.joined(separator: ", ")
         lines.append("  * Preferred Transitions (CAPCUT PRO UNLOCKED — CAedit auto-pulls any Pro transition from CapCut!): chapter=[\(chTr)], b_roll=[\(brTr)]")
         lines.append("  * Sound Profile: style=`\(pack.sound_profile.style)`, cooldown=\(pack.sound_profile.sfx_cooldown_ms)ms, max_vol=\(String(format: "%.2f", pack.sound_profile.max_volume))")
 
         var roleParts: [String] = []
-        for rkey in ["hook_title", "chapter_title", "spec_callout", "price_highlight", "lower_third", "emphasis_caption", "cta_badge"] {
+        for rkey in ["hook_title", "chapter_title", "popup_callout", "spec_callout", "stat_metric", "pro_point", "con_warning", "compare_label", "quote_highlight", "price_highlight", "lower_third", "emphasis_caption", "cta_badge"] {
             if let rc = pack.text_roles[rkey] {
-                let sfx = (rc.sfx_type == nil || rc.sfx_type?.isEmpty == true) ? "null (SILENT)" : "\"\(rc.sfx_type!)\""
-                let styleTag = (rc.render_mode == "asset_or_native" && !(rc.asset_name ?? "").isEmpty) ? "style=\"\(rc.asset_name!)\"" : "font=\(rc.font_name ?? "Montserrat-Bold")"
+                let sfx = (rc.sfx_type == nil || rc.sfx_type?.isEmpty == true || rc.sfx_type == "none") ? "null (SILENT)" : "\"\(rc.sfx_type!)\""
+                let styleTag = (rc.render_mode == "asset_or_native" && !(rc.asset_name ?? "").isEmpty) ? "style=\"\(rc.asset_name!)\"" : "font=\(rc.font_name ?? "iCiel Panton Black")"
                 roleParts.append("`\(rkey)`(\(styleTag), anim=`\(rc.anim_in ?? "fade_smooth")`, sfx=\(sfx))")
             }
         }

@@ -336,6 +336,7 @@ def run_pipeline(
     audio_assets: List[Dict[str, object]] = []
     beat_grid: Dict[str, object] = {}
     missing_luts: Set[str] = set()
+    detected_log_profiles: Set[str] = set()
     scoring_summary: Dict[str, int] = {}
 
     if total > 0:
@@ -481,6 +482,8 @@ def run_pipeline(
         for it in video_items:
             meta = it["meta"]
             usable = it["prep"]["usable"]  # type: ignore
+            if meta.color_space == "LOG" and meta.log_profile:
+                detected_log_profiles.add(str(meta.log_profile))
             clips.append({
                 "metadata": meta.to_dict(),
                 "roll_type": it["roll_type"],
@@ -491,6 +494,8 @@ def run_pipeline(
                 "usable_segment": usable.to_dict(),
             })
 
+    if detected_log_profiles:
+        log("LOG_DETECTED", ",".join(sorted(detected_log_profiles)))
     if missing_luts:
         log("LUT_MISSING", ",".join(sorted(missing_luts)))
 
@@ -709,6 +714,7 @@ def run_pipeline(
         "footage_scoring_summary": scoring_summary,
         "learned_memory": learned_memory,
         "product_hints": product_hints,
+        "detected_log_profiles": sorted(detected_log_profiles),
         "missing_luts": sorted(missing_luts),
         "available_native_sfx": available_sfx,
         "available_transitions": available_transitions,

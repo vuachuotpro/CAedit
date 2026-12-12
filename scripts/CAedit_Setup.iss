@@ -1,0 +1,78 @@
+; CAedit v2.1 — 1-Click All-in-One Windows Installer (Inno Setup)
+; Auto-installs: CAedit app + embedded Python AI + FFmpeg + Oswald & iCiel Panton fonts + WebView2 & VC++ Runtime (if missing)
+
+#ifndef AppVersion
+  #define AppVersion "2.1.0"
+#endif
+
+[Setup]
+AppId={{8E9D5B2C-4F7A-4D13-9C81-CAED17002100}
+AppName=CAedit
+AppVersion={#AppVersion}
+AppPublisher=CAedit Team
+DefaultDirName={localappdata}\CAedit
+DefaultGroupName=CAedit
+DisableProgramGroupPage=yes
+PrivilegesRequired=lowest
+PrivilegesRequiredOverridesAllowed=dialog
+OutputDir=..\dist
+OutputBaseFilename=CAedit-v{#AppVersion}-Windows-Setup
+SetupIconFile=..\Windows\CAedit.ico
+UninstallDisplayIcon={app}\CAedit.exe
+Compression=lzma2/fast
+SolidCompression=yes
+WizardStyle=modern
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
+
+[Languages]
+Name: "english"; MessagesFile: "compiler:Default.isl"
+
+[Tasks]
+Name: "desktopicon"; Description: "Create a Desktop shortcut for CAedit"; GroupDescription: "Additional icons:"; Flags: checkedonce
+
+[Files]
+; Full All-in-One CAedit app bundle (CAedit.exe, _internal, python_env, bin/ffmpeg, Engine, Workspace, Windows/ui, redist)
+Source: "..\dist\CAedit-Windows-x64\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+; Auto-install Oswald & iCiel Panton fonts directly into user Fonts so CapCut & Windows display Vietnamese perfectly
+Source: "..\Workspace\Shared_Assets\Fonts\Oswald-Bold.ttf"; DestDir: "{userfonts}"; FontInstall: "Oswald Bold"; Flags: onlyifdoesntexist uninsneveruninstall
+Source: "..\Workspace\Shared_Assets\Fonts\Oswald-SemiBold.ttf"; DestDir: "{userfonts}"; FontInstall: "Oswald SemiBold"; Flags: onlyifdoesntexist uninsneveruninstall
+Source: "..\Workspace\Shared_Assets\Fonts\icielpanton-black.otf"; DestDir: "{userfonts}"; FontInstall: "iCiel Panton Black"; Flags: onlyifdoesntexist uninsneveruninstall
+Source: "..\Workspace\Shared_Assets\Fonts\icielpanton-blackitalic.otf"; DestDir: "{userfonts}"; FontInstall: "iCiel Panton Black Italic"; Flags: onlyifdoesntexist uninsneveruninstall
+Source: "..\Workspace\Shared_Assets\Fonts\icielpanton-light.otf"; DestDir: "{userfonts}"; FontInstall: "iCiel Panton Light"; Flags: onlyifdoesntexist uninsneveruninstall
+Source: "..\Workspace\Shared_Assets\Fonts\icielpanton-lightitalic.otf"; DestDir: "{userfonts}"; FontInstall: "iCiel Panton Light Italic"; Flags: onlyifdoesntexist uninsneveruninstall
+
+[Icons]
+Name: "{group}\CAedit"; Filename: "{app}\CAedit.exe"; IconFilename: "{app}\CAedit.exe"
+Name: "{autodesktop}\CAedit"; Filename: "{app}\CAedit.exe"; IconFilename: "{app}\CAedit.exe"; Tasks: desktopicon
+
+[Run]
+; Silently install Microsoft Edge WebView2 Runtime if not already present
+Filename: "{app}\redist\MicrosoftEdgeWebview2Setup.exe"; Parameters: "/silent /install"; StatusMsg: "Checking & installing Microsoft Edge WebView2 Runtime..."; Flags: runhidden waituntilterminated skipifdoesntexist; Check: NeedsWebView2
+; Silently install VC++ Redistributable x64 if missing
+Filename: "{app}\redist\vc_redist.x64.exe"; Parameters: "/install /quiet /norestart"; StatusMsg: "Checking & installing Visual C++ Runtime..."; Flags: runhidden waituntilterminated skipifdoesntexist; Check: NeedsVCRedist
+; Launch CAedit right after install
+Filename: "{app}\CAedit.exe"; Description: "Launch CAedit now"; Flags: nowait postinstall skipifsilent
+
+[Code]
+function NeedsWebView2(): Boolean;
+var
+  pv: String;
+begin
+  Result := True;
+  if RegQueryStringValue(HKLM, 'SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}', 'pv', pv) and (pv <> '') and (pv <> '0.0.0.0') then
+    Result := False
+  else if RegQueryStringValue(HKLM, 'SOFTWARE\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}', 'pv', pv) and (pv <> '') and (pv <> '0.0.0.0') then
+    Result := False
+  else if RegQueryStringValue(HKCU, 'Software\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}', 'pv', pv) and (pv <> '') and (pv <> '0.0.0.0') then
+    Result := False;
+end;
+
+function NeedsVCRedist(): Boolean;
+var
+  installed: Cardinal;
+begin
+  Result := True;
+  if RegQueryDWordValue(HKLM, 'SOFTWARE\Microsoft\VisualStudio\14.0\VC\Runtimes\x64', 'Installed', installed) and (installed = 1) then
+    Result := False;
+end;
