@@ -104,8 +104,34 @@ $LlamaDir = Join-Path $BinDir "llama"
 $RedistDir = Join-Path $DistApp "redist"
 New-Item -ItemType Directory -Force -Path $BinDir, $LlamaDir, $RedistDir | Out-Null
 
+function Download-WithRetry {
+    param(
+        [string[]]$Urls,
+        [string]$OutFile,
+        [int]$Retries = 3
+    )
+    foreach ($u in $Urls) {
+        for ($i = 1; $i -le $Retries; $i++) {
+            try {
+                Write-Host "  Downloading $u (try $i/$Retries)..." -ForegroundColor DarkGray
+                Invoke-WebRequest -Uri $u -OutFile $OutFile -UseBasicParsing
+                if ((Test-Path $OutFile) -and ((Get-Item $OutFile).Length -gt 1024)) {
+                    return
+                }
+            } catch {
+                Write-Host "  [WARN] Download failed ($($_.Exception.Message))" -ForegroundColor Yellow
+                Start-Sleep -Seconds (3 * $i)
+            }
+        }
+    }
+    throw "All download mirrors failed for $OutFile"
+}
+
 $FfZip = Join-Path $BuildTmp "ffmpeg.zip"
-Invoke-WebRequest -Uri "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip" -OutFile $FfZip
+Download-WithRetry -Urls @(
+    "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip",
+    "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip"
+) -OutFile $FfZip
 Expand-Archive -Path $FfZip -DestinationPath "$BuildTmp\ffmpeg" -Force
 $FfExe = Get-ChildItem -Path "$BuildTmp\ffmpeg" -Filter "ffmpeg.exe" -Recurse | Select-Object -First 1
 $FpExe = Get-ChildItem -Path "$BuildTmp\ffmpeg" -Filter "ffprobe.exe" -Recurse | Select-Object -First 1
