@@ -66,6 +66,40 @@ Documents/CAedit_Data/
 - `.agents/skills/caedit-director/`: Director handbook and skill instructions for AI Agents.
 - `.github/workflows/build-windows.yml`: CI workflow to automatically build `CAedit-v2.1.0-Windows-Setup.exe`.
 
+### Comparison: CAedit vs. CapCut AutoCut vs. Cloud AI Editors
+
+| Feature | CAedit v2.1 | CapCut AutoCut | Cloud AI Editors (Gling, Descript...) |
+| :--- | :--- | :--- | :--- |
+| **Raw Footage Privacy** | 100% Local AI (raw video never leaves your PC) | Cloud-based templates | Requires uploading full raw footage |
+| **B-Roll, Multi-Cam & External Audio** | Local AI scene classification + Cloud AI logic | Basic template matching | Limited multi-cam / CapCut sync |
+| **Post-Edit Flexibility** | Direct native CapCut Desktop project export | Locked to template structure | Requires re-exporting or XML workarounds |
+| **DeLog (.cube) Support** | Built-in auto-detection for all LOG profiles | Manual | Manual / Not supported |
+| **Pricing** | 100% Free & Open Source (MIT) | Free / CapCut Pro | Monthly subscription / token limits |
+
+### Frequently Asked Questions (FAQ)
+
+#### 1. How is CAedit different from CapCut AutoCut or web-based AI video editors (like Gling or Descript)?
+CAedit uses **Local AI** to recognize and classify scenes with high accuracy, allowing it to match B-Roll to A-Roll far more precisely. By pairing local analysis with **Cloud AI**, CAedit can follow complex editing instructions, including syncing multi-camera footage and external audio recordings, which standard auto-editors often misunderstand or fail to handle. Because the finished timeline is exported directly into **CapCut Desktop**, you can quickly tweak any minor AI mistakes yourself without spending extra tokens or waiting for cloud re-renders.
+
+#### 2. Is CAedit free? Do I need to pay for AI API keys?
+**CAedit is 100% free and open source (MIT License)**, so you can freely download and build upon the source code. To use it with an AI Agent or AI Chat, any standard account is enough to get started. Paid tiers with more capable models will naturally deliver higher accuracy and creativity. Currently, CAedit recommends **Hydrogen High** (for AI Agent) or **Neon Medium** (for AI Chat).
+
+#### 3. Are my raw video files uploaded to the internet?
+**No.** Your original footage never leaves your machine. All heavy video analysis runs locally. The Cloud AI only receives extracted scene frames (to decide text placement and pacing) along with a lightweight JSON file describing the video content.
+
+#### 4. What are the minimum system requirements? Can it run without a dedicated GPU or on Snapdragon ARM64?
+- **Minimum RAM:** 16GB (32GB RAM recommended for the smoothest performance).
+- **Windows (No dedicated GPU / Snapdragon ARM64):** Fully supported, though processing times will be longer. CAedit was originally built for macOS Unified Memory to handle large local models, and RAM optimization for Windows is actively being improved in upcoming updates.
+
+#### 5. Which CapCut Desktop versions are supported? Do I need CapCut Pro?
+CAedit is compatible with the **latest CapCut Desktop** versions. If a CapCut update ever causes a compatibility issue, you can report it to the author or ask an AI Agent to patch it directly (these fixes are usually very fast). You do **not** need a CapCut Pro account to open exported projects, though CapCut Pro is recommended if you want to unlock all native CapCut effects. Note that Pro refers only to CapCut's own subscription; **CAedit itself has no paid version**.
+
+#### 6. Which LOG color profiles work with the DeLog feature?
+The DeLog workflow supports **all LOG color profiles** (Sony S-Log3, Apple Log, DJI D-Log M, and more). You simply add your preferred `.cube` LUT files into CAedit.
+
+#### 7. Can I use CAedit if I am not technical and have never used an AI Agent (Antigravity / Claude)?
+**Yes.** CAedit works seamlessly with regular **AI Chat** (such as Gemini or ChatGPT Web). You just drop the generated thumbnail frames and paste the pre-written prompt from CAedit into your chat window to get started.
+
 ## Tiếng Việt
 
 **CAedit v2.1** sử dụng Local AI pipeline (ASR, ForcedAligner, VLM, OCR, ASMR) để phân tích footage ngay trên máy, quản lý **4 Bộ Chủ Đề chuẩn hóa** (`Review`, `Vlog`, `Recap`, `Ẩm thực`), tự động khôi phục màu **DeLog (.cube)** và xuất dự án trực tiếp sang **CapCut Desktop**. Ứng dụng được tối ưu mặc định cho **AI Agent** (Antigravity, Claude) và vẫn hỗ trợ đầy đủ **AI Chat** (Gemini, ChatGPT Web).
@@ -122,3 +156,37 @@ Documents/CAedit_Data/
 - `Workspace/`: Mẫu gốc (`Style_Profiles/`, `CapCut_Templates/`, `Shared_Assets/Fonts/`, `Shared_Assets/LUTS/`).
 - `.agents/skills/caedit-director/`: Sổ tay Đạo diễn cho AI Agent.
 - `.github/workflows/build-windows.yml`: CI tự động đóng gói file `CAedit-v2.1.0-Windows-Setup.exe`.
+
+### So sánh nhanh: CAedit với CapCut AutoCut và các công cụ AI Web
+
+| Tiêu chí | CAedit v2.1 | CapCut AutoCut | Công cụ AI Web (Gling, Descript...) |
+| :--- | :--- | :--- | :--- |
+| **Bảo mật video gốc** | 100% Local AI (không upload file gốc) | Dựa trên mẫu có sẵn | Phải upload toàn bộ footage lên mạng |
+| **Ghép B-Roll, đa góc máy, âm thanh rời** | Local AI nhận diện cảnh + AI Cloud dựng kịch bản | Khớp mẫu cơ bản | Hạn chế đồng bộ đa góc máy và CapCut |
+| **Chỉnh sửa hậu kỳ** | Xuất thẳng file dự án CapCut Desktop | Khó tùy biến sâu theo mẫu | Phải xuất lại video hoặc qua XML trung gian |
+| **Khôi phục màu DeLog (.cube)** | Tự động nhận diện, hỗ trợ mọi hệ màu LOG | Chỉnh thủ công | Chỉnh thủ công / Không hỗ trợ |
+| **Chi phí** | Miễn phí 100%, mã nguồn mở (MIT) | Miễn phí / CapCut Pro | Trả phí theo tháng hoặc giới hạn token |
+
+### Câu hỏi thường gặp (FAQ)
+
+#### 1. CAedit khác gì so với tính năng AutoCut của CapCut hay các công cụ AI web (như Gling, Descript)?
+CAedit sử dụng **AI Local** để nhận diện và phân loại cảnh ngay trên máy, giúp hệ thống ghép B-Roll vào A-Roll chính xác hơn rất nhiều. Nhờ kết hợp thêm với **AI Cloud**, CAedit đủ thông minh để xử lý các yêu cầu phức tạp như đồng bộ nhiều góc máy hay các tệp âm thanh thu ngoài, điều mà các trình edit tự động thông thường hay hiểu sai hoặc gây lỗi. Dự án tạo xong được xuất thẳng ra **CapCut Desktop** nên bạn rất dễ chỉnh lại các chi tiết nhỏ mà không tốn thêm token hay mất thời gian chờ đợi.
+
+#### 2. CAedit có miễn phí không? Dùng với AI Agent hoặc AI Chat có tốn phí API không?
+**CAedit hoàn toàn miễn phí và là mã nguồn mở (MIT License)**, bạn có thể thoải mái tải mã nguồn gốc về sử dụng hoặc tiếp tục phát triển. Khi dùng với AI Agent hoặc AI Chat, bạn chỉ cần có tài khoản là dùng được ngay. Nếu dùng các gói trả phí với model thông minh hơn thì độ chính xác và khả năng sáng tạo sẽ cao hơn. Hiện tại CAedit đề xuất dùng mô hình **Hydrogen High** (cho AI Agent) hoặc **Neon Medium** (cho AI Chat).
+
+#### 3. Video gốc có bị tải lên mạng không?
+**Không.** Video gốc hoàn toàn không bị upload lên mạng vì toàn bộ quá trình phân tích chạy nội bộ trên máy tính của bạn. AI Cloud chỉ nhận các phân cảnh hình ảnh cắt từ video (để quyết định vị trí đặt chữ) và tệp JSON mô tả nội dung video.
+
+#### 4. Cấu hình máy tối thiểu là gì? Máy Windows không có card rời hoặc dùng chip Snapdragon ARM64 chạy được không?
+- **RAM tối thiểu:** 16GB (khuyên dùng **32GB RAM** để chạy mượt nhất).
+- **Máy Windows không có card rời hoặc chip Snapdragon ARM64:** Vẫn chạy được bình thường, tuy nhiên thời gian xử lý sẽ lâu hơn. Do ban đầu CAedit được viết cho macOS tận dụng bộ nhớ thống nhất (Unified Memory) để chạy các model lớn nên phần tối ưu RAM cho Windows sẽ tiếp tục được cải thiện trong các bản cập nhật tới.
+
+#### 5. CAedit tương thích với bản CapCut nào? Có cần tài khoản CapCut Pro không?
+CAedit tương thích với phiên bản **CapCut Desktop mới nhất**. Nếu gặp lỗi khi CapCut cập nhật, bạn có thể nhắn cho tác giả hoặc nhờ AI sửa trực tiếp (các lỗi này thường khắc phục rất nhanh). Xuất dự án sang CapCut **không cần tài khoản Pro** vẫn mở được bình thường, nhưng khuyến khích dùng CapCut Pro để mở khóa toàn bộ hiệu ứng gốc của CapCut. Lưu ý rằng gói Pro là của CapCut, còn **CAedit hiện không có bản trả phí**.
+
+#### 6. Tính năng DeLog hỗ trợ những hệ màu nào?
+Tính năng DeLog hỗ trợ **mọi hệ màu LOG** (Sony S-Log3, Apple Log, DJI D-Log M...), bạn chỉ cần tự thêm các tệp LUT `.cube` của mình vào phần mềm là sử dụng được ngay.
+
+#### 7. Người không rành kỹ thuật hoặc chưa dùng AI Agent bao giờ có dùng được không?
+**Có.** CAedit hỗ trợ đầy đủ **AI Chat** bản web thông thường (như Gemini, ChatGPT). Bạn chỉ cần kéo thả khung ảnh thu nhỏ và dán toàn bộ prompt do phần mềm soạn sẵn vào khung chat là hệ thống sẽ hoạt động.
