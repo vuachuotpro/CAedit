@@ -1248,8 +1248,8 @@ struct ContentView: View {
                         Image(systemName: "photo.on.rectangle.angled")
                             .font(.system(size: 11.5))
                         Text(vm.contactSheetURLs.count > 1
-                             ? vm.t("Mở \(vm.contactSheetURLs.count) ảnh Contact Sheet (kéo vào Gemini)", "Open \(vm.contactSheetURLs.count) Contact Sheets (drop into AI Chat)")
-                             : vm.t("Mở ảnh Contact Sheet (kéo vào Gemini để né mặt chuẩn)", "Open Contact Sheet (drop into AI Chat for safe text zones)"))
+                             ? vm.t("Mở \(vm.contactSheetURLs.count) ảnh Contact Sheet (kéo vào AI Chat)", "Open \(vm.contactSheetURLs.count) Contact Sheets (drop into AI Chat)")
+                             : vm.t("Mở ảnh Contact Sheet (kéo vào AI Chat)", "Open Contact Sheet (drop into AI Chat)"))
                             .font(.system(size: 11.5, weight: .medium))
                             .lineLimit(1)
                     }
