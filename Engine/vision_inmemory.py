@@ -104,27 +104,27 @@ import atexit as _atexit
 _atexit.register(_stop_win_llama_server)
 
 
-def _ensure_win_llama_server_bin() -> Optional[Path]:
-    """Locate or download standalone llama-server.exe into Documents/CAedit_Data/Models.nosync/llama_bin/."""
-    from platform_compat import get_models_dir, is_arm64_host
+def _ensure_win_llama_server_bin(variant: str = "cpu-x64") -> Optional[Path]:
+    """
+    Locate or download standalone llama-server.exe for a given variant:
+      - 'cpu-arm64'  : Native ARM64 CPU (Snapdragon Oryon, zero Vulkan DLL dependency!)
+      - 'vulkan-x64' : x64 Vulkan GPU (NVIDIA / AMD / Intel)
+      - 'cpu-x64'    : Universal x64 CPU fallback (guaranteed compatible with bundled vc_redist.x64)
+    """
+    from platform_compat import get_models_dir
     import urllib.request
     import zipfile
 
-    arch_tag = "arm64" if is_arm64_host() else "x64"
-    bin_dir = get_models_dir() / f"llama_bin_{arch_tag}"
-    exe_path = bin_dir / "llama-server.exe"
-    if exe_path.is_file():
-        return exe_path
-
-    # Search inside subdirs in case zip extracted nested
+    safe_var = variant.replace("/", "_")
+    bin_dir = get_models_dir() / f"llama_bin_{safe_var}"
     if bin_dir.is_dir():
         found = next(bin_dir.rglob("llama-server.exe"), None)
         if found and found.is_file():
             return found
 
     bin_dir.mkdir(parents=True, exist_ok=True)
-    print(f"[PHASE] 2/2 Đang tải engine VLM Windows ({arch_tag} Vulkan)...", flush=True)
-    print(f"[Vision] Downloading llama.cpp Windows {arch_tag} Vulkan runtime (first-time setup)...", flush=True)
+    print(f"[PHASE] 2/2 Đang tải engine VLM Windows ({variant})...", flush=True)
+    print(f"[Vision] Downloading llama.cpp Windows {variant} runtime (first-time setup)...", flush=True)
     try:
         req = urllib.request.Request(
             "https://api.github.com/repos/ggml-org/llama.cpp/releases?per_page=8",
@@ -134,8 +134,7 @@ def _ensure_win_llama_server_bin() -> Optional[Path]:
             releases = json.loads(resp.read().decode("utf-8"))
 
         dl_url = ""
-        target_pat = f"win-vulkan-{arch_tag}.zip"
-        fallback_pat = f"win-cpu-{arch_tag}.zip"
+        target_pat = f"win-{variant}.zip"
         for rel in releases:
             for asset in rel.get("assets") or []:
                 aname = str(asset.get("name") or "").lower()
@@ -145,15 +144,7 @@ def _ensure_win_llama_server_bin() -> Optional[Path]:
             if dl_url:
                 break
         if not dl_url:
-            for rel in releases:
-                for asset in rel.get("assets") or []:
-                    aname = str(asset.get("name") or "").lower()
-                    if aname.endswith(fallback_pat):
-                        dl_url = str(asset.get("browser_download_url") or "")
-                        break
-                if dl_url:
-                    break
-        if not dl_url:
+            print(f"[WARN] Could not find llama.cpp asset matching *{target_pat}", flush=True)
             return None
 
         zip_tmp = bin_dir / "llama_runtime.zip"
@@ -164,7 +155,7 @@ def _ensure_win_llama_server_bin() -> Optional[Path]:
         found = next(bin_dir.rglob("llama-server.exe"), None)
         return found if (found and found.is_file()) else None
     except Exception as exc:
-        print(f"[WARN] Could not download Windows llama-server runtime: {exc}", flush=True)
+        print(f"[WARN] Could not download Windows llama-server ({variant}): {exc}", flush=True)
         return None
 
 
@@ -203,9 +194,14 @@ def _ensure_win_vlm_gguf() -> Optional[Tuple[Path, Path]]:
 
 
 def _ensure_win_llama_server_running(force_cpu: bool = False) -> int:
-    """Start local llama-server.exe (native ARM64 CPU on Snapdragon to avoid Adreno Vulkan hang; Vulkan GPU + auto CPU fallback on x64)."""
+    """
+    Start local llama-server.exe with resilient automatic fallback:
+      - Snapdragon ARM64: tries pure CPU ARM64 first -> falls back to pure CPU x64 (uses bundled vc_redist.x64).
+      - Intel / AMD / NVIDIA x64: tries Vulkan x64 (-ngl 99) -> CPU x64 (-ngl 0).
+    Captures stderr to Documents/CAedit_Data/Cache/win_vlm_server.log so errors are never silent.
+    """
     global _win_llama_proc, _win_llama_port, _win_llama_ngl, _win_llama_force_cpu, _win_llama_failed
-    from platform_compat import is_arm64_host
+    from platform_compat import get_caedit_data_root, is_arm64_host
     import socket
     import time
     import urllib.request
@@ -217,32 +213,36 @@ def _ensure_win_llama_server_running(force_cpu: bool = False) -> int:
     if _win_llama_proc is not None and _win_llama_proc.poll() is None and _win_llama_port > 0:
         return _win_llama_port
 
-    exe_path = _ensure_win_llama_server_bin()
     ggufs = _ensure_win_vlm_gguf()
-    if not exe_path or not ggufs:
+    if not ggufs:
         _win_llama_failed = True
         return 0
 
     model_path, mmproj_path = ggufs
     n_threads = max(4, (os.cpu_count() or 8) - 2)
     creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    log_file = get_caedit_data_root() / "Cache" / "win_vlm_server.log"
+    log_file.parent.mkdir(parents=True, exist_ok=True)
 
     def _pick_port() -> int:
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
             s.bind(("127.0.0.1", 0))
             return int(s.getsockname()[1])
 
-    # Qualcomm Adreno Windows Vulkan drivers frequently hang at 100% GPU during multimodal mmproj attention.
-    # Native ARM64 multi-core CPU (-ngl 0) on Snapdragon Oryon is rock-solid and fast!
-    allow_arm_vulkan = os.environ.get("CAEDIT_WIN_VLM_VULKAN", "").strip() == "1"
-    if _win_llama_force_cpu or (is_arm64_host() and not allow_arm_vulkan):
-        ngl_candidates = (0,)
+    if is_arm64_host():
+        # Pure CPU-only zips (zero Vulkan DLL dependency!) -> arm64 native first, x64 guaranteed fallback
+        launch_plan = [("cpu-arm64", 0), ("cpu-x64", 0)]
+    elif _win_llama_force_cpu:
+        launch_plan = [("cpu-x64", 0)]
     else:
-        ngl_candidates = (99, 0)
+        launch_plan = [("vulkan-x64", 99), ("cpu-x64", 0)]
 
-    for ngl in ngl_candidates:
+    for variant, ngl in launch_plan:
+        exe_path = _ensure_win_llama_server_bin(variant)
+        if not exe_path:
+            continue
         port = _pick_port()
-        mode_lbl = "Vulkan GPU" if ngl > 0 else f"Native CPU ({n_threads} threads)"
+        mode_lbl = f"{variant} GPU" if ngl > 0 else f"{variant} ({n_threads} threads)"
         print(f"[Vision] Starting Windows Local VLM ({model_path.name} · {mode_lbl})...", flush=True)
         cmd = [
             str(exe_path),
@@ -253,18 +253,18 @@ def _ensure_win_llama_server_running(force_cpu: bool = False) -> int:
             "-c", "2048",
             "-t", str(n_threads),
             "-ngl", str(ngl),
-            "--log-disable",
         ]
         try:
+            lf = open(log_file, "wb")
             proc = subprocess.Popen(
                 cmd,
                 cwd=str(exe_path.parent),
                 stdin=subprocess.DEVNULL,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
+                stdout=lf,
+                stderr=lf,
                 creationflags=creationflags,
             )
-            deadline = time.monotonic() + 50.0
+            deadline = time.monotonic() + 55.0
             ready = False
             while time.monotonic() < deadline:
                 if proc.poll() is not None:
@@ -282,10 +282,18 @@ def _ensure_win_llama_server_running(force_cpu: bool = False) -> int:
                 _win_llama_ngl = ngl
                 print(f"[Vision] Windows Local VLM ready ({mode_lbl}, port={port})!", flush=True)
                 return port
+            rc = proc.poll()
             try:
                 proc.kill()
             except Exception:
                 pass
+            try:
+                lf.close()
+                tail = log_file.read_text(encoding="utf-8", errors="replace").strip().splitlines()[-3:]
+                tail_str = " | ".join(tail)
+            except Exception:
+                tail_str = ""
+            print(f"[WARN] llama-server ({mode_lbl}) exited rc={rc}: {tail_str}", flush=True)
         except Exception as exc:
             print(f"[WARN] llama-server start failed ({mode_lbl}): {exc}", flush=True)
 
