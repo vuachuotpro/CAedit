@@ -659,7 +659,7 @@
         needFolderToast: 'Vui lòng chọn thư mục footage trước!', stoppedToast: 'Đã dừng tiến trình',
         copiedAgent: 'Đã copy Lệnh AI Agent!', copiedChat: 'Đã copy Yêu Cầu Đạo Diễn!',
         exportingToast: 'Đang xuất dự án sang CapCut...', readyLog: 'Sẵn sàng xử lý',
-        logShow: 'Log ▴', logHide: 'Ẩn ▾',
+        logShow: 'Log ▴', logHide: 'Ẩn ▾', openBtn: 'Mở', noDrafts: 'Chưa tìm thấy dự án CapCut nào.',
       },
       en: {
         tabPacks: 'Themes', tabSetup: 'Setup & AI',
@@ -685,7 +685,7 @@
         needFolderToast: 'Please select a footage folder first!', stoppedToast: 'Process stopped',
         copiedAgent: 'Copied AI Agent Prompt!', copiedChat: 'Copied Director Prompt!',
         exportingToast: 'Exporting project to CapCut...', readyLog: 'Ready',
-        logShow: 'Log ▴', logHide: 'Hide ▾',
+        logShow: 'Log ▴', logHide: 'Hide ▾', openBtn: 'Open', noDrafts: 'No CapCut projects found yet.',
       }
     };
 
@@ -942,10 +942,10 @@
         ? s.drafts.map(d => `
             <div style="display:flex;justify-content:space-between;align-items:center;padding:9px 12px;border-radius:10px;background:rgba(255,255,255,0.04);border:1px solid var(--border-soft)">
               <div><div style="font-size:13px;font-weight:700">${d.name}</div><div style="font-size:10.5px;color:var(--muted)">${d.mtime}</div></div>
-              <button class="side-pill-btn" onclick="openAnyPath('${d.path.replace(/\\/g, '\\\\')}')">Open</button>
+              <button class="side-pill-btn" onclick="openAnyPath('${d.path.replace(/\\/g, '\\\\')}')">${tr('openBtn')}</button>
             </div>
           `).join('')
-        : '<div style="font-size:12px;color:var(--muted)">No CapCut projects found yet.</div>';
+        : `<div style="font-size:12px;color:var(--muted)">${tr('noDrafts')}</div>`;
 
       updateLogs(s.logs || []);
       renderRightCenter();

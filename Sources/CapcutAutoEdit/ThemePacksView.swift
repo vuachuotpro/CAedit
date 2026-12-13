@@ -50,7 +50,7 @@ struct ThemePacksView: View {
                         .font(.system(size: 11.5, weight: .medium))
                         .foregroundColor(.white)
                     Spacer()
-                    Button("Đóng") { store.errorText = nil }
+                    Button(vm.t("Đóng", "Close")) { store.errorText = nil }
                         .buttonStyle(.plain)
                         .font(.system(size: 11, weight: .semibold))
                         .foregroundColor(.white.opacity(0.7))
@@ -90,17 +90,17 @@ struct ThemePacksView: View {
         HStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 8) {
-                    Text("Bộ Chủ Đề Đồng Bộ")
+                    Text(vm.t("Bộ Chủ Đề Đồng Bộ", "Unified Theme Packs"))
                         .font(.system(size: 14, weight: .bold, design: .rounded))
                         .foregroundColor(.white)
-                    Text("\(store.packs.count) bộ")
+                    Text("\(store.packs.count) \(vm.t("bộ", "packs"))")
                         .font(.system(size: 10.5, weight: .bold, design: .monospaced))
                         .foregroundColor(.white.opacity(0.65))
                         .padding(.horizontal, 7)
                         .padding(.vertical, 2)
                         .background(Capsule().fill(Color.white.opacity(0.10)))
                 }
-                Text("Mỗi bộ gồm trọn gói 7 tầng Text + Hiệu ứng + Chuyển cảnh + Âm thanh đồng bộ toàn video.")
+                Text(vm.t("Mỗi bộ gồm trọn gói Text + Hiệu ứng + Chuyển cảnh + Âm thanh đồng bộ toàn video.", "Each pack bundles coordinated Text, Effects, Transitions, and SFX across the video."))
                     .font(.system(size: 11))
                     .foregroundColor(.white.opacity(0.56))
             }
@@ -109,7 +109,7 @@ struct ThemePacksView: View {
 
             // Filter pills
             HStack(spacing: 3) {
-                ForEach([("all", "Tất cả"), ("review", "Review"), ("recap", "Recap"), ("vlog", "Vlog")], id: \.0) { key, label in
+                ForEach([("all", vm.t("Tất cả", "All")), ("review", "Review"), ("recap", "Recap"), ("vlog", "Vlog")], id: \.0) { key, label in
                     let sel = filterMode == key
                     Button {
                         filterMode = key
@@ -136,7 +136,7 @@ struct ThemePacksView: View {
                 HStack(spacing: 5) {
                     Image(systemName: "sparkles")
                         .font(.system(size: 10.5, weight: .bold))
-                    Text("Tự động theo Sub")
+                    Text(vm.t("Tự động theo Sub", "Auto by Sub"))
                         .font(.system(size: 11.5, weight: .bold))
                 }
                 .foregroundColor(isAuto ? .black : .white.opacity(0.85))
@@ -146,7 +146,7 @@ struct ThemePacksView: View {
                 .overlay(Capsule().strokeBorder(Color.white.opacity(isAuto ? 0 : 0.22), lineWidth: 0.9))
             }
             .buttonStyle(.plain)
-            .help("Khi bật, CAedit tự đọc file sub (SRT) và mood video để chọn Bộ Chủ Đề phù hợp nhất")
+            .help(vm.t("Khi bật, CAedit tự đọc file sub (SRT) và mood video để chọn Bộ Chủ Đề phù hợp nhất", "Automatically selects the best Theme Pack based on transcript & video mood"))
 
             // Primary Action: Learn New Theme Pack from Reference Video
             Button {
@@ -157,7 +157,7 @@ struct ThemePacksView: View {
                 HStack(spacing: 5) {
                     Image(systemName: showLearnSheet ? "xmark" : "plus.circle.fill")
                         .font(.system(size: 11.5, weight: .bold))
-                    Text(showLearnSheet ? "Đóng bảng học" : "Học từ Video mẫu")
+                    Text(showLearnSheet ? vm.t("Đóng bảng học", "Close Panel") : vm.t("Học từ Video mẫu", "Learn from Video"))
                         .font(.system(size: 11.5, weight: .bold))
                 }
                 .foregroundColor(.black)
@@ -180,7 +180,7 @@ struct ThemePacksView: View {
                     Image(systemName: "film.stack")
                         .font(.system(size: 12, weight: .bold))
                         .foregroundColor(.white)
-                    Text("Học Bộ Chủ Đề mới từ Video mẫu (qua AI Cloud)")
+                    Text(vm.t("Học Bộ Chủ Đề mới từ Video mẫu (qua AI Cloud)", "Learn New Theme Pack from Reference Video (via AI Cloud)"))
                         .font(.system(size: 12.5, weight: .bold))
                         .foregroundColor(.white)
                 }
@@ -196,7 +196,7 @@ struct ThemePacksView: View {
             HStack(alignment: .top, spacing: 12) {
                 // Step 1: Pick Reference Video & Preview Extracted 4x4 Sheet
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("BƯỚC 1 · CHỌN VIDEO MẪU")
+                    Text(vm.t("BƯỚC 1 · CHỌN VIDEO MẪU", "STEP 1 · REFERENCE VIDEO"))
                         .font(.system(size: 10, weight: .bold, design: .monospaced))
                         .foregroundColor(.white.opacity(0.58))
 
@@ -206,7 +206,7 @@ struct ThemePacksView: View {
                         HStack(spacing: 6) {
                             Image(systemName: store.isExtractingRef ? "hourglass" : "video.badge.plus")
                                 .font(.system(size: 12, weight: .semibold))
-                            Text(store.refVideoName.isEmpty ? "Chọn file video (.mp4 / .mov)" : store.refVideoName)
+                            Text(store.refVideoName.isEmpty ? vm.t("Chọn file video (.mp4 / .mov)", "Select video (.mp4 / .mov)") : store.refVideoName)
                                 .font(.system(size: 11.5, weight: .semibold))
                                 .lineLimit(1)
                             Spacer()
@@ -230,10 +230,10 @@ struct ThemePacksView: View {
                                 .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Color.white.opacity(0.25), lineWidth: 0.8))
 
                             VStack(alignment: .leading, spacing: 4) {
-                                Text("Đã trích 16 khung hình")
+                                Text(vm.t("Đã trích 16 khung hình", "Extracted 16 frames"))
                                     .font(.system(size: 11, weight: .semibold))
                                     .foregroundColor(.white)
-                                Button("Mở ảnh trong Finder") {
+                                Button(vm.t("Mở ảnh trong Finder", "Reveal in Finder")) {
                                     store.revealRefSheetInFinder()
                                 }
                                 .buttonStyle(.plain)
@@ -245,7 +245,7 @@ struct ThemePacksView: View {
                             }
                         }
                     } else {
-                        Text("Có thể bỏ qua Bước 1 nếu bạn muốn gửi thẳng link YouTube lên AI Cloud kèm Prompt ở Bước 2.")
+                        Text(vm.t("Có thể bỏ qua Bước 1 nếu bạn muốn gửi thẳng link YouTube lên AI Cloud kèm Prompt ở Bước 2.", "Optional: skip Step 1 if you send a video link directly with the Prompt in Step 2."))
                             .font(.system(size: 10.5))
                             .foregroundColor(.white.opacity(0.48))
                             .fixedSize(horizontal: false, vertical: true)
@@ -257,7 +257,7 @@ struct ThemePacksView: View {
 
                 // Step 2: Copy Deep-Learning Prompt
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("BƯỚC 2 · COPY LÊN AI CLOUD")
+                    Text(vm.t("BƯỚC 2 · COPY LÊN AI CLOUD", "STEP 2 · COPY PROMPT"))
                         .font(.system(size: 10, weight: .bold, design: .monospaced))
                         .foregroundColor(.white.opacity(0.58))
 
@@ -267,7 +267,7 @@ struct ThemePacksView: View {
                         HStack(spacing: 6) {
                             Image(systemName: "doc.on.doc.fill")
                                 .font(.system(size: 11.5, weight: .bold))
-                            Text("Copy Prompt Học Sâu")
+                            Text(vm.t("Copy Prompt Học Sâu", "Copy Deep-Learn Prompt"))
                                 .font(.system(size: 11.5, weight: .bold))
                         }
                         .foregroundColor(.black)
@@ -277,7 +277,7 @@ struct ThemePacksView: View {
                     }
                     .buttonStyle(.plain)
 
-                    Text("Dán Prompt + ảnh 16 khung hình (hoặc link video) vào Gemini / Claude để AI trích xuất đủ 7 tầng Text, Font, Animation, Transition & SFX.")
+                    Text(vm.t("Dán Prompt + ảnh 16 khung hình (hoặc link video) vào Gemini / Claude để AI trích xuất đủ Text, Font, Animation, Transition & SFX.", "Paste Prompt + 16-frame sheet (or video link) into Gemini / Claude to extract Text, Font, Animation, Transitions & SFX."))
                         .font(.system(size: 10.5))
                         .foregroundColor(.white.opacity(0.55))
                         .fixedSize(horizontal: false, vertical: true)
@@ -289,11 +289,11 @@ struct ThemePacksView: View {
                 // Step 3: Paste JSON -> Name -> Save Pack
                 VStack(alignment: .leading, spacing: 7) {
                     HStack {
-                        Text("BƯỚC 3 · DÁN JSON & ĐẶT TÊN LƯU TRỮ")
+                        Text(vm.t("BƯỚC 3 · DÁN JSON & ĐẶT TÊN LƯU TRỮ", "STEP 3 · PASTE JSON & SAVE"))
                             .font(.system(size: 10, weight: .bold, design: .monospaced))
                             .foregroundColor(.white.opacity(0.58))
                         Spacer()
-                        Button("Dán nhanh") {
+                        Button(vm.t("Dán nhanh", "Quick Paste")) {
                             if let s = NSPasteboard.general.string(forType: .string) {
                                 store.learnedJSONInput = s
                             }
@@ -312,7 +312,7 @@ struct ThemePacksView: View {
                         .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.white.opacity(0.20), lineWidth: 0.8))
 
                     HStack(spacing: 8) {
-                        TextField("Tên Bộ Chủ Đề (VD: Review Công nghệ 2)", text: $store.newPackName)
+                        TextField(vm.t("Tên Bộ Chủ Đề...", "Theme Pack name..."), text: $store.newPackName)
                             .textFieldStyle(.plain)
                             .font(.system(size: 11.5, weight: .semibold))
                             .padding(.horizontal, 9)
@@ -348,7 +348,7 @@ struct ThemePacksView: View {
                                 }
                             }
                         } label: {
-                            Text("Lưu Bộ")
+                            Text(vm.t("Lưu Bộ", "Save Pack"))
                                 .font(.system(size: 11.5, weight: .bold))
                                 .foregroundColor(.black)
                                 .padding(.horizontal, 14)
@@ -401,18 +401,18 @@ struct ThemePacksView: View {
                     let hookSpec = pack.text_roles["hook_title"]
                     let isUpper = hookSpec?.uppercase ?? true
                     let tracking = CGFloat((hookSpec?.letter_spacing ?? 0.06) * 24.0)
-                    Text(isUpper ? "TIÊU ĐỀ CHÍNH" : "Tiêu đề chính")
+                    Text(isUpper ? vm.t("TIÊU ĐỀ CHÍNH", "MAIN HEADLINE") : vm.t("Tiêu đề chính", "Main Headline"))
                         .font(.system(size: 16, weight: .heavy, design: .default))
                         .tracking(min(4.0, tracking))
                         .foregroundColor(primCol)
 
                     HStack(spacing: 6) {
-                        Text("2.990.000đ")
+                        Text(vm.t("2.990.000đ", "$99.00"))
                             .font(.system(size: 11.5, weight: .bold))
                             .foregroundColor(accCol)
                         Text("·")
                             .foregroundColor(secCol.opacity(0.6))
-                        Text("Nhãn bổ trợ im lặng")
+                        Text(vm.t("Nhãn bổ trợ im lặng", "Silent subtitle label"))
                             .font(.system(size: 10.5, weight: .medium))
                             .foregroundColor(secCol)
                     }
@@ -423,14 +423,14 @@ struct ThemePacksView: View {
                 VStack {
                     HStack {
                         if isSelectedForProject {
-                            Text("ĐANG CHỌN")
+                            Text(vm.t("ĐANG CHỌN", "ACTIVE"))
                                 .font(.system(size: 9, weight: .black, design: .monospaced))
                                 .foregroundColor(.black)
                                 .padding(.horizontal, 7)
                                 .padding(.vertical, 3)
                                 .background(Capsule().fill(Color.white))
                         } else if !pack.builtin {
-                            Text("TỰ HỌC")
+                            Text(vm.t("TỰ HỌC", "CUSTOM"))
                                 .font(.system(size: 9, weight: .bold, design: .monospaced))
                                 .foregroundColor(.white.opacity(0.85))
                                 .padding(.horizontal, 7)
@@ -489,7 +489,7 @@ struct ThemePacksView: View {
                     vm.selectedThemePackId = isSelectedForProject ? "auto" : pack.id
                     inspectedPackId = pack.id
                 } label: {
-                    Text(isSelectedForProject ? "Đang dùng (Bấm để về Tự động)" : "Chọn bộ này")
+                    Text(isSelectedForProject ? vm.t("Đang dùng (Bấm để về Tự động)", "Active (Click for Auto)") : vm.t("Chọn bộ này", "Select Pack"))
                         .font(.system(size: 11, weight: .bold))
                         .foregroundColor(isSelectedForProject ? .black : .white)
                         .frame(maxWidth: .infinity)
@@ -513,7 +513,7 @@ struct ThemePacksView: View {
                             .background(RoundedRectangle(cornerRadius: 8).fill(Color.white.opacity(0.08)))
                     }
                     .buttonStyle(.plain)
-                    .help("Xóa bộ chủ đề này")
+                    .help(vm.t("Xóa bộ chủ đề này", "Delete this theme pack"))
                 }
             }
         }
@@ -543,13 +543,13 @@ struct ThemePacksView: View {
                 // Header + Rename
                 HStack(spacing: 8) {
                     if isEditingName {
-                        TextField("Tên bộ chủ đề", text: $renameDraft)
+                        TextField(vm.t("Tên bộ chủ đề", "Theme Pack name"), text: $renameDraft)
                             .textFieldStyle(.plain)
                             .font(.system(size: 13.5, weight: .bold))
                             .padding(.horizontal, 8)
                             .padding(.vertical, 5)
                             .background(RoundedRectangle(cornerRadius: 7).fill(Color.white.opacity(0.10)))
-                        Button("Lưu") {
+                        Button(vm.t("Lưu", "Save")) {
                             store.updatePackName(pack, newName: renameDraft)
                             isEditingName = false
                         }
@@ -575,7 +575,7 @@ struct ThemePacksView: View {
                                 .background(Circle().fill(Color.white.opacity(0.10)))
                         }
                         .buttonStyle(.plain)
-                        .help("Đổi tên bộ chủ đề")
+                        .help(vm.t("Đổi tên bộ chủ đề", "Rename theme pack"))
                     }
                 }
 
@@ -589,18 +589,18 @@ struct ThemePacksView: View {
                 Divider().background(Color.white.opacity(0.14))
 
                 // 7-Tier Text + Sound Breakdown
-                Text("7 TẦNG TEXT & ÂM THANH ĐỒNG BỘ")
+                Text(vm.t("CÁC TẦNG TEXT & ÂM THANH ĐỒNG BỘ", "TEXT ROLES & SYNCED AUDIO"))
                     .font(.system(size: 10, weight: .bold, design: .monospaced))
                     .foregroundColor(.white.opacity(0.55))
 
                 let roleOrder: [(String, String)] = [
-                    ("hook_title", "1. Tiêu đề chính (Hook)"),
-                    ("chapter_title", "2. Chuyển chương"),
-                    ("spec_callout", "3. Thông số / Tính năng"),
-                    ("price_highlight", "4. Giá bán / Con số"),
-                    ("lower_third", "5. Chữ phụ / Nhãn test"),
-                    ("emphasis_caption", "6. Nhận xét cảm xúc"),
-                    ("cta_badge", "7. Chốt / CTA"),
+                    ("hook_title", vm.t("1. Tiêu đề chính (Hook)", "1. Main Headline (Hook)")),
+                    ("chapter_title", vm.t("2. Chuyển chương", "2. Chapter Title")),
+                    ("spec_callout", vm.t("3. Thông số / Tính năng", "3. Spec / Feature Callout")),
+                    ("price_highlight", vm.t("4. Giá bán / Con số", "4. Price / Metric Highlight")),
+                    ("lower_third", vm.t("5. Chữ phụ / Nhãn test", "5. Lower Third / Label")),
+                    ("emphasis_caption", vm.t("6. Nhận xét cảm xúc", "6. Emphasis Caption")),
+                    ("cta_badge", vm.t("7. Chốt / CTA", "7. Closing / CTA Badge")),
                 ]
 
                 VStack(spacing: 6) {
@@ -609,8 +609,10 @@ struct ThemePacksView: View {
                             let swCol = colorFromHex(spec.text_color ?? "#FFFFFF")
                             let fontOrAsset = (spec.render_mode == "asset_or_native" && !(spec.asset_name ?? "").isEmpty)
                                 ? (spec.asset_name ?? "")
-                                : (spec.font_name ?? "Montserrat-Bold")
-                            let sfxLabel = (spec.sfx_type == nil || spec.sfx_type?.isEmpty == true) ? "Im lặng" : (spec.sfx_type ?? "")
+                                : (spec.font_name ?? "Oswald-Bold")
+                            let silentLbl = vm.t("Im lặng", "Silent")
+                            let isSilent = (spec.sfx_type == nil || spec.sfx_type?.isEmpty == true)
+                            let sfxLabel = isSilent ? silentLbl : (spec.sfx_type ?? "")
                             VStack(alignment: .leading, spacing: 3) {
                                 HStack {
                                     Circle().fill(swCol).frame(width: 7, height: 7)
@@ -620,10 +622,10 @@ struct ThemePacksView: View {
                                     Spacer()
                                     Text(sfxLabel)
                                         .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
-                                        .foregroundColor(sfxLabel == "Im lặng" ? .white.opacity(0.42) : .white.opacity(0.85))
+                                        .foregroundColor(isSilent ? .white.opacity(0.42) : .white.opacity(0.85))
                                         .padding(.horizontal, 6)
                                         .padding(.vertical, 2)
-                                        .background(Capsule().fill(Color.white.opacity(sfxLabel == "Im lặng" ? 0.05 : 0.12)))
+                                        .background(Capsule().fill(Color.white.opacity(isSilent ? 0.05 : 0.12)))
                                 }
                                 Text("\(fontOrAsset) · \(spec.anim_in ?? "fade_smooth") · Y=\(String(format: "%+.2f", spec.y_land ?? 0))")
                                     .font(.system(size: 10, design: .monospaced))

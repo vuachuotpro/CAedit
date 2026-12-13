@@ -678,7 +678,7 @@ struct ContentView: View {
                 }
                 .buttonStyle(.plain)
                 .disabled(vm.isRunning)
-                .help("Chọn hoặc kéo thả dự án CapCut mẫu, dự án EROS đã sửa tay, hoặc video .mp4 mẫu để tự học")
+                .help(vm.t("Chọn hoặc kéo thả dự án CapCut mẫu, dự án EROS đã sửa tay, hoặc video .mp4 mẫu để tự học", "Select or drop a reference CapCut draft or .mp4 video to learn style"))
                 .onDrop(of: [.fileURL], isTargeted: $isLearnDropTargeted) { providers in
                     handleDrop(providers: providers) { urls in
                         vm.learnFromURLs(urls)
@@ -785,7 +785,7 @@ struct ContentView: View {
                         HStack(spacing: 4) {
                             Image(systemName: "film.stack")
                                 .font(.system(size: 10, weight: .semibold))
-                            Text((vm.selectedMode.hasSpeechTrack || info.aRollCount > 0) ? "\(info.bRollCount) B-Roll" : "\(info.aRollCount + info.bRollCount) cảnh quay")
+                            Text((vm.selectedMode.hasSpeechTrack || info.aRollCount > 0) ? "\(info.bRollCount) B-Roll" : "\(info.aRollCount + info.bRollCount) \(vm.t("cảnh quay", "clips"))")
                                 .font(.system(size: 11, weight: .semibold))
                         }
                         .padding(.horizontal, 8)
@@ -809,7 +809,7 @@ struct ContentView: View {
                         Spacer()
 
                         if vm.selectedMode.hasSpeechTrack {
-                            Text("B-Roll tự động ~\(info.autoDensityPct)%")
+                            Text("\(vm.t("B-Roll tự động", "Auto B-Roll")) ~\(info.autoDensityPct)%")
                                 .font(.system(size: 10.5, weight: .medium))
                                 .foregroundColor(.white.opacity(0.62))
                         }
@@ -820,7 +820,7 @@ struct ContentView: View {
                             Image(systemName: "sparkles")
                                 .font(.system(size: 9.5))
                                 .foregroundColor(styleAccent.opacity(0.9))
-                            Text("Tông tự động: \(info.autoVibeLabel)")
+                            Text("\(vm.t("Tông tự động", "Auto Vibe")): \(info.autoVibeLabel)")
                                 .font(.system(size: 10.5, weight: .medium))
                                 .foregroundColor(.white.opacity(0.68))
                                 .lineLimit(1)
@@ -942,7 +942,7 @@ struct ContentView: View {
             if vm.isRunning || (vm.progressTotal > 0 && !vm.currentPhaseLabel.isEmpty) {
                 VStack(alignment: .leading, spacing: 6) {
                     HStack {
-                        Text(vm.currentPhaseLabel.isEmpty ? "Đang xử lý..." : vm.currentPhaseLabel)
+                        Text(vm.currentPhaseLabel.isEmpty ? vm.t("Đang xử lý...", "Processing...") : vm.currentPhaseLabel)
                             .font(.system(size: 11.5, weight: .semibold))
                             .foregroundColor(.white)
                             .lineLimit(1)
@@ -998,7 +998,7 @@ struct ContentView: View {
                             .truncationMode(.tail)
                         Spacer()
                         HStack(spacing: 3) {
-                            Text(showConsoleLog ? "Ẩn" : "Log")
+                            Text(showConsoleLog ? vm.t("Ẩn", "Hide") : "Log")
                                 .font(.system(size: 10.5, weight: .medium))
                             Image(systemName: showConsoleLog ? "chevron.down" : "chevron.up")
                                 .font(.system(size: 9, weight: .semibold))
@@ -1138,7 +1138,7 @@ struct ContentView: View {
                         .foregroundColor(.white)
                 }
                 .buttonStyle(.plain)
-                .help("Dừng tiến trình")
+                .help(vm.t("Dừng tiến trình", "Stop process"))
             }
         }
     }
@@ -1248,8 +1248,8 @@ struct ContentView: View {
                         Image(systemName: "photo.on.rectangle.angled")
                             .font(.system(size: 11.5))
                         Text(vm.contactSheetURLs.count > 1
-                             ? "Mở \(vm.contactSheetURLs.count) ảnh Contact Sheet (kéo vào Gemini)"
-                             : "Mở ảnh Contact Sheet (kéo vào Gemini để né mặt chuẩn)")
+                             ? vm.t("Mở \(vm.contactSheetURLs.count) ảnh Contact Sheet (kéo vào Gemini)", "Open \(vm.contactSheetURLs.count) Contact Sheets (drop into AI Chat)")
+                             : vm.t("Mở ảnh Contact Sheet (kéo vào Gemini để né mặt chuẩn)", "Open Contact Sheet (drop into AI Chat for safe text zones)"))
                             .font(.system(size: 11.5, weight: .medium))
                             .lineLimit(1)
                     }
@@ -1416,9 +1416,9 @@ struct ContentView: View {
                         badgePill(s.aspectRatio, tint: styleAccent)
                         badgePill(formatDuration(s.totalDurationSec), tint: .white)
                         if s.motionCount > 0 {
-                            badgePill("✦ \(s.motionCount) đồ họa động", tint: Color.cyan)
+                            badgePill("✦ \(s.motionCount) \(vm.t("đồ họa động", "motion"))", tint: Color.cyan)
                         }
-                        badgePill("Đã sao lưu an toàn", tint: Color(red: 0.30, green: 0.90, blue: 0.56))
+                        badgePill(vm.t("Đã sao lưu an toàn", "Backup safe"), tint: Color(red: 0.30, green: 0.90, blue: 0.56))
                     }
                 }
                 Spacer()
@@ -1429,10 +1429,10 @@ struct ContentView: View {
 
             // 2x2 Glass Stat Grid
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
-                statTile(title: "Cảnh chính", value: "\(s.aRollCount)", icon: "film", color: styleAccent)
-                statTile(title: "B-Roll phủ", value: "\(s.bRollCount)", icon: "rectangle.stack", color: .cyan)
-                statTile(title: "Chữ & Hiệu ứng", value: "\(s.textCount)", icon: "textformat", color: .orange)
-                statTile(title: s.transitionCount > 0 ? "Chuyển cảnh" : "Âm thanh SFX", value: "\(s.transitionCount > 0 ? s.transitionCount : s.sfxCount)", icon: s.transitionCount > 0 ? "wand.and.rays" : "speaker.wave.2", color: .purple)
+                statTile(title: vm.t("Cảnh chính", "Main Clips"), value: "\(s.aRollCount)", icon: "film", color: styleAccent)
+                statTile(title: vm.t("B-Roll phủ", "B-Roll"), value: "\(s.bRollCount)", icon: "rectangle.stack", color: .cyan)
+                statTile(title: vm.t("Chữ & Hiệu ứng", "Text & FX"), value: "\(s.textCount)", icon: "textformat", color: .orange)
+                statTile(title: s.transitionCount > 0 ? vm.t("Chuyển cảnh", "Transitions") : vm.t("Âm thanh SFX", "SFX Audio"), value: "\(s.transitionCount > 0 ? s.transitionCount : s.sfxCount)", icon: s.transitionCount > 0 ? "wand.and.rays" : "speaker.wave.2", color: .purple)
             }
 
             // Minimal Visual Track Bar
@@ -1494,7 +1494,7 @@ struct ContentView: View {
                         .lineLimit(2)
                     Spacer()
                     Button(action: { vm.openCapCutApp() }) {
-                        Label("Mở CapCut", systemImage: "arrow.up.forward.app.fill")
+                        Label(vm.t("Mở CapCut", "Open CapCut"), systemImage: "arrow.up.forward.app.fill")
                             .font(.system(size: 10.5, weight: .semibold))
                             .foregroundColor(.black)
                             .padding(.horizontal, 9)
@@ -1515,7 +1515,7 @@ struct ContentView: View {
             // Compact Utility Row
             HStack(spacing: 10) {
                 Button(action: { vm.pasteFromClipboard() }) {
-                    Label("Dán bản mới", systemImage: "doc.on.clipboard")
+                    Label(vm.t("Dán bản mới", "Paste New"), systemImage: "doc.on.clipboard")
                         .font(.system(size: 11.5, weight: .medium))
                         .foregroundColor(.white.opacity(0.8))
                         .padding(.horizontal, 10)
@@ -1526,7 +1526,7 @@ struct ContentView: View {
 
                 if s.textCount > 0 {
                     Button(action: { showTextInspector.toggle() }) {
-                        Label(showTextInspector ? "Ẩn chữ" : "Sửa chữ (\(s.textCount))", systemImage: "pencil.line")
+                        Label(showTextInspector ? vm.t("Ẩn chữ", "Hide Text") : vm.t("Sửa chữ (\(s.textCount))", "Edit Text (\(s.textCount))"), systemImage: "pencil.line")
                             .font(.system(size: 11.5, weight: .medium))
                             .foregroundColor(showTextInspector ? .orange : .white.opacity(0.82))
                             .padding(.horizontal, 10)
@@ -1537,7 +1537,7 @@ struct ContentView: View {
                 }
 
                 Button(action: { showRawJSON = true }) {
-                    Label("Xem JSON", systemImage: "chevron.left.forwardslash.chevron.right")
+                    Label(vm.t("Xem JSON", "View JSON"), systemImage: "chevron.left.forwardslash.chevron.right")
                         .font(.system(size: 11.5, weight: .medium))
                         .foregroundColor(.white.opacity(0.65))
                         .padding(.horizontal, 10)
@@ -1556,7 +1556,7 @@ struct ContentView: View {
                         .background(Circle().fill(Color.red.opacity(0.12)))
                 }
                 .buttonStyle(.plain)
-                .help("Xóa kế hoạch hiện tại")
+                .help(vm.t("Xóa kế hoạch hiện tại", "Clear current script"))
             }
         }
         .padding(16)
@@ -1569,7 +1569,7 @@ struct ContentView: View {
         VStack(spacing: 8) {
             HStack(spacing: 8) {
                 Button(action: { vm.pasteFromClipboard() }) {
-                    Label("Dán JSON", systemImage: "doc.on.clipboard")
+                    Label(vm.t("Dán JSON", "Paste JSON"), systemImage: "doc.on.clipboard")
                         .font(.system(size: 11.5, weight: .medium))
                         .padding(.horizontal, 10)
                         .padding(.vertical, 5)
@@ -1580,7 +1580,7 @@ struct ContentView: View {
 
                 if vm.sanitizedJSON != nil {
                     Button(action: { showRawJSON = false }) {
-                        Label("Xem thẻ tóm tắt", systemImage: "rectangle.grid.2x2")
+                        Label(vm.t("Xem thẻ tóm tắt", "Summary"), systemImage: "rectangle.grid.2x2")
                             .font(.system(size: 11.5, weight: .semibold))
                             .padding(.horizontal, 10)
                             .padding(.vertical, 5)
@@ -1589,14 +1589,14 @@ struct ContentView: View {
                     }
                     .buttonStyle(.plain)
                 } else if !vm.aiResponseJSON.isEmpty {
-                    Text("Dữ liệu kịch bản chưa hợp lệ")
+                    Text(vm.t("Dữ liệu kịch bản chưa hợp lệ", "Invalid script JSON"))
                         .font(.system(size: 11, weight: .medium))
                         .foregroundColor(.orange)
                 }
 
                 Spacer()
 
-                Button("Xóa") {
+                Button(vm.t("Xóa", "Clear")) {
                     vm.aiResponseJSON = ""
                     showRawJSON = false
                 }
