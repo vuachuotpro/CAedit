@@ -253,9 +253,11 @@ class CAeditBridge:
         ffmpeg_dir = APP_ROOT / "bin"
         if ffmpeg_dir.is_dir():
             env["PATH"] = str(ffmpeg_dir) + os.pathsep + env.get("PATH", "")
-        # Safe CPU ISA for Snapdragon ARM64 running x64 emulation (avoids AVX2 crashes in ctranslate2/whisper)
+        # Safe CPU ISA ONLY when running x64 under Snapdragon Prism emulation (native ARM64 uses full NEON!)
         if IS_WIN and is_arm64_host():
-            env.setdefault("CT2_FORCE_CPU_ISA", "GENERIC")
+            import platform as _plat
+            if "arm" not in _plat.machine().lower() and "aarch64" not in _plat.machine().lower():
+                env.setdefault("CT2_FORCE_CPU_ISA", "GENERIC")
             env.setdefault("CAEDIT_WHISPER_COMPUTE", "int8")
         return env
 

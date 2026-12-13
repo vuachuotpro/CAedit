@@ -1,24 +1,27 @@
-# Build All-in-One Windows 1-Click Installer (CAedit-v<Ver>-Windows-Setup.exe)
-# Bundles: CAedit.exe (with CAedit.ico) + Embedded Python 3.11 + AI libs + FFmpeg + Oswald & iCiel Panton + WebView2/VC++ bootstrappers
+# Build All-in-One Windows 1-Click Installer (x64 or Native ARM64)
+# Bundles: CAedit.exe (with CAedit.ico) + Embedded Python + AI libs + FFmpeg + llama-server.exe + Oswald & iCiel Panton + WebView2/VC++ bootstrappers
 param(
-    [string]$Version = "2.1.1"
+    [string]$Version = "2.1.1",
+    [ValidateSet("x64", "arm64")]
+    [string]$Arch = "x64"
 )
 
 $ErrorActionPreference = "Stop"
 $VerClean = $Version.TrimStart("v")
+$IsArm64 = ($Arch -eq "arm64")
 $Root = Split-Path -Parent $PSScriptRoot
 Set-Location $Root
 
-$DistApp = Join-Path $Root "dist\CAedit-Windows-x64"
-$BuildTmp = Join-Path $Root "dist\_win_build_tmp"
+$DistApp = Join-Path $Root "dist\CAedit-Windows-$Arch"
+$BuildTmp = Join-Path $Root "dist\_win_build_tmp_$Arch"
 if (Test-Path $DistApp) { Remove-Item -Recurse -Force $DistApp }
 if (Test-Path $BuildTmp) { Remove-Item -Recurse -Force $BuildTmp }
 New-Item -ItemType Directory -Force -Path $DistApp, $BuildTmp | Out-Null
 
-Write-Host "[1/6] Installing PyInstaller + PyWebView + psutil for GUI wrapper..." -ForegroundColor Cyan
+Write-Host "[1/6] Installing PyInstaller + PyWebView + psutil for GUI wrapper ($Arch)..." -ForegroundColor Cyan
 python -m pip install --upgrade pip pyinstaller pywebview psutil pillow
 
-Write-Host "[2/6] Building CAedit.exe (with CAedit.ico + Engine imports)..." -ForegroundColor Cyan
+Write-Host "[2/6] Building CAedit.exe ($Arch, with CAedit.ico + Engine imports)..." -ForegroundColor Cyan
 $IconPath = Join-Path $Root "Windows\CAedit.ico"
 $UiPath = Join-Path $Root "Windows\ui"
 $EnginePath = Join-Path $Root "Engine"
@@ -56,10 +59,17 @@ if (Test-Path ".agents\skills\caedit-director") {
 }
 Get-ChildItem -Path $DistApp -Include "__pycache__","*.pyc",".DS_Store" -Recurse -Force | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
 
-Write-Host "[4/6] Bundling Embedded Python 3.11 + AI Dependencies (zero manual install)..." -ForegroundColor Cyan
-$PyZip = Join-Path $BuildTmp "python-3.11.9-embed-amd64.zip"
+Write-Host "[4/6] Bundling Embedded Python ($Arch) + Native AI Dependencies..." -ForegroundColor Cyan
 $PyEnv = Join-Path $DistApp "python_env"
-Invoke-WebRequest -Uri "https://www.python.org/ftp/python/3.11.9/python-3.11.9-embed-amd64.zip" -OutFile $PyZip
+if ($IsArm64) {
+    # Python 3.12 ARM64 has full prebuilt win_arm64 wheels for numpy, opencv, ctranslate2, av, onnxruntime, scipy, pillow, psutil!
+    $PyZipUrl = "https://www.python.org/ftp/python/3.12.8/python-3.12.8-embed-arm64.zip"
+    $PyZip = Join-Path $BuildTmp "python-3.12.8-embed-arm64.zip"
+} else {
+    $PyZipUrl = "https://www.python.org/ftp/python/3.11.9/python-3.11.9-embed-amd64.zip"
+    $PyZip = Join-Path $BuildTmp "python-3.11.9-embed-amd64.zip"
+}
+Invoke-WebRequest -Uri $PyZipUrl -OutFile $PyZip
 Expand-Archive -Path $PyZip -DestinationPath $PyEnv -Force
 
 $PthFile = Get-ChildItem -Path $PyEnv -Filter "python*._pth" | Select-Object -First 1
@@ -72,10 +82,12 @@ $GetPip = Join-Path $BuildTmp "get-pip.py"
 Invoke-WebRequest -Uri "https://bootstrap.pypa.io/get-pip.py" -OutFile $GetPip
 $PortPy = Join-Path $PyEnv "python.exe"
 & $PortPy $GetPip --no-warn-script-location
-& $PortPy -m pip install --no-cache-dir --no-warn-script-location `
+if ($LASTEXITCODE -ne 0) { throw "get-pip failed with exit code $LASTEXITCODE" }
+& $PortPy -m pip install --no-cache-dir --no-warn-script-location --only-binary=:all: `
   faster-whisper huggingface-hub opencv-python-headless Pillow numpy psutil soundfile scipy
+if ($LASTEXITCODE -ne 0) { throw "pip install AI dependencies failed with exit code $LASTEXITCODE" }
 
-Write-Host "[5/6] Bundling FFmpeg + Local VLM Runtime (llama-server.exe) + WebView2 & VC++ Bootstrappers..." -ForegroundColor Cyan
+Write-Host "[5/6] Bundling FFmpeg + Local VLM Runtime (llama-server.exe $Arch) + WebView2 & VC++ Bootstrappers..." -ForegroundColor Cyan
 $BinDir = Join-Path $DistApp "bin"
 $LlamaDir = Join-Path $BinDir "llama"
 $RedistDir = Join-Path $DistApp "redist"
@@ -89,39 +101,45 @@ $FpExe = Get-ChildItem -Path "$BuildTmp\ffmpeg" -Filter "ffprobe.exe" -Recurse |
 Copy-Item $FfExe.FullName "$BinDir\ffmpeg.exe"
 Copy-Item $FpExe.FullName "$BinDir\ffprobe.exe"
 
-# Bundle verified standalone llama.cpp Windows x64 CPU runtime (works on Intel, AMD, and Snapdragon ARM64 via bundled vc_redist.x64, zero Vulkan/ARM64 DLL crashes!)
+# Bundle verified standalone llama.cpp Windows CPU runtime (native ARM64 for Snapdragon, x64 for Intel/AMD)
+$LlamaPattern = if ($IsArm64) { "*win-cpu-arm64.zip" } else { "*win-cpu-x64.zip" }
 $LlamaRelHeaders = @{ "User-Agent" = "CAedit-CI-Builder" }
 if ($env:GITHUB_TOKEN) { $LlamaRelHeaders["Authorization"] = "Bearer $env:GITHUB_TOKEN" }
 $LlamaReleases = Invoke-RestMethod -Uri "https://api.github.com/repos/ggml-org/llama.cpp/releases?per_page=10" -Headers $LlamaRelHeaders
 $LlamaAsset = $null
 foreach ($rel in $LlamaReleases) {
-    $LlamaAsset = $rel.assets | Where-Object { $_.name -like "*win-cpu-x64.zip" } | Select-Object -First 1
+    $LlamaAsset = $rel.assets | Where-Object { $_.name -like $LlamaPattern } | Select-Object -First 1
     if ($LlamaAsset) { break }
 }
-if (-not $LlamaAsset) { throw "Could not locate llama.cpp win-cpu-x64.zip release asset!" }
-$LlamaZip = Join-Path $BuildTmp "llama-cpu-x64.zip"
+if (-not $LlamaAsset) { throw "Could not locate llama.cpp $LlamaPattern release asset!" }
+$LlamaZip = Join-Path $BuildTmp "llama-cpu-$Arch.zip"
 Write-Host "  Downloading $($LlamaAsset.name)..." -ForegroundColor DarkCyan
 Invoke-WebRequest -Uri $LlamaAsset.browser_download_url -OutFile $LlamaZip
 Expand-Archive -Path $LlamaZip -DestinationPath "$BuildTmp\llama_ext" -Force
 $LlamaServerExe = Get-ChildItem -Path "$BuildTmp\llama_ext" -Filter "llama-server.exe" -Recurse | Select-Object -First 1
 if (-not $LlamaServerExe) { throw "llama-server.exe not found inside $($LlamaAsset.name)!" }
-# Copy llama-server.exe + all its sibling DLLs (ggml*.dll, llama.dll, mtmd.dll, libomp*, etc.)
 Copy-Item -Force "$($LlamaServerExe.DirectoryName)\llama-server.exe" "$LlamaDir\"
 Get-ChildItem -Path $LlamaServerExe.DirectoryName -Filter "*.dll" | ForEach-Object { Copy-Item -Force $_.FullName "$LlamaDir\" }
 
-# Official WebView2 Evergreen Bootstrapper (~1.7 MB) + VC++ Redistributable x64 (~24 MB)
+# Official WebView2 Evergreen Bootstrapper + matching VC++ Redistributable (x64 or arm64)
 Invoke-WebRequest -Uri "https://go.microsoft.com/fwlink/p/?LinkId=2124703" -OutFile "$RedistDir\MicrosoftEdgeWebview2Setup.exe"
-Invoke-WebRequest -Uri "https://aka.ms/vs/17/release/vc_redist.x64.exe" -OutFile "$RedistDir\vc_redist.x64.exe"
+if ($IsArm64) {
+    Invoke-WebRequest -Uri "https://aka.ms/vs/17/release/vc_redist.arm64.exe" -OutFile "$RedistDir\vc_redist.arm64.exe"
+} else {
+    Invoke-WebRequest -Uri "https://aka.ms/vs/17/release/vc_redist.x64.exe" -OutFile "$RedistDir\vc_redist.x64.exe"
+}
 
-Write-Host "[6/6] Verifying Python AI Engine + Bundled llama-server.exe & Compiling 1-Click Installer..." -ForegroundColor Cyan
-& $PortPy -c "import PIL, numpy, cv2, faster_whisper, huggingface_hub, psutil; print('[OK] Windows AI Engine verified!')"
+Write-Host "[6/6] QC: Verifying Python AI Engine + Bundled llama-server.exe ($Arch) & Compiling 1-Click Installer..." -ForegroundColor Cyan
+& $PortPy -c "import platform, PIL, numpy, cv2, faster_whisper, ctranslate2, huggingface_hub, psutil; print('[OK] Windows AI Engine verified on', platform.machine())"
+if ($LASTEXITCODE -ne 0) { throw "Bundled Python AI Engine QC failed!" }
 & $PortPy "$DistApp\Engine\agent_toolkit.py" inspect-catalog | Select-Object -First 12
+if ($LASTEXITCODE -ne 0) { throw "agent_toolkit inspect-catalog QC failed!" }
 $LlamaHelp = & "$LlamaDir\llama-server.exe" --help 2>&1 | Out-String
-if ($LASTEXITCODE -ne 0) { throw "Bundled llama-server.exe failed to run (exit $LASTEXITCODE)!" }
-if ($LlamaHelp -notmatch "--mmproj") { throw "Bundled llama-server.exe does not support --mmproj!" }
-Write-Host "[OK] Bundled llama-server.exe verified on real Windows (--mmproj supported, all DLLs intact)!" -ForegroundColor Green
+if ($LASTEXITCODE -ne 0) { throw "Bundled llama-server.exe ($Arch) failed to run (exit $LASTEXITCODE)!" }
+if ($LlamaHelp -notmatch "--mmproj") { throw "Bundled llama-server.exe ($Arch) does not support --mmproj!" }
+Write-Host "[OK] Bundled llama-server.exe ($Arch) verified on real Windows (--mmproj supported, all DLLs intact)!" -ForegroundColor Green
 
-# Locate Inno Setup Compiler (pre-installed on GitHub Actions windows-latest)
+# Locate Inno Setup Compiler (auto-install via choco/winget on windows-11-arm if not preinstalled)
 $Iscc = @(
     "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
     "${env:ProgramFiles}\Inno Setup 6\ISCC.exe",
@@ -129,12 +147,27 @@ $Iscc = @(
 ) | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
 
 if (-not $Iscc) {
-    throw "Inno Setup 6 (ISCC.exe) not found! Install via 'choco install innosetup' or GitHub Actions windows-latest."
+    Write-Host "  Inno Setup 6 not preinstalled on runner -> installing automatically..." -ForegroundColor Yellow
+    if (Get-Command choco -ErrorAction SilentlyContinue) {
+        choco install innosetup -y --no-progress
+    } else {
+        winget install --id JRSoftware.InnoSetup --silent --accept-package-agreements --accept-source-agreements
+    }
+    $Iscc = @(
+        "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
+        "${env:ProgramFiles}\Inno Setup 6\ISCC.exe",
+        (Get-Command iscc.exe -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source)
+    ) | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
+}
+if (-not $Iscc) {
+    throw "Inno Setup 6 (ISCC.exe) not found!"
 }
 
-& $Iscc "/DAppVersion=$VerClean" (Join-Path $Root "scripts\CAedit_Setup.iss")
+& $Iscc "/DAppVersion=$VerClean" "/DAppArch=$Arch" (Join-Path $Root "scripts\CAedit_Setup.iss")
+if ($LASTEXITCODE -ne 0) { throw "Inno Setup compilation failed with exit code $LASTEXITCODE" }
 
 Remove-Item -Recurse -Force $BuildTmp
-$SetupExe = Join-Path $Root "dist\CAedit-v$VerClean-Windows-Setup.exe"
+$SetupName = if ($IsArm64) { "CAedit-v$VerClean-Windows-arm64-Setup.exe" } else { "CAedit-v$VerClean-Windows-Setup.exe" }
+$SetupExe = Join-Path $Root "dist\$SetupName"
 $SetupMB = [math]::Round((Get-Item $SetupExe).Length / 1MB, 1)
-Write-Host "[OK] Built 1-Click Windows Installer -> $SetupExe ($SetupMB MB)" -ForegroundColor Green
+Write-Host "[OK] Built 1-Click Windows ($Arch) Installer -> $SetupExe ($SetupMB MB)" -ForegroundColor Green
