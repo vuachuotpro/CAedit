@@ -3,28 +3,27 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CAedit v2.1: AI Auto-Editor for CapCut Desktop</title>
+  <title>CAedit v2.1.1: AI Auto-Editor for CapCut Desktop</title>
   <style>
     :root {
-      --bg: #0A0E17;
-      --bg2: #0F1523;
-      --glass: rgba(255, 255, 255, 0.045);
-      --glass-strong: rgba(255, 255, 255, 0.075);
-      --border: rgba(255, 255, 255, 0.11);
-      --text: #F1F5F9;
-      --muted: rgba(241, 245, 249, 0.60);
-      --accent: #38BDF8;
-      --accent-glow: rgba(56, 189, 248, 0.25);
-      --green: #34D399;
+      --bg: #0F1013;
+      --card: #1C1D21;
+      --card-top: rgba(255, 255, 255, 0.055);
+      --pill-bg: #212227;
+      --border: rgba(255, 255, 255, 0.16);
+      --border-soft: rgba(255, 255, 255, 0.10);
+      --text: #FFFFFF;
+      --muted: rgba(255, 255, 255, 0.58);
+      --accent: #40C7FA;
+      --accent-soft: rgba(64, 199, 250, 0.22);
+      --green: #3CE088;
       --amber: #FBBF24;
-      --red: #FB7185;
+      --red: #EF4444;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: radial-gradient(circle at 12% 0%, rgba(56, 189, 248, 0.14), transparent 40%),
-                  radial-gradient(circle at 88% 100%, rgba(99, 102, 241, 0.12), transparent 45%),
-                  var(--bg);
+      background: var(--bg);
       color: var(--text);
       height: 100vh;
       display: flex;
@@ -33,322 +32,561 @@
       user-select: none;
     }
 
-    /* TOP HEADER BAR (Matches macOS) */
+    /* TOP HEADER BAR (1:1 macOS Monochrome Obsidian) */
     header {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 10px 18px;
-      border-bottom: 1px solid var(--border);
-      background: rgba(10, 14, 23, 0.82);
-      backdrop-filter: blur(18px);
-      gap: 12px;
+      padding: 8px 14px 4px;
+      gap: 10px;
       flex-shrink: 0;
     }
-    .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
-    .brand img { width: 28px; height: 28px; border-radius: 7px; flex-shrink: 0; box-shadow: 0 2px 10px rgba(56,189,248,0.28); }
-    .brand-title { font-weight: 800; font-size: 14.5px; letter-spacing: 0.3px; white-space: nowrap; }
-    #cpuSubLabel { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 210px; }
+    .brand { display: flex; align-items: center; gap: 7px; min-width: 0; flex-shrink: 0; }
+    .status-dot {
+      width: 7.5px; height: 7.5px; border-radius: 50%; background: var(--green);
+      box-shadow: 0 0 8px rgba(60, 224, 136, 0.8); flex-shrink: 0;
+    }
+    .status-dot.running { background: var(--accent); box-shadow: 0 0 8px rgba(64, 199, 250, 0.85); }
+    .brand-title { font-weight: 800; font-size: 13.5px; letter-spacing: 0.2px; white-space: nowrap; }
     .ver-badge {
+      font-family: "Cascadia Code", Consolas, monospace;
       font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 99px;
-      background: rgba(56, 189, 248, 0.16); color: var(--accent); border: 1px solid rgba(56, 189, 248, 0.35);
+      background: rgba(255, 255, 255, 0.10); color: rgba(255, 255, 255, 0.72);
     }
 
-    /* 3 TABS PILL */
+    /* CENTER 3 TABS PILL (Monochrome White Active) */
     .tabs {
-      display: flex; gap: 4px; background: rgba(255,255,255,0.05);
-      padding: 3px; border-radius: 99px; border: 1px solid var(--border); flex-shrink: 0;
+      display: flex; align-items: center; gap: 3px; background: var(--pill-bg);
+      padding: 3px; border-radius: 99px; border: 1px solid rgba(255, 255, 255, 0.20); flex-shrink: 0;
     }
     .tab-btn {
-      background: transparent; color: var(--muted); border: none; padding: 5px 14px;
-      border-radius: 99px; font-size: 12px; font-weight: 600; cursor: pointer; transition: 0.18s; white-space: nowrap;
+      display: flex; align-items: center; gap: 5px;
+      background: transparent; color: rgba(255, 255, 255, 0.80); border: none; padding: 5px 12px;
+      border-radius: 99px; font-size: 11.5px; font-weight: 700; cursor: pointer; transition: 0.16s; white-space: nowrap;
     }
-    .tab-btn.active { background: rgba(56, 189, 248, 0.22); color: #fff; box-shadow: inset 0 0 0 1px rgba(56,189,248,0.45); }
+    .tab-btn.active { background: #FFFFFF; color: #000000; }
+    .tab-btn:disabled { color: rgba(255, 255, 255, 0.34); cursor: not-allowed; }
+    .tab-dot { width: 6px; height: 6px; border-radius: 50%; background: rgba(255, 255, 255, 0.30); }
+    .tab-btn.ready .tab-dot { background: #FFFFFF; }
+    .tab-btn.active .tab-dot { background: #000000; }
 
-    /* HARDWARE TELEMETRY PILL (CPU / GPU / RAM / DISK) */
-    .telemetry {
-      display: flex; align-items: center; gap: 10px; font-family: "Cascadia Code", Consolas, monospace;
-      font-size: 10.5px; font-weight: 700; padding: 5px 11px; border-radius: 99px;
-      background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.16); flex-shrink: 0; white-space: nowrap;
-    }
-    .tele-chip { display: flex; align-items: center; gap: 4px; }
-    .tele-lbl { color: var(--muted); font-weight: 600; }
-    .tele-val { color: #fff; }
-    .tele-arm { color: var(--accent); font-size: 10px; }
-
-    .header-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+    /* RIGHT HEADER PILLS: EN|VI · TELEMETRY · STORAGE */
+    .header-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
     .lang-toggle {
-      display: flex; gap: 2px; background: rgba(255,255,255,0.06);
-      padding: 2px; border-radius: 99px; border: 1px solid rgba(255,255,255,0.16); flex-shrink: 0;
+      display: flex; gap: 2px; background: var(--pill-bg);
+      padding: 2px; border-radius: 99px; border: 1px solid rgba(255, 255, 255, 0.20); flex-shrink: 0;
     }
     .lang-btn {
-      background: transparent; color: var(--muted); border: none; padding: 3px 8px;
-      border-radius: 99px; font-size: 10.5px; font-weight: 800; cursor: pointer; transition: 0.15s; white-space: nowrap;
+      background: transparent; color: rgba(255, 255, 255, 0.65); border: none; padding: 3.5px 8px;
+      border-radius: 99px; font-size: 10px; font-weight: 800; cursor: pointer; transition: 0.14s; white-space: nowrap;
     }
-    .lang-btn.active { background: #fff; color: #0A0E17; }
-    .icon-btn {
-      background: rgba(255,255,255,0.06); color: var(--text); border: 1px solid var(--border);
-      padding: 5px 10px; border-radius: 8px; font-size: 11px; font-weight: 600; cursor: pointer; white-space: nowrap;
+    .lang-btn.active { background: #FFFFFF; color: #000000; }
+
+    .telemetry {
+      display: flex; align-items: center; gap: 8px; font-family: "Cascadia Code", Consolas, monospace;
+      font-size: 10.5px; font-weight: 700; padding: 4.5px 10px; border-radius: 99px;
+      background: var(--pill-bg); border: 1px solid rgba(255, 255, 255, 0.20); flex-shrink: 0; white-space: nowrap;
     }
-    .icon-btn:hover { background: rgba(255,255,255,0.12); }
+    .tele-chip { display: flex; align-items: center; gap: 3px; }
+    .tele-lbl { color: rgba(255, 255, 255, 0.55); font-weight: 600; }
+    .tele-val { color: #FFFFFF; }
+
+    .storage-pill {
+      display: flex; align-items: center; gap: 5px; font-family: "Cascadia Code", Consolas, monospace;
+      font-size: 10.5px; font-weight: 700; padding: 4.5px 10px; border-radius: 99px;
+      background: var(--pill-bg); border: 1px solid rgba(255, 255, 255, 0.20);
+      color: #FFFFFF; cursor: pointer; flex-shrink: 0; white-space: nowrap;
+    }
+    .storage-pill:hover { background: rgba(255, 255, 255, 0.14); }
+
+    /* LIVE AGENT CONTROL BAR */
+    .live-hud {
+      display: none; margin: 6px 14px 0; padding: 9px 13px; border-radius: 13px;
+      background: linear-gradient(90deg, rgba(56, 189, 248, 0.18), rgba(20, 28, 43, 0.95));
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      flex-shrink: 0;
+    }
+    .live-hud.show { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .live-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); margin-right: 6px; box-shadow: 0 0 8px var(--accent); }
 
     /* MAIN CONTENT */
-    main { flex: 1; min-height: 0; overflow-y: auto; padding: 14px 18px; }
-    .tab-panel { display: none; height: 100%; min-height: 0; }
-    .tab-panel.active { display: block; }
+    main { flex: 1; min-height: 0; padding: 8px 14px 12px; display: flex; flex-direction: column; overflow: hidden; }
+    .tab-panel { display: none; flex: 1; min-height: 0; }
+    .tab-panel.active { display: flex; flex-direction: column; }
 
-    .grid-2 { display: grid; grid-template-columns: 1.05fr 1fr; gap: 14px; height: 100%; min-height: 0; }
-    .card {
-      background: var(--glass); border: 1px solid var(--border); border-radius: 16px;
-      padding: 14px; display: flex; flex-direction: column; gap: 11px; min-height: 0; overflow-y: auto;
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; flex: 1; min-height: 0; }
+    .glass-card {
+      background: linear-gradient(180deg, var(--card-top) 0%, transparent 45%), var(--card);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 16px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-height: 0;
+      overflow-y: auto;
     }
-    .card-title { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.7px; color: var(--muted); }
 
-    .folder-row { display: flex; gap: 8px; }
-    .folder-input {
-      flex: 1; background: rgba(0,0,0,0.32); border: 1px solid var(--border); border-radius: 10px;
-      padding: 8px 11px; color: var(--text); font-size: 12px; outline: none;
+    .sec-title {
+      display: flex; align-items: center; gap: 7px;
+      font-size: 13px; font-weight: 700; color: rgba(255, 255, 255, 0.92);
     }
-    .btn {
-      background: rgba(255,255,255,0.08); color: #fff; border: 1px solid var(--border);
-      padding: 8px 14px; border-radius: 10px; font-size: 12px; font-weight: 700; cursor: pointer; transition: 0.16s;
-    }
-    .btn:hover { background: rgba(255,255,255,0.15); }
-    .btn-primary {
-      background: linear-gradient(135deg, #0284C7, #38BDF8); border-color: rgba(56,189,248,0.6); color: #04101B;
-    }
-    .btn-primary:hover { filter: brightness(1.08); }
-    .btn-danger { background: rgba(251,113,133,0.18); border-color: rgba(251,113,133,0.45); color: var(--red); }
+    .sec-icon { color: var(--accent); font-size: 13px; }
 
-    /* 4 MODE CARDS */
-    .mode-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
-    .mode-card {
-      background: rgba(255,255,255,0.04); border: 1px solid var(--border); border-radius: 12px;
-      padding: 9px 8px; text-align: center; cursor: pointer; transition: 0.16s;
+    /* FOLDER CARD (1:1 macOS) */
+    .folder-card {
+      display: flex; align-items: center; gap: 12px; padding: 11px 12px;
+      border-radius: 14px; background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.12); cursor: pointer; transition: 0.15s;
     }
-    .mode-card.active {
-      background: rgba(56, 189, 248, 0.18); border-color: var(--accent);
-      box-shadow: 0 0 0 1px rgba(56,189,248,0.35);
+    .folder-card:hover { background: rgba(255, 255, 255, 0.08); border-color: rgba(255, 255, 255, 0.22); }
+    .folder-icon-box {
+      width: 40px; height: 40px; border-radius: 11px; flex-shrink: 0;
+      background: rgba(64, 199, 250, 0.18); color: var(--accent);
+      display: flex; align-items: center; justify-content: center; font-size: 18px;
     }
-    .mode-name { font-size: 12.5px; font-weight: 700; }
-    .mode-sub { font-size: 10px; color: var(--muted); margin-top: 2px; }
+    .folder-info { flex: 1; min-width: 0; }
+    .folder-name-row { display: flex; align-items: center; gap: 6px; }
+    .folder-name { font-size: 13.5px; font-weight: 600; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .cache-pill {
+      display: none; font-size: 9.5px; font-weight: 700; padding: 2px 6px; border-radius: 99px;
+      background: rgba(60, 224, 136, 0.20); color: #5CF09E; white-space: nowrap;
+    }
+    .cache-pill.show { display: inline-block; }
+    .folder-sub { font-size: 11px; color: rgba(255, 255, 255, 0.55); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+    .folder-btn {
+      background: rgba(255, 255, 255, 0.12); color: rgba(255, 255, 255, 0.90); border: none;
+      padding: 5px 12px; border-radius: 99px; font-size: 11.5px; font-weight: 600; cursor: pointer; flex-shrink: 0;
+    }
 
-    select, textarea {
-      width: 100%; background: rgba(0,0,0,0.32); border: 1px solid var(--border); border-radius: 10px;
-      padding: 8px 10px; color: var(--text); font-size: 12px; font-family: inherit; outline: none;
+    /* MODE PILL BAR (Exact macOS order: Review · Recap · Vlog · Food + Data pill) */
+    .mode-row { display: flex; align-items: center; gap: 8px; }
+    .mode-pills {
+      flex: 1; display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px;
+      padding: 3px; border-radius: 99px;
+      background: rgba(0, 0, 0, 0.28); border: 1px solid rgba(255, 255, 255, 0.10);
     }
-    option { background: #0F1523; color: #F1F5F9; }
-    textarea { resize: vertical; user-select: text; }
+    .mode-pill {
+      border: 1px solid transparent; border-radius: 99px; background: transparent;
+      color: rgba(255, 255, 255, 0.62); font-size: 11.5px; font-weight: 600;
+      padding: 6.5px 4px; cursor: pointer; transition: 0.15s; white-space: nowrap;
+    }
+    .mode-pill.active {
+      background: var(--accent-soft); color: #FFFFFF; border-color: rgba(64, 199, 250, 0.55);
+    }
+    .side-pill-btn {
+      background: rgba(255, 255, 255, 0.08); color: rgba(255, 255, 255, 0.88);
+      border: 1px solid rgba(255, 255, 255, 0.15); border-radius: 99px;
+      padding: 7px 12px; font-size: 11.5px; font-weight: 600; cursor: pointer; white-space: nowrap;
+    }
+    .side-pill-btn:hover { background: rgba(255, 255, 255, 0.14); }
+
+    /* THEME PACK BAR (Single-line macOS style + white Manage button) */
+    .pack-bar {
+      display: flex; align-items: center; gap: 8px; padding: 6px 10px;
+      border-radius: 11px; background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+    .pack-bar select {
+      flex: 1; background: transparent; border: none; color: #FFFFFF;
+      font-size: 11.5px; font-weight: 600; outline: none; cursor: pointer;
+    }
+    option { background: #1C1D21; color: #FFFFFF; }
+    .btn-manage {
+      background: #FFFFFF; color: #000000; border: none; border-radius: 99px;
+      padding: 4px 10px; font-size: 10.5px; font-weight: 700; cursor: pointer; flex-shrink: 0;
+    }
+
+    /* BRIEF TEXTAREA */
+    .brief-wrap { display: flex; flex-direction: column; gap: 6px; flex: 1; min-height: 78px; }
+    .brief-hdr { display: flex; justify-content: space-between; align-items: center; font-size: 11.5px; font-weight: 500; color: rgba(255, 255, 255, 0.70); }
+    .clear-link { background: none; border: none; color: rgba(255, 255, 255, 0.50); font-size: 11px; cursor: pointer; display: none; }
+    .brief-box {
+      flex: 1; width: 100%; min-height: 72px; resize: none;
+      background: rgba(0, 0, 0, 0.26); border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 13px; padding: 9px 11px; color: #FFFFFF; font-size: 12px; font-family: inherit;
+      outline: none; user-select: text;
+    }
+    .brief-box:focus { border-color: rgba(255, 255, 255, 0.26); }
 
     /* DELOG BANNERS */
     .delog-banner {
-      display: none; align-items: center; justify-content: space-between; gap: 10px;
-      padding: 8px 11px; border-radius: 11px; font-size: 11.5px; font-weight: 600;
+      display: none; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 7.5px 11px; border-radius: 12px; font-size: 11.5px; font-weight: 500;
     }
-    .delog-banner.warn { background: rgba(251,191,36,0.12); border: 1px solid rgba(251,191,36,0.42); color: var(--amber); }
-    .delog-banner.ready { background: rgba(56,189,248,0.10); border: 1px solid rgba(56,189,248,0.35); color: var(--accent); }
+    .delog-banner.warn { background: rgba(251, 191, 36, 0.10); border: 1px solid rgba(251, 191, 36, 0.38); color: #FEF08A; }
+    .delog-banner.ready { background: rgba(64, 199, 250, 0.08); border: 1px solid rgba(64, 199, 250, 0.30); color: rgba(255, 255, 255, 0.90); }
+    .delog-pill-btn {
+      border-radius: 99px; padding: 4px 10px; font-size: 11px; font-weight: 600; cursor: pointer; flex-shrink: 0;
+    }
+    .delog-pill-btn.warn { background: rgba(251, 191, 36, 0.22); border: none; color: var(--amber); }
+    .delog-pill-btn.ready { background: rgba(64, 199, 250, 0.20); border: 1px solid rgba(64, 199, 250, 0.45); color: var(--accent); }
 
-    /* BIG AI AGENT / AI CHAT TOGGLE */
-    .target-toggle {
-      display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 5px;
-      background: rgba(0,0,0,0.35); border: 1px solid var(--border); border-radius: 14px;
+    /* PROGRESS CARD */
+    .progress-box {
+      display: none; flex-direction: column; gap: 5px; padding: 10px 12px;
+      border-radius: 13px; background: rgba(0, 0, 0, 0.26); border: 1px solid rgba(64, 199, 250, 0.35);
     }
-    .target-btn {
-      border: none; border-radius: 10px; padding: 11px 10px; font-size: 13px; font-weight: 800;
-      cursor: pointer; background: transparent; color: var(--muted); transition: 0.18s;
-    }
-    .target-btn.active {
-      background: linear-gradient(135deg, rgba(56,189,248,0.30), rgba(99,102,241,0.28));
-      color: #fff; box-shadow: inset 0 0 0 1px rgba(56,189,248,0.55);
-    }
-
-    /* LIVE HUD */
-    .live-hud {
-      display: none; padding: 10px 12px; border-radius: 12px;
-      background: linear-gradient(135deg, rgba(56,189,248,0.14), rgba(52,211,153,0.10));
-      border: 1px solid rgba(56,189,248,0.45);
-    }
-    .live-hud.show { display: block; }
-    .live-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--green); margin-right: 6px; animation: pulse 1.2s infinite; }
-    @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.35; } }
-
-    /* PROGRESS */
-    .progress-box { display: none; flex-direction: column; gap: 5px; padding: 9px 11px; border-radius: 11px; background: rgba(0,0,0,0.26); border: 1px solid var(--border); }
     .progress-box.show { display: flex; }
-    .bar-bg { height: 6px; border-radius: 99px; background: rgba(255,255,255,0.10); overflow: hidden; }
+    .bar-bg { height: 5px; border-radius: 99px; background: rgba(255, 255, 255, 0.10); overflow: hidden; }
     .bar-fill { height: 100%; width: 0%; background: var(--accent); transition: width 0.25s; }
 
-    /* CONSOLE */
+    /* COLLAPSIBLE CONSOLE LOG (Left column, 1:1 macOS) */
+    .log-bar {
+      display: flex; align-items: center; gap: 7px; padding: 7px 10px;
+      border-radius: 10px; background: rgba(0, 0, 0, 0.22); cursor: pointer;
+    }
+    .log-latest {
+      flex: 1; font-family: "Cascadia Code", Consolas, monospace; font-size: 10.5px;
+      color: rgba(255, 255, 255, 0.68); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .log-toggle-lbl { font-size: 10.5px; color: rgba(255, 255, 255, 0.50); font-weight: 600; white-space: nowrap; }
     .console {
-      flex: 1; min-height: 110px; max-height: 190px; overflow-y: auto;
-      background: rgba(0,0,0,0.42); border: 1px solid var(--border); border-radius: 10px;
-      padding: 8px 10px; font-family: "Cascadia Code", Consolas, monospace; font-size: 10.8px;
-      line-height: 1.45; color: #CBD5E1; user-select: text; white-space: pre-wrap;
+      display: none; height: 130px; overflow-y: auto;
+      background: rgba(0, 0, 0, 0.38); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 12px;
+      padding: 8px 10px; font-family: "Cascadia Code", Consolas, monospace; font-size: 10.5px;
+      line-height: 1.45; color: rgba(255, 255, 255, 0.78); user-select: text; white-space: pre-wrap;
+    }
+    .console.show { display: block; }
+
+    /* BOTTOM ACTION ROW (Left column: pill Analyze + circular Red Stop) */
+    .action-row { display: flex; align-items: center; gap: 10px; margin-top: auto; flex-shrink: 0; }
+    .pill-cta {
+      flex: 1; border: none; border-radius: 99px; padding: 11px 16px;
+      font-size: 13px; font-weight: 700; cursor: pointer; transition: 0.16s;
+      display: flex; align-items: center; justify-content: center; gap: 7px;
+    }
+    .pill-cta.analyze {
+      background: linear-gradient(135deg, var(--accent), rgba(64, 199, 250, 0.78)); color: #000000;
+      box-shadow: 0 4px 14px rgba(64, 199, 250, 0.28);
+    }
+    .pill-cta.analyze.secondary {
+      background: rgba(255, 255, 255, 0.12); color: rgba(255, 255, 255, 0.92);
+      border: 1px solid rgba(255, 255, 255, 0.18); box-shadow: none;
+    }
+    .pill-cta:disabled {
+      background: rgba(255, 255, 255, 0.09); color: rgba(255, 255, 255, 0.38);
+      box-shadow: none; cursor: not-allowed;
+    }
+    .stop-circle {
+      display: none; width: 40px; height: 40px; border-radius: 50%; border: none;
+      background: rgba(239, 68, 68, 0.88); color: #FFFFFF; font-size: 14px; font-weight: 800;
+      cursor: pointer; flex-shrink: 0; align-items: center; justify-content: center;
+    }
+    .stop-circle.show { display: flex; }
+
+    /* RIGHT COLUMN: MONOCHROME AI CHAT / AI AGENT TOGGLE (Exact macOS order!) */
+    .target-toggle {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px;
+      background: rgba(0, 0, 0, 0.45); border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 14px;
+    }
+    .target-btn {
+      border: none; border-radius: 11px; height: 44px; padding: 0 12px;
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+      cursor: pointer; background: transparent; color: rgba(255, 255, 255, 0.75); transition: 0.15s;
+    }
+    .target-btn.active { background: #FFFFFF; color: #000000; }
+    .target-text { text-align: left; line-height: 1.15; }
+    .target-title { font-size: 12.5px; font-weight: 700; }
+    .target-sub { font-size: 10px; opacity: 0.65; }
+
+    .copy-cta {
+      width: 100%; border-radius: 99px; padding: 11px 14px; font-size: 13px; font-weight: 700;
+      cursor: pointer; border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.12); color: #FFFFFF; transition: 0.16s;
+    }
+    .copy-cta.ready-agent { background: #FFFFFF; color: #000000; border-color: #FFFFFF; }
+    .copy-cta.ready-chat { background: rgba(64, 199, 250, 0.24); color: #FFFFFF; border-color: rgba(64, 199, 250, 0.70); }
+
+    .agent-hint {
+      padding: 7px 10px; border-radius: 10px; background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.12); font-size: 10.5px; color: rgba(255, 255, 255, 0.68);
+      line-height: 1.38;
     }
 
-    /* THEME PACKS GRID */
-    .packs-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
+    /* RIGHT CENTER: DASHED PASTE ZONE / PREVIEW CARD / RAW JSON (1:1 macOS) */
+    .paste-zone {
+      flex: 1; min-height: 150px; border-radius: 16px;
+      background: rgba(0, 0, 0, 0.22); border: 1px dashed rgba(255, 255, 255, 0.14);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 12px; padding: 18px; text-align: center;
+    }
+    .paste-circle {
+      width: 48px; height: 48px; border-radius: 50%; background: rgba(255, 255, 255, 0.06);
+      display: flex; align-items: center; justify-content: center; font-size: 20px; color: rgba(255, 255, 255, 0.68);
+    }
+    .paste-hint { font-size: 12px; color: rgba(255, 255, 255, 0.55); max-width: 310px; line-height: 1.45; }
+    .paste-actions { display: flex; align-items: center; gap: 10px; }
+    .paste-btn {
+      background: rgba(255, 255, 255, 0.14); color: #FFFFFF; border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: 99px; padding: 7.5px 15px; font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    .paste-btn:hover { background: rgba(255, 255, 255, 0.22); }
+    .edit-json-link { background: none; border: none; color: rgba(255, 255, 255, 0.50); font-size: 12px; cursor: pointer; }
+
+    .plan-preview {
+      display: none; flex: 1; min-height: 150px; border-radius: 16px; padding: 14px;
+      background: rgba(0, 0, 0, 0.24); border: 1px solid rgba(255, 255, 255, 0.14);
+      flex-direction: column; gap: 10px;
+    }
+    .plan-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .stat-tile {
+      background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 11px; padding: 8px 10px;
+    }
+    .stat-val { font-size: 15px; font-weight: 800; }
+    .stat-lbl { font-size: 10.5px; color: rgba(255, 255, 255, 0.55); }
+
+    .raw-json-wrap { display: none; flex: 1; min-height: 150px; flex-direction: column; gap: 7px; }
+    .raw-json-wrap textarea {
+      flex: 1; width: 100%; resize: none; background: rgba(0, 0, 0, 0.34);
+      border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 13px; padding: 9px;
+      color: #E2E8F0; font-family: "Cascadia Code", Consolas, monospace; font-size: 11px;
+      outline: none; user-select: text;
+    }
+
+    .pill-cta.export-ready {
+      background: linear-gradient(135deg, #3DDA8A, #24B87A); color: #000000;
+      box-shadow: 0 4px 14px rgba(60, 224, 136, 0.28);
+    }
+
+    /* THEME PACKS & DRAFTS TABS */
+    .packs-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; overflow-y: auto; }
     .pack-card {
-      background: var(--glass); border: 1px solid var(--border); border-radius: 16px; padding: 14px;
-      display: flex; flex-direction: column; gap: 8px;
+      background: var(--card); border: 1px solid var(--border); border-radius: 16px;
+      padding: 14px; display: flex; flex-direction: column; gap: 8px;
     }
     .role-pill {
       display: inline-block; font-size: 10.5px; padding: 3px 8px; border-radius: 99px; margin: 2px;
-      background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.12); color: #E2E8F0;
+      background: rgba(255, 255, 255, 0.07); border: 1px solid rgba(255, 255, 255, 0.12); color: #E2E8F0;
     }
 
-    /* MODAL POPUP FOR MISSING DELOG */
+    /* MODAL & TOAST */
     .modal-backdrop {
-      display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.68); backdrop-filter: blur(6px);
+      display: none; position: fixed; inset: 0; background: rgba(0, 0, 0, 0.70);
       align-items: center; justify-content: center; z-index: 999;
     }
     .modal-backdrop.show { display: flex; }
     .modal {
-      width: 440px; background: #111827; border: 1px solid rgba(251,191,36,0.50); border-radius: 18px;
+      width: 430px; background: #1C1D21; border: 1px solid rgba(251, 191, 36, 0.48); border-radius: 16px;
       padding: 20px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 24px 60px rgba(0,0,0,0.65);
     }
     .toast {
-      position: fixed; bottom: 16px; right: 18px; background: #0F172A; border: 1px solid var(--accent);
-      color: #fff; padding: 9px 14px; border-radius: 10px; font-size: 12px; font-weight: 600;
+      position: fixed; bottom: 16px; right: 18px; background: #1C1D21; border: 1px solid rgba(255,255,255,0.24);
+      color: #fff; padding: 9px 14px; border-radius: 12px; font-size: 12px; font-weight: 600;
       display: none; z-index: 1000;
     }
   </style>
 </head>
 <body>
   <header>
-    <div class="brand">
-      <img src="icon.png" alt="CAedit" onerror="this.style.display='none'" />
-      <div>
-        <div class="brand-title">CAedit <span class="ver-badge" id="verBadge">v2.1.1</span></div>
-        <div style="font-size:10px;color:var(--muted)" id="cpuSubLabel">Auto-Editor for CapCut · Pure CapCut</div>
-      </div>
+    <div class="brand" id="brandTooltip" title="CAedit v2.1.1">
+      <span class="status-dot" id="statusDot"></span>
+      <span class="brand-title">CAedit</span>
+      <span class="ver-badge" id="verBadge">v2.1.1</span>
     </div>
 
     <div class="tabs">
-      <button class="tab-btn" id="tabBtnPacks" onclick="switchTab('packs', this)">Bộ Chủ Đề (4)</button>
+      <button class="tab-btn" id="tabBtnPacks" onclick="switchTab('packs', this)">Bộ Chủ Đề</button>
       <button class="tab-btn active" id="tabBtnSetup" onclick="switchTab('setup', this)">Thiết lập &amp; AI</button>
-      <button class="tab-btn" id="tabBtnDrafts" onclick="switchTab('drafts', this)">Timeline Draft</button>
+      <button class="tab-btn" id="tabBtnDrafts" onclick="switchTab('drafts', this)"><span class="tab-dot"></span><span>Timeline Draft</span></button>
     </div>
 
-    <div class="telemetry" id="telemetryPill" title="Real-time hardware monitor">
-      <div class="tele-chip"><span class="tele-lbl">CPU</span><span class="tele-val" id="tCpu">--%</span></div>
-      <div class="tele-chip"><span class="tele-lbl">GPU</span><span class="tele-val" id="tGpu">--</span></div>
-      <div class="tele-chip"><span class="tele-lbl">RAM</span><span class="tele-val" id="tRam">--</span></div>
-      <div class="tele-chip"><span class="tele-lbl" id="tDiskLbl">Ổ</span><span class="tele-val" id="tDisk">--</span></div>
-    </div>
-
-    <div class="header-actions">
-      <div class="lang-toggle" title="Switch language (EN / VI)">
+    <div class="header-right">
+      <div class="lang-toggle" title="Switch interface language (EN / VI)">
         <button class="lang-btn" id="langEn" onclick="setLanguage('en')">EN</button>
         <button class="lang-btn" id="langVi" onclick="setLanguage('vi')">VI</button>
       </div>
-      <button class="icon-btn" id="btnOpenData" onclick="openDataRoot()">Mở CAedit_Data</button>
+
+      <div class="telemetry" id="telemetryPill" title="Real-time hardware monitor">
+        <div class="tele-chip"><span class="tele-lbl">CPU</span><span class="tele-val" id="tCpu">--%</span></div>
+        <div class="tele-chip"><span class="tele-lbl">GPU</span><span class="tele-val" id="tGpu">--</span></div>
+        <div class="tele-chip"><span class="tele-lbl">RAM</span><span class="tele-val" id="tRam">--%</span></div>
+      </div>
+
+      <button class="storage-pill" id="btnStorage" onclick="openDataRoot()" title="Open Documents/CAedit_Data">
+        <span id="tDisk">-- GB</span>
+      </button>
     </div>
   </header>
 
+  <div id="liveHud" class="live-hud">
+    <div>
+      <div style="font-size:11.5px;font-weight:800"><span class="live-dot"></span><span id="liveTitle">AI AGENT ĐANG ĐIỀU KHIỂN</span></div>
+      <div id="liveSub" style="font-size:10.5px;color:rgba(255,255,255,0.68);margin-top:2px"></div>
+    </div>
+  </div>
+
   <main>
-    <!-- TAB 1: THIẾT LẬP & AI -->
+    <!-- TAB 1: SETUP & AI (1:1 macOS 2-column Obsidian Layout) -->
     <section id="tab-setup" class="tab-panel active">
       <div class="grid-2">
-        <div class="card">
-          <div class="card-title" id="lblStep1">1. Thư mục Footage &amp; Phong cách dựng</div>
-          <div class="folder-row">
-            <input id="folderInput" class="folder-input" placeholder="Chọn thư mục chứa video quay gốc..." />
-            <button class="btn" id="btnPickFolder" onclick="pickFolder()">Chọn thư mục</button>
-          </div>
-          <div id="folderMeta" style="font-size:11.5px;color:var(--muted)">Chưa chọn thư mục footage</div>
+        <!-- LEFT COLUMN: FOOTAGE & STYLE -->
+        <div class="glass-card">
+          <div class="sec-title"><span class="sec-icon">&#128193;</span><span id="lblStep1">Nguồn &amp; Phong cách</span></div>
 
-          <div class="mode-grid">
-            <div class="mode-card active" data-mode="review" onclick="selectMode('review', this)">
-              <div class="mode-name">Review</div><div class="mode-sub" id="subReview">13 mẫu text</div>
+          <div class="folder-card" onclick="pickFolder()">
+            <div class="folder-icon-box">&#128193;</div>
+            <div class="folder-info">
+              <div class="folder-name-row">
+                <div class="folder-name" id="folderNameLbl">Chọn thư mục video</div>
+                <span class="cache-pill" id="cachePill">Đã phân tích</span>
+              </div>
+              <div class="folder-sub" id="folderMeta">Hỗ trợ MP4, MOV, MXF, WAV</div>
             </div>
-            <div class="mode-card" data-mode="vlog" onclick="selectMode('vlog', this)">
-              <div class="mode-name">Vlog</div><div class="mode-sub" id="subVlog">Tự nhiên</div>
+            <button class="folder-btn" id="btnPickFolder" type="button">Chọn</button>
+          </div>
+          <input id="folderInput" type="hidden" value="" />
+
+          <!-- MODE PILL BAR (Exact macOS order: Review · Recap · Vlog · Food) -->
+          <div class="mode-row">
+            <div class="mode-pills">
+              <button class="mode-pill active" data-mode="review" onclick="selectMode('review', this)">Review</button>
+              <button class="mode-pill" data-mode="recap" onclick="selectMode('recap', this)">Recap</button>
+              <button class="mode-pill" data-mode="vlog" onclick="selectMode('vlog', this)">Vlog</button>
+              <button class="mode-pill" data-mode="food_silent" id="nameFood" onclick="selectMode('food_silent', this)">Ẩm thực</button>
             </div>
-            <div class="mode-card" data-mode="recap" onclick="selectMode('recap', this)">
-              <div class="mode-name">Recap</div><div class="mode-sub" id="subRecap">Bám beat</div>
-            </div>
-            <div class="mode-card" data-mode="food_silent" onclick="selectMode('food_silent', this)">
-              <div class="mode-name" id="nameFood">Ẩm thực</div><div class="mode-sub" id="subFood">Giữ ASMR</div>
-            </div>
+            <button class="side-pill-btn" id="btnOpenData" onclick="openDataRoot()">Data</button>
           </div>
 
-          <div>
-            <div class="card-title" id="lblPackTitle" style="margin-bottom:5px">Bộ Chủ Đề (Oswald &amp; iCiel Panton)</div>
+          <!-- THEME PACK SINGLE-LINE BAR (Matches macOS) -->
+          <div class="pack-bar" id="packBar">
             <select id="packSelect">
-              <option value="auto" id="optPackAuto">Tự động (AI Agent tự chọn theo nội dung)</option>
+              <option value="auto" id="optPackAuto">Bộ Chủ Đề: Để AI Agent tự đề xuất</option>
             </select>
+            <button class="btn-manage" id="btnManagePacks" onclick="switchTab('packs', document.getElementById('tabBtnPacks'))">Quản lý</button>
           </div>
 
-          <div>
-            <div class="card-title" id="lblBriefTitle" style="margin-bottom:5px">Ghi chú / Brief cho Đạo diễn</div>
-            <textarea id="briefInput" rows="3" placeholder="Ghi chú thêm: điểm cần nhấn mạnh, đoạn muốn giữ hoặc cắt bỏ, tên riêng / thuật ngữ..."></textarea>
+          <!-- BRIEF BOX -->
+          <div class="brief-wrap">
+            <div class="brief-hdr">
+              <span id="lblBriefTitle">Ghi chú / Brief (Tùy chọn)</span>
+              <button class="clear-link" id="btnClearBrief" onclick="clearBrief()">Xóa</button>
+            </div>
+            <textarea id="briefInput" class="brief-box" oninput="toggleClearBrief()" placeholder="Ghi chú thêm: điểm cần nhấn mạnh, đoạn muốn giữ hoặc cắt bỏ, tên riêng / thuật ngữ..."></textarea>
           </div>
 
-          <!-- DELOG MISSING BANNER -->
+          <!-- DELOG BANNERS -->
           <div id="delogMissingBanner" class="delog-banner warn">
             <span id="delogMissingText">Thiếu file DeLog (.cube)</span>
-            <button class="btn" id="btnInstallDelog" style="padding:4px 10px;font-size:11px;color:var(--amber);border-color:rgba(251,191,36,0.5)" onclick="importDeLog(true)">Cài file DeLog</button>
+            <button class="delog-pill-btn warn" id="btnInstallDelog" onclick="importDeLog(true)">Cài file DeLog</button>
           </div>
-
-          <!-- DELOG SWAP BUTTON (ONLY SHOWN AFTER ANALYSIS IF VIDEO IS LOG!) -->
           <div id="delogReadyBanner" class="delog-banner ready">
             <span id="delogReadyText">Video LOG · DeLog đã sẵn sàng</span>
-            <button class="btn" id="btnSwapDelog" style="padding:4px 10px;font-size:11px;color:var(--accent);border-color:rgba(56,189,248,0.5)" onclick="importDeLog(false)">Đổi file DeLog</button>
+            <button class="delog-pill-btn ready" id="btnSwapDelog" onclick="importDeLog(false)">Đổi file DeLog</button>
           </div>
 
+          <!-- PROGRESS CARD -->
           <div id="progressBox" class="progress-box">
             <div style="display:flex;justify-content:space-between;font-size:11.5px;font-weight:700">
               <span id="phaseLbl">Đang xử lý...</span>
-              <span id="ratioLbl" style="color:var(--accent)">0/0</span>
+              <span id="ratioLbl" style="color:var(--accent);font-family:Consolas,monospace">0/0</span>
             </div>
             <div class="bar-bg"><div id="barFill" class="bar-fill"></div></div>
-            <div id="stageLbl" style="font-size:10.5px;color:var(--muted)"></div>
+            <div id="stageLbl" style="font-size:10.5px;color:rgba(255,255,255,0.55)"></div>
           </div>
 
-          <div style="display:flex;gap:8px;margin-top:auto">
-            <button id="btnAnalyze" class="btn btn-primary" style="flex:1" onclick="startAnalysis()">Phân tích Video</button>
-            <button id="btnStop" class="btn btn-danger" style="display:none" onclick="stopActive()">Dừng</button>
+          <!-- COLLAPSIBLE CONSOLE LOG (Left column, matching macOS) -->
+          <div>
+            <div class="log-bar" onclick="toggleConsole()">
+              <span style="color:var(--accent);font-size:11px">&#9889;</span>
+              <span class="log-latest" id="latestLogLine">Sẵn sàng xử lý</span>
+              <span class="log-toggle-lbl" id="logToggleLbl">Log &#9652;</span>
+            </div>
+            <div id="consoleBox" class="console">Starting CAedit v2.1.1...</div>
+          </div>
+
+          <!-- BOTTOM ACTION ROW -->
+          <div class="action-row">
+            <button id="btnAnalyze" class="pill-cta analyze" onclick="startAnalysis()" disabled>Phân tích Footage</button>
+            <button id="btnStop" class="stop-circle" onclick="stopActive()" title="Stop">&#9632;</button>
           </div>
         </div>
 
-        <div class="card">
-          <div class="card-title" id="lblStep2">2. Chế độ điều phối Đạo diễn</div>
+        <!-- RIGHT COLUMN: AI DIRECTOR (1:1 macOS order!) -->
+        <div class="glass-card">
+          <div class="sec-title"><span class="sec-icon">&#10024;</span><span id="lblStep2">Đạo diễn AI</span></div>
+
+          <!-- EXACT macOS ORDER: AI Chat (Left) | AI Agent (Right, Default Active = White) -->
           <div class="target-toggle">
-            <button id="tglAgent" class="target-btn active" onclick="setTarget('ai_agent')">AI Agent (Antigravity)</button>
-            <button id="tglChat" class="target-btn" onclick="setTarget('ai_chat')">AI Chat (Gemini / GPT)</button>
+            <button id="tglChat" class="target-btn" onclick="setTarget('ai_chat')">
+              <div class="target-text">
+                <div class="target-title">AI Chat</div>
+                <div class="target-sub">Gemini Web</div>
+              </div>
+            </button>
+            <button id="tglAgent" class="target-btn active" onclick="setTarget('ai_agent')">
+              <div class="target-text">
+                <div class="target-title">AI Agent</div>
+                <div class="target-sub">Antigravity</div>
+              </div>
+            </button>
           </div>
 
-          <div id="liveHud" class="live-hud">
-            <div style="font-size:12px;font-weight:800"><span class="live-dot"></span><span id="liveTitle">AI Agent đang điều khiển CAedit...</span></div>
-            <div id="liveSub" style="font-size:11px;color:var(--muted);margin-top:3px"></div>
+          <button id="btnCopyPrompt" class="copy-cta" onclick="copyPrompt()">Copy Lệnh AI Agent (Antigravity)</button>
+
+          <div id="agentHintBox" class="agent-hint">
+            Dán thẳng vào Antigravity: Agent tự đọc sub, soi contact sheet, dựng theo chương &amp; xuất CapCut.
           </div>
 
-          <button class="btn btn-primary" id="btnCopyPrompt" onclick="copyPrompt()" style="padding:11px;font-size:13px">Copy Prompt Đạo diễn</button>
-
-          <div id="chatExportBox" style="display:none;flex-direction:column;gap:8px">
-            <div class="card-title" id="lblPasteJson">Dán JSON kịch bản từ AI Chat</div>
-            <textarea id="jsonInput" rows="5" placeholder='Dán JSON {"project_name": "...", "timeline": {...}} vào đây...'></textarea>
-            <button class="btn btn-primary" id="btnExportCapcut" onclick="exportCapCut()">Xuất sang CapCut</button>
+          <!-- CENTER: EMPTY PASTE DROP ZONE (Matches macOS) -->
+          <div id="pasteZone" class="paste-zone">
+            <div class="paste-circle">&#128203;</div>
+            <div id="pasteHint" class="paste-hint">Bấm 'Copy Yêu Cầu Đạo Diễn' -&gt; gửi AI -&gt; dán kịch bản JSON vào đây.</div>
+            <div class="paste-actions">
+              <button class="paste-btn" id="btnPasteClip" onclick="pasteFromClipboard()">Dán từ Clipboard</button>
+              <button class="edit-json-link" id="btnEditJson" onclick="showRawJsonEditor(true)">Nhập tay</button>
+            </div>
           </div>
 
-          <div class="card-title" id="lblConsole">Nhật ký hệ thống (Console)</div>
-          <div id="consoleBox" class="console">Starting CAedit...</div>
+          <!-- CENTER: TIMELINE PREVIEW CARD (When valid JSON loaded) -->
+          <div id="planPreview" class="plan-preview">
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <div id="planProjName" style="font-size:14.5px;font-weight:700">Project</div>
+              <span style="font-size:10.5px;color:#3CE088;font-weight:700" id="planAspectBadge">9:16</span>
+            </div>
+            <div class="plan-stats">
+              <div class="stat-tile"><div class="stat-val" id="stAroll">0</div><div class="stat-lbl" id="lblStAroll">Cảnh chính</div></div>
+              <div class="stat-tile"><div class="stat-val" id="stBroll">0</div><div class="stat-lbl" id="lblStBroll">B-Roll phủ</div></div>
+              <div class="stat-tile"><div class="stat-val" id="stText">0</div><div class="stat-lbl" id="lblStText">Chữ &amp; Hiệu ứng</div></div>
+              <div class="stat-tile"><div class="stat-val" id="stSfx">0</div><div class="stat-lbl" id="lblStSfx">Âm thanh SFX</div></div>
+            </div>
+            <div style="display:flex;gap:8px;margin-top:auto">
+              <button class="side-pill-btn" id="btnPasteNew" onclick="pasteFromClipboard()">Dán bản mới</button>
+              <button class="side-pill-btn" id="btnViewJson" onclick="showRawJsonEditor(true)">Xem JSON</button>
+              <button class="side-pill-btn" style="margin-left:auto;color:#FB7185" id="btnClearJson" onclick="clearPlanJson()">Xóa</button>
+            </div>
+          </div>
+
+          <!-- CENTER: RAW JSON EDITOR -->
+          <div id="rawJsonWrap" class="raw-json-wrap">
+            <div style="display:flex;gap:8px;align-items:center">
+              <button class="side-pill-btn" id="btnRawPaste" onclick="pasteFromClipboard()">Dán JSON</button>
+              <button class="side-pill-btn" id="btnBackSummary" style="display:none;color:var(--accent)" onclick="showRawJsonEditor(false)">Xem tóm tắt</button>
+              <button class="clear-link" style="display:inline-block;margin-left:auto;color:#FB7185" id="btnRawClear" onclick="clearPlanJson()">Xóa</button>
+            </div>
+            <textarea id="jsonInput" oninput="onJsonChanged()" placeholder='{"project_name": "...", "timeline": {...}}'></textarea>
+          </div>
+
+          <!-- BOTTOM PRIMARY ACTION: EXPORT TO CAPCUT (Matches macOS) -->
+          <div class="action-row">
+            <button id="btnExportCapcut" class="pill-cta" onclick="exportCapCut()" disabled>Tạo Dự Án CapCut</button>
+          </div>
         </div>
       </div>
     </section>
 
-    <!-- TAB 2: BỘ CHỦ ĐỀ (4 PACKS) -->
+    <!-- TAB 2: THEME PACKS -->
     <section id="tab-packs" class="tab-panel">
       <div class="packs-grid" id="packsGrid"></div>
     </section>
 
     <!-- TAB 3: TIMELINE DRAFT -->
     <section id="tab-drafts" class="tab-panel">
-      <div class="card">
+      <div class="glass-card" style="flex:1">
         <div style="display:flex;justify-content:space-between;align-items:center">
-          <div class="card-title" id="lblDraftsTitle">Dự án CapCut gần đây trên máy</div>
-          <button class="icon-btn" id="btnOpenCapcut" onclick="openCapCutRoot()">Mở thư mục CapCut Drafts</button>
+          <div class="sec-title" id="lblDraftsTitle">Dự án CapCut gần đây trên máy</div>
+          <button class="side-pill-btn" id="btnOpenCapcut" onclick="openCapCutRoot()">Mở thư mục CapCut Drafts</button>
         </div>
         <div id="draftsList" style="display:flex;flex-direction:column;gap:8px"></div>
       </div>
@@ -363,8 +601,8 @@
         Video quay ở chuẩn LOG nhưng máy chưa có file LUT DeLog (.cube). Hãy chọn file .cube để CAedit tự động khôi phục màu chuẩn khi xuất CapCut.
       </div>
       <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:4px">
-        <button class="btn" id="btnDelogLater" onclick="dismissDeLogModal()">Để sau</button>
-        <button class="btn btn-primary" id="btnDelogPick" onclick="importDeLog(true)">Chọn file DeLog (.cube)</button>
+        <button class="side-pill-btn" id="btnDelogLater" onclick="dismissDeLogModal()">Để sau</button>
+        <button class="paste-btn" style="background:var(--accent);color:#000;border-color:var(--accent)" id="btnDelogPick" onclick="importDeLog(true)">Chọn file DeLog (.cube)</button>
       </div>
     </div>
   </div>
@@ -372,6 +610,13 @@
   <div id="toast" class="toast"></div>
 
   <script>
+    const MODE_ACCENTS = {
+      review: ['#40C7FA', 'rgba(64, 199, 250, 0.24)'],
+      recap: ['#AD80FF', 'rgba(173, 128, 255, 0.24)'],
+      vlog: ['#38D999', 'rgba(56, 217, 153, 0.24)'],
+      food_silent: ['#FFAD42', 'rgba(255, 173, 66, 0.24)'],
+    };
+
     let state = {
       lang: 'en',
       mode: 'review',
@@ -379,61 +624,79 @@
       dataRoot: '',
       capcutRoot: '',
       hasAnalyzed: false,
+      isRunning: false,
+      showConsole: false,
+      showRawJson: false,
+      validPlanObj: null,
       detectedLogs: [],
       missingLuts: [],
+      folderPath: '',
+      clipCount: 0,
     };
 
     const I18N = {
       vi: {
-        tabPacks: 'Bộ Chủ Đề (4)', tabSetup: 'Thiết lập & AI', tabDrafts: 'Timeline Draft',
-        diskLbl: 'Ổ', openData: 'Mở CAedit_Data',
-        step1: '1. Thư mục Footage & Phong cách dựng',
-        folderPh: 'Chọn thư mục chứa video quay gốc...', pickFolder: 'Chọn thư mục',
-        noFolder: 'Chưa chọn thư mục footage',
-        subReview: '13 mẫu text', subVlog: 'Tự nhiên', subRecap: 'Bám beat', nameFood: 'Ẩm thực', subFood: 'Giữ ASMR',
-        packTitle: 'Bộ Chủ Đề (Oswald & iCiel Panton)', packAuto: 'Tự động (AI Agent tự chọn theo nội dung)',
-        briefTitle: 'Ghi chú / Brief cho Đạo diễn',
+        tabPacks: 'Bộ Chủ Đề', tabSetup: 'Thiết lập & AI',
+        step1: 'Nguồn & Phong cách', pickEmpty: 'Chọn thư mục video', pickSub: 'Hỗ trợ MP4, MOV, MXF, WAV',
+        btnChoose: 'Chọn', btnChange: 'Đổi', analyzedBadge: 'Đã phân tích',
+        nameFood: 'Ẩm thực', manage: 'Quản lý',
+        packAutoAgent: 'Bộ Chủ Đề: Để AI Agent tự đề xuất', packAutoChat: 'Bộ Chủ Đề: Tự động (theo Sub)',
+        briefTitle: 'Ghi chú / Brief (Tùy chọn)', clear: 'Xóa',
         briefPh: 'Ghi chú thêm: điểm cần nhấn mạnh, đoạn muốn giữ hoặc cắt bỏ, tên riêng / thuật ngữ...',
         installDelog: 'Cài file DeLog', swapDelog: 'Đổi file DeLog',
-        analyze: 'Phân tích Video', stop: 'Dừng',
-        step2: '2. Chế độ điều phối Đạo diễn',
-        copyPrompt: 'Copy Prompt Đạo diễn', pasteJson: 'Dán JSON kịch bản từ AI Chat',
-        jsonPh: 'Dán JSON {"project_name": "...", "timeline": {...}} vào đây...',
-        exportCapcut: 'Xuất sang CapCut', console: 'Nhật ký hệ thống (Console)',
+        analyze: 'Phân tích Footage', reanalyze: 'Phân tích lại Footage', analyzing: 'Đang phân tích...',
+        step2: 'Đạo diễn AI',
+        copyAgent: 'Copy Lệnh AI Agent (Antigravity)', copyChat: 'Copy Yêu Cầu Đạo Diễn',
+        agentHint: 'Dán thẳng vào Antigravity: Agent tự đọc sub, soi contact sheet, dựng theo chương & xuất CapCut.',
+        pasteHint: "Bấm 'Copy Yêu Cầu Đạo Diễn' -> gửi AI -> dán kịch bản JSON vào đây.",
+        pasteClip: 'Dán từ Clipboard', editJson: 'Nhập tay',
+        stAroll: 'Cảnh chính', stBroll: 'B-Roll phủ', stText: 'Chữ & Hiệu ứng', stSfx: 'Âm thanh SFX',
+        pasteNew: 'Dán bản mới', viewJson: 'Xem JSON', backSummary: 'Xem tóm tắt', pasteJson: 'Dán JSON',
+        exportCapcut: 'Tạo Dự Án CapCut',
         draftsTitle: 'Dự án CapCut gần đây trên máy', openCapcut: 'Mở thư mục CapCut Drafts',
         delogModalTitle: 'Thiếu file màu DeLog (.cube)', later: 'Để sau', pickDelog: 'Chọn file DeLog (.cube)',
-        missPrefix: 'Thiếu file DeLog (.cube): ', readySuffix: ' · DeLog sẵn sàng',
+        missPrefix: 'Thiếu file DeLog (.cube): ', readySuffix: ' · DeLog đã sẵn sàng',
         needFolderToast: 'Vui lòng chọn thư mục footage trước!', stoppedToast: 'Đã dừng tiến trình',
-        copiedAgent: 'Đã copy Prompt AI Agent!', copiedChat: 'Đã copy Prompt AI Chat!',
-        exportingToast: 'Đang xuất dự án sang CapCut...',
+        copiedAgent: 'Đã copy Lệnh AI Agent!', copiedChat: 'Đã copy Yêu Cầu Đạo Diễn!',
+        exportingToast: 'Đang xuất dự án sang CapCut...', readyLog: 'Sẵn sàng xử lý',
+        logShow: 'Log ▴', logHide: 'Ẩn ▾',
       },
       en: {
-        tabPacks: 'Themes (4)', tabSetup: 'Setup & AI', tabDrafts: 'Timeline Draft',
-        diskLbl: 'DISK', openData: 'Open Data',
-        step1: '1. Footage Folder & Editing Style',
-        folderPh: 'Select raw video footage folder...', pickFolder: 'Browse',
-        noFolder: 'No footage folder selected',
-        subReview: '13 text styles', subVlog: 'Natural', subRecap: 'Beat-synced', nameFood: 'Food', subFood: 'Keep ASMR',
-        packTitle: 'Theme Pack (Oswald & iCiel Panton)', packAuto: 'Auto (AI Agent selects by content)',
-        briefTitle: 'Director Notes / Brief',
+        tabPacks: 'Themes', tabSetup: 'Setup & AI',
+        step1: 'Footage & Style', pickEmpty: 'Select footage folder', pickSub: 'Supports MP4, MOV, MXF, WAV',
+        btnChoose: 'Browse', btnChange: 'Change', analyzedBadge: 'Analyzed',
+        nameFood: 'Food', manage: 'Manage',
+        packAutoAgent: 'Theme Pack: AI Agent Auto', packAutoChat: 'Theme Pack: Auto (by Sub)',
+        briefTitle: 'Director Notes / Brief (Optional)', clear: 'Clear',
         briefPh: 'Optional notes: key points to highlight, parts to keep or cut, proper nouns or terms...',
         installDelog: 'Install DeLog', swapDelog: 'Switch DeLog',
-        analyze: 'Analyze Footage', stop: 'Stop',
-        step2: '2. AI Director Mode',
-        copyPrompt: 'Copy Director Prompt', pasteJson: 'Paste JSON Script from AI Chat',
-        jsonPh: 'Paste JSON {"project_name": "...", "timeline": {...}} here...',
-        exportCapcut: 'Export to CapCut', console: 'System Console',
+        analyze: 'Analyze Footage', reanalyze: 'Re-analyze Footage', analyzing: 'Analyzing...',
+        step2: 'AI Director',
+        copyAgent: 'Copy AI Agent Prompt (Antigravity)', copyChat: 'Copy Director Prompt',
+        agentHint: 'Paste into Antigravity: Agent reads transcripts, inspects contact sheets, plans chapters & exports CapCut.',
+        pasteHint: "Click 'Copy Director Prompt' -> send to AI -> paste JSON script here.",
+        pasteClip: 'Paste from Clipboard', editJson: 'Edit JSON',
+        stAroll: 'Main Clips', stBroll: 'B-Roll', stText: 'Text & FX', stSfx: 'SFX Audio',
+        pasteNew: 'Paste New', viewJson: 'View JSON', backSummary: 'Summary', pasteJson: 'Paste JSON',
+        exportCapcut: 'Export to CapCut',
         draftsTitle: 'Recent CapCut Projects', openCapcut: 'Open CapCut Drafts',
         delogModalTitle: 'Missing DeLog LUT (.cube)', later: 'Later', pickDelog: 'Select DeLog LUT (.cube)',
         missPrefix: 'Missing DeLog LUT (.cube): ', readySuffix: ' · DeLog ready',
         needFolderToast: 'Please select a footage folder first!', stoppedToast: 'Process stopped',
-        copiedAgent: 'Copied AI Agent Prompt!', copiedChat: 'Copied AI Chat Prompt!',
-        exportingToast: 'Exporting project to CapCut...',
+        copiedAgent: 'Copied AI Agent Prompt!', copiedChat: 'Copied Director Prompt!',
+        exportingToast: 'Exporting project to CapCut...', readyLog: 'Ready',
+        logShow: 'Log ▴', logHide: 'Hide ▾',
       }
     };
 
-    function tr(key) {
-      return (I18N[state.lang] || I18N.en)[key] || key;
+    function tr(key) { return (I18N[state.lang] || I18N.en)[key] || key; }
+
+    function toast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.style.display = 'block';
+      clearTimeout(window._tToast);
+      window._tToast = setTimeout(() => el.style.display = 'none', 2800);
     }
 
     function applyLanguage(lang) {
@@ -443,40 +706,60 @@
       document.getElementById('langVi').classList.toggle('active', state.lang === 'vi');
       document.getElementById('tabBtnPacks').textContent = tr('tabPacks');
       document.getElementById('tabBtnSetup').textContent = tr('tabSetup');
-      document.getElementById('tabBtnDrafts').textContent = tr('tabDrafts');
-      document.getElementById('tDiskLbl').textContent = tr('diskLbl');
-      document.getElementById('btnOpenData').textContent = tr('openData');
       document.getElementById('lblStep1').textContent = tr('step1');
-      document.getElementById('folderInput').placeholder = tr('folderPh');
-      document.getElementById('btnPickFolder').textContent = tr('pickFolder');
-      if (!document.getElementById('folderInput').value.trim()) {
-        document.getElementById('folderMeta').textContent = tr('noFolder');
-      }
-      document.getElementById('subReview').textContent = tr('subReview');
-      document.getElementById('subVlog').textContent = tr('subVlog');
-      document.getElementById('subRecap').textContent = tr('subRecap');
       document.getElementById('nameFood').textContent = tr('nameFood');
-      document.getElementById('subFood').textContent = tr('subFood');
-      document.getElementById('lblPackTitle').textContent = tr('packTitle');
-      document.getElementById('optPackAuto').textContent = tr('packAuto');
+      document.getElementById('btnManagePacks').textContent = tr('manage');
       document.getElementById('lblBriefTitle').textContent = tr('briefTitle');
+      document.getElementById('btnClearBrief').textContent = tr('clear');
       document.getElementById('briefInput').placeholder = tr('briefPh');
       document.getElementById('btnInstallDelog').textContent = tr('installDelog');
       document.getElementById('btnSwapDelog').textContent = tr('swapDelog');
-      document.getElementById('btnAnalyze').textContent = tr('analyze');
-      document.getElementById('btnStop').textContent = tr('stop');
       document.getElementById('lblStep2').textContent = tr('step2');
-      document.getElementById('btnCopyPrompt').textContent = tr('copyPrompt');
-      document.getElementById('lblPasteJson').textContent = tr('pasteJson');
-      document.getElementById('jsonInput').placeholder = tr('jsonPh');
+      document.getElementById('agentHintBox').textContent = tr('agentHint');
+      document.getElementById('pasteHint').textContent = tr('pasteHint');
+      document.getElementById('btnPasteClip').textContent = tr('pasteClip');
+      document.getElementById('btnEditJson').textContent = tr('editJson');
+      document.getElementById('lblStAroll').textContent = tr('stAroll');
+      document.getElementById('lblStBroll').textContent = tr('stBroll');
+      document.getElementById('lblStText').textContent = tr('stText');
+      document.getElementById('lblStSfx').textContent = tr('stSfx');
+      document.getElementById('btnPasteNew').textContent = tr('pasteNew');
+      document.getElementById('btnViewJson').textContent = tr('viewJson');
+      document.getElementById('btnClearJson').textContent = tr('clear');
+      document.getElementById('btnRawPaste').textContent = tr('pasteJson');
+      document.getElementById('btnBackSummary').textContent = tr('backSummary');
+      document.getElementById('btnRawClear').textContent = tr('clear');
       document.getElementById('btnExportCapcut').textContent = tr('exportCapcut');
-      document.getElementById('lblConsole').textContent = tr('console');
       document.getElementById('lblDraftsTitle').textContent = tr('draftsTitle');
       document.getElementById('btnOpenCapcut').textContent = tr('openCapcut');
       document.getElementById('delogModalTitle').textContent = tr('delogModalTitle');
       document.getElementById('btnDelogLater').textContent = tr('later');
       document.getElementById('btnDelogPick').textContent = tr('pickDelog');
+      document.getElementById('cachePill').textContent = tr('analyzedBadge');
+      document.getElementById('logToggleLbl').textContent = state.showConsole ? tr('logHide') : tr('logShow');
+      refreshDynamicButtons();
       updateDeLogUI();
+    }
+
+    function refreshDynamicButtons() {
+      const hasFolder = !!state.folderPath;
+      document.getElementById('btnPickFolder').textContent = hasFolder ? tr('btnChange') : tr('btnChoose');
+      if (!hasFolder) {
+        document.getElementById('folderNameLbl').textContent = tr('pickEmpty');
+        document.getElementById('folderMeta').textContent = tr('pickSub');
+      }
+      document.getElementById('optPackAuto').textContent = state.target === 'ai_agent' ? tr('packAutoAgent') : tr('packAutoChat');
+      const copyBtn = document.getElementById('btnCopyPrompt');
+      copyBtn.textContent = state.target === 'ai_agent' ? tr('copyAgent') : tr('copyChat');
+      copyBtn.classList.toggle('ready-agent', state.target === 'ai_agent' && state.hasAnalyzed);
+      copyBtn.classList.toggle('ready-chat', state.target === 'ai_chat' && state.hasAnalyzed);
+
+      const btnAn = document.getElementById('btnAnalyze');
+      btnAn.disabled = state.isRunning || !hasFolder;
+      btnAn.classList.toggle('secondary', state.hasAnalyzed && !state.isRunning);
+      btnAn.textContent = state.isRunning ? tr('analyzing') : (state.hasAnalyzed ? tr('reanalyze') : tr('analyze'));
+      document.getElementById('btnStop').classList.toggle('show', state.isRunning);
+      document.getElementById('statusDot').classList.toggle('running', state.isRunning);
     }
 
     async function setLanguage(lang) {
@@ -486,45 +769,121 @@
       }
     }
 
-    function toast(msg) {
-      const el = document.getElementById('toast');
-      el.textContent = msg;
-      el.style.display = 'block';
-      clearTimeout(window._tToast);
-      window._tToast = setTimeout(() => el.style.display = 'none', 3000);
-    }
-
     function switchTab(id, btn) {
       document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
       document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
       document.getElementById('tab-' + id).classList.add('active');
-      btn.classList.add('active');
+      if (btn) btn.classList.add('active');
     }
 
-    function selectMode(m, card) {
+    function selectMode(m, btn) {
       state.mode = m;
-      document.querySelectorAll('.mode-card').forEach(c => c.classList.remove('active'));
-      card.classList.add('active');
-      const fp = document.getElementById('folderInput').value.trim();
-      if (fp) inspectFolder(fp);
+      document.querySelectorAll('.mode-pill').forEach(c => c.classList.remove('active'));
+      btn.classList.add('active');
+      const [acc, soft] = MODE_ACCENTS[m] || MODE_ACCENTS.review;
+      document.documentElement.style.setProperty('--accent', acc);
+      document.documentElement.style.setProperty('--accent-soft', soft);
+      document.getElementById('packBar').style.display = (m === 'food_silent') ? 'none' : 'flex';
+      if (state.folderPath) inspectFolder(state.folderPath);
     }
 
     function setTarget(t) {
       state.target = t;
       document.getElementById('tglAgent').classList.toggle('active', t === 'ai_agent');
       document.getElementById('tglChat').classList.toggle('active', t === 'ai_chat');
-      document.getElementById('chatExportBox').style.display = t === 'ai_chat' ? 'flex' : 'none';
+      document.getElementById('agentHintBox').style.display = (t === 'ai_agent') ? 'block' : 'none';
+      refreshDynamicButtons();
+    }
+
+    function toggleClearBrief() {
+      document.getElementById('btnClearBrief').style.display = document.getElementById('briefInput').value ? 'inline-block' : 'none';
+    }
+    function clearBrief() {
+      document.getElementById('briefInput').value = '';
+      toggleClearBrief();
+    }
+
+    function toggleConsole() {
+      state.showConsole = !state.showConsole;
+      document.getElementById('consoleBox').classList.toggle('show', state.showConsole);
+      document.getElementById('logToggleLbl').textContent = state.showConsole ? tr('logHide') : tr('logShow');
+    }
+
+    function extractValidPlan(raw) {
+      const s = (raw || '').trim();
+      if (!s) return null;
+      const m = s.match(/```(?:json)?\s*(\{[\s\S]*\})\s*```/i);
+      const cand = m ? m[1] : s;
+      try {
+        const obj = JSON.parse(cand);
+        if (obj && typeof obj === 'object' && obj.timeline) return obj;
+      } catch (e) {}
+      return null;
+    }
+
+    function onJsonChanged() {
+      const raw = document.getElementById('jsonInput').value;
+      const obj = extractValidPlan(raw);
+      state.validPlanObj = obj;
+      const expBtn = document.getElementById('btnExportCapcut');
+      expBtn.disabled = state.isRunning || !obj;
+      expBtn.classList.toggle('export-ready', !state.isRunning && !!obj);
+      document.getElementById('tabBtnDrafts').classList.toggle('ready', !!obj);
+      document.getElementById('btnBackSummary').style.display = obj ? 'inline-block' : 'none';
+
+      if (obj) {
+        const tl = obj.timeline || {};
+        document.getElementById('planProjName').textContent = obj.project_name || 'CAedit_Project';
+        document.getElementById('planAspectBadge').textContent = obj.project_aspect_ratio || '9:16';
+        document.getElementById('stAroll').textContent = (tl.a_roll_segments || tl.video_segments || []).length;
+        document.getElementById('stBroll').textContent = (tl.b_roll_segments || []).length;
+        document.getElementById('stText').textContent = (tl.text_segments || []).length;
+        document.getElementById('stSfx').textContent = (tl.sfx_events || []).length;
+      }
+      renderRightCenter();
+    }
+
+    function showRawJsonEditor(flag) {
+      state.showRawJson = flag;
+      renderRightCenter();
+    }
+
+    function renderRightCenter() {
+      const hasRaw = !!document.getElementById('jsonInput').value.trim();
+      const hasValid = !!state.validPlanObj;
+      document.getElementById('pasteZone').style.display = (!hasValid && !hasRaw && !state.showRawJson) ? 'flex' : 'none';
+      document.getElementById('planPreview').style.display = (hasValid && !state.showRawJson) ? 'flex' : 'none';
+      document.getElementById('rawJsonWrap').style.display = (state.showRawJson || (hasRaw && !hasValid)) ? 'flex' : 'none';
+    }
+
+    async function pasteFromClipboard() {
+      try {
+        const txt = await navigator.clipboard.readText();
+        if (txt) {
+          document.getElementById('jsonInput').value = txt;
+          state.showRawJson = false;
+          onJsonChanged();
+        }
+      } catch (e) {
+        showRawJsonEditor(true);
+      }
+    }
+
+    function clearPlanJson() {
+      document.getElementById('jsonInput').value = '';
+      state.showRawJson = false;
+      onJsonChanged();
     }
 
     function updateTelemetry(t) {
       if (!t) return;
       document.getElementById('tCpu').textContent = Math.round(t.cpu_percent || 0) + '%';
-      const gpuShort = (t.gpu_name || 'GPU').replace(/NVIDIA GeForce |AMD Radeon |Qualcomm\(R\) |Intel\(R\) /gi, '').slice(0, 16);
+      const gpuShort = (t.gpu_name || 'GPU').replace(/NVIDIA GeForce |AMD Radeon |Qualcomm\(R\) |Intel\(R\) |Adreno\(TM\) /gi, '').slice(0, 10);
       document.getElementById('tGpu').textContent = t.gpu_percent != null ? `${Math.round(t.gpu_percent)}%` : gpuShort;
-      document.getElementById('tRam').textContent = `${t.ram_used_gb || 0}/${t.ram_total_gb || 0}G`;
-      document.getElementById('tDisk').textContent = `${t.disk_free_gb || 0}G`;
-      const armTag = t.is_arm64 ? ' · ARM64 Snapdragon' : '';
-      document.getElementById('cpuSubLabel').textContent = `${t.cpu_name || 'Windows'}${armTag}`;
+      document.getElementById('tRam').textContent = `${Math.round(t.ram_percent || 0)}%`;
+      document.getElementById('tDisk').textContent = `${t.disk_free_gb || 0} GB`;
+      const armTag = t.is_arm64 ? ' · ARM64' : '';
+      document.getElementById('brandTooltip').title = `${t.cpu_name || 'Windows'}${armTag} · GPU: ${t.gpu_name || ''} · RAM ${t.ram_used_gb}/${t.ram_total_gb}G`;
     }
 
     function updateDeLogUI() {
@@ -555,14 +914,13 @@
       state.capcutRoot = s.capcut_drafts_root || '';
       updateTelemetry(s.telemetry);
 
-      // Populate packs dropdown & Tab 2
       const sel = document.getElementById('packSelect');
       const grid = document.getElementById('packsGrid');
       grid.innerHTML = '';
       (s.theme_packs || []).forEach(p => {
         const opt = document.createElement('option');
         opt.value = p.id;
-        opt.textContent = `${p.name} — ${p.subtitle || ''}`;
+        opt.textContent = `${p.name} - ${p.subtitle || ''}`;
         sel.appendChild(opt);
 
         const roles = Object.keys(p.text_roles || {});
@@ -570,8 +928,8 @@
         card.className = 'pack-card';
         card.innerHTML = `
           <div style="display:flex;justify-content:space-between;align-items:center">
-            <div style="font-size:15px;font-weight:800;color:${(p.preview_palette||{}).accent||'#38BDF8'}">${p.name}</div>
-            <span class="ver-badge">${roles.length} mẫu text</span>
+            <div style="font-size:15px;font-weight:800;color:${(p.preview_palette||{}).accent||'#40C7FA'}">${p.name}</div>
+            <span class="ver-badge">${roles.length} text</span>
           </div>
           <div style="font-size:11.5px;color:var(--muted)">${p.subtitle || ''}</div>
           <div>${roles.map(r => `<span class="role-pill">${r}</span>`).join('')}</div>
@@ -579,64 +937,81 @@
         grid.appendChild(card);
       });
 
-      // Populate drafts Tab 3
       const dList = document.getElementById('draftsList');
       dList.innerHTML = (s.drafts || []).length
         ? s.drafts.map(d => `
-            <div style="display:flex;justify-content:space-between;align-items:center;padding:9px 12px;border-radius:10px;background:rgba(255,255,255,0.04);border:1px solid var(--border)">
+            <div style="display:flex;justify-content:space-between;align-items:center;padding:9px 12px;border-radius:10px;background:rgba(255,255,255,0.04);border:1px solid var(--border-soft)">
               <div><div style="font-size:13px;font-weight:700">${d.name}</div><div style="font-size:10.5px;color:var(--muted)">${d.mtime}</div></div>
-              <button class="icon-btn" onclick="openAnyPath('${d.path.replace(/\\/g, '\\\\')}')">Mở thư mục</button>
+              <button class="side-pill-btn" onclick="openAnyPath('${d.path.replace(/\\/g, '\\\\')}')">Open</button>
             </div>
           `).join('')
-        : '<div style="font-size:12px;color:var(--muted)">Chưa tìm thấy dự án CapCut nào.</div>';
+        : '<div style="font-size:12px;color:var(--muted)">No CapCut projects found yet.</div>';
 
-      document.getElementById('consoleBox').textContent = (s.logs || []).join('\n');
+      updateLogs(s.logs || []);
+      renderRightCenter();
       setInterval(pollLoop, 1800);
+    }
+
+    function updateLogs(lines) {
+      const box = document.getElementById('consoleBox');
+      const txt = lines.join('\n');
+      if (box.textContent !== txt) {
+        box.textContent = txt;
+        box.scrollTop = box.scrollHeight;
+      }
+      for (let i = lines.length - 1; i >= 0; i--) {
+        if (!lines[i].startsWith('[PROGRESS]') && !lines[i].startsWith('[PHASE]')) {
+          document.getElementById('latestLogLine').textContent = lines[i];
+          return;
+        }
+      }
+      document.getElementById('latestLogLine').textContent = tr('readyLog');
     }
 
     async function pollLoop() {
       if (!window.pywebview || !window.pywebview.api) return;
       const st = await window.pywebview.api.poll_status();
+      state.isRunning = !!st.is_running;
       updateTelemetry(st.telemetry);
-      document.getElementById('btnAnalyze').disabled = st.is_running;
-      document.getElementById('btnStop').style.display = st.is_running ? 'inline-block' : 'none';
 
       const pBox = document.getElementById('progressBox');
       if (st.is_running || (st.progress_total > 0 && st.current_phase)) {
         pBox.classList.add('show');
-        document.getElementById('phaseLbl').textContent = st.current_phase || 'Đang xử lý...';
+        document.getElementById('phaseLbl').textContent = st.current_phase || '...';
         document.getElementById('ratioLbl').textContent = `${st.progress_current}/${st.progress_total}`;
         document.getElementById('stageLbl').textContent = st.current_stage || '';
-        const pct = st.progress_total > 0 ? Math.min(100, Math.round((st.progress_current / st.progress_total) * 100)) : 20;
+        const pct = st.progress_total > 0 ? Math.min(100, Math.round((st.progress_current / st.progress_total) * 100)) : 18;
         document.getElementById('barFill').style.width = pct + '%';
+      } else {
+        pBox.classList.remove('show');
       }
 
-      if (st.current_phase === 'Phân tích hoàn tất') state.hasAnalyzed = true;
+      if (st.current_phase === 'Phân tích hoàn tất') {
+        state.hasAnalyzed = true;
+        document.getElementById('cachePill').classList.add('show');
+      }
       state.detectedLogs = st.detected_log_profiles || [];
       state.missingLuts = st.missing_luts || [];
+      refreshDynamicButtons();
       updateDeLogUI();
 
       if (st.show_missing_delog_popup && state.missingLuts.length > 0) {
-        document.getElementById('delogModalMsg').textContent =
-          `Video quay ở chuẩn LOG (${state.missingLuts.join(', ')}) nhưng chưa có file LUT DeLog (.cube). Chọn file .cube để CAedit tự động khôi phục màu chuẩn khi xuất CapCut.`;
+        document.getElementById('delogModalMsg').textContent = state.lang === 'en'
+          ? `LOG footage detected (${state.missingLuts.join(', ')}) without a matching .cube DeLog LUT. Select a .cube file so CAedit can restore color automatically.`
+          : `Video quay ở chuẩn LOG (${state.missingLuts.join(', ')}) nhưng chưa có file LUT DeLog (.cube). Chọn file .cube để CAedit tự động khôi phục màu chuẩn khi xuất CapCut.`;
         document.getElementById('delogModal').classList.add('show');
       }
 
       const hud = document.getElementById('liveHud');
       if (st.agent_live && st.agent_live.active) {
         hud.classList.add('show');
-        document.getElementById('liveTitle').textContent = st.agent_live.title || 'AI Agent đang điều khiển CAedit...';
+        document.getElementById('liveTitle').textContent = st.agent_live.title || 'AI AGENT ACTIVE';
         document.getElementById('liveSub').textContent = st.agent_live.detail || '';
       } else {
         hud.classList.remove('show');
       }
 
-      const box = document.getElementById('consoleBox');
-      const txt = (st.logs || []).join('\n');
-      if (box.textContent !== txt) {
-        box.textContent = txt;
-        box.scrollTop = box.scrollHeight;
-      }
+      updateLogs(st.logs || []);
     }
 
     async function pickFolder() {
@@ -648,21 +1023,25 @@
       if (r && r.ok) applyFolderInfo(r);
     }
     function applyFolderInfo(r) {
-      document.getElementById('folderInput').value = r.path;
+      state.folderPath = r.path || '';
+      state.clipCount = r.clip_count || 0;
+      document.getElementById('folderInput').value = state.folderPath;
+      const parts = state.folderPath.replace(/\\/g, '/').split('/').filter(Boolean);
+      document.getElementById('folderNameLbl').textContent = parts[parts.length - 1] || state.folderPath;
+      document.getElementById('folderMeta').textContent = `${state.clipCount} ${state.lang === 'en' ? 'files' : 'tệp'} · ${state.folderPath}`;
       state.hasAnalyzed = !!r.has_cache;
+      document.getElementById('cachePill').classList.toggle('show', state.hasAnalyzed);
       state.detectedLogs = r.detected_log_profiles || [];
       state.missingLuts = r.missing_luts || [];
-      document.getElementById('folderMeta').textContent =
-        `${r.clip_count} clip video · ${r.has_cache ? 'Đã có dữ liệu phân tích sẵn' : 'Chưa phân tích'}`;
+      refreshDynamicButtons();
       updateDeLogUI();
     }
 
     async function startAnalysis() {
-      const fp = document.getElementById('folderInput').value.trim();
-      if (!fp) return toast(tr('needFolderToast'));
+      if (!state.folderPath) return toast(tr('needFolderToast'));
       const brief = document.getElementById('briefInput').value;
       const pack = document.getElementById('packSelect').value;
-      const r = await window.pywebview.api.start_analysis(fp, state.mode, brief, pack);
+      const r = await window.pywebview.api.start_analysis(state.folderPath, state.mode, brief, pack);
       if (!r.ok) toast(r.error || 'Analysis error');
     }
 
@@ -672,10 +1051,9 @@
     }
 
     async function copyPrompt() {
-      const fp = document.getElementById('folderInput').value.trim();
       const brief = document.getElementById('briefInput').value;
       const pack = document.getElementById('packSelect').value;
-      const r = await window.pywebview.api.build_prompt(state.target, fp, state.mode, brief, pack);
+      const r = await window.pywebview.api.build_prompt(state.target, state.folderPath, state.mode, brief, pack);
       if (r && r.ok && r.prompt) {
         try { await navigator.clipboard.writeText(r.prompt); } catch (e) {}
         toast(state.target === 'ai_agent' ? tr('copiedAgent') : tr('copiedChat'));
@@ -697,7 +1075,7 @@
         document.getElementById('delogModal').classList.remove('show');
         state.missingLuts = r.missing_luts || [];
         updateDeLogUI();
-        toast(`Đã cài file DeLog (${r.filename}) cho ${profile}!`);
+        toast(`DeLog LUT (${r.filename}) -> ${profile}`);
       }
     }
 
