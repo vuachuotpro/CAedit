@@ -320,6 +320,7 @@ def run_pipeline(
     luts_dir: Path,
     custom_brief: str = "",
     speech_lang: str = "auto",
+    force_archive: bool = False,
 ) -> None:
     luts_dir.mkdir(parents=True, exist_ok=True)
     log("IO", f"Mounted Source Directory: {source_dir}")
@@ -336,10 +337,30 @@ def run_pipeline(
         [
             p for p in source_dir.rglob("*")
             if p.is_file() and not p.name.startswith(".")
+            and "Analysis_Cache" not in p.parts
             and p.suffix.lower() in (VIDEO_EXTENSIONS | AUDIO_EXTENSIONS)
         ]
     )
     total = len(files)
+
+    # Auto-switch to Zero-RAM-Overflow Streaming Archive Mode for large/multi-folder projects (e.g. 950GB / 100+ event folders)
+    from archive_indexer import run_archive_pipeline, should_use_archive_mode
+    use_archive, folder_groups = should_use_archive_mode(source_dir, files)
+    if force_archive or use_archive:
+        run_archive_pipeline(
+            source_dir=source_dir,
+            groups=folder_groups,
+            mode=mode,
+            broll_density=broll_density,
+            style_profile_path=style_profile_path,
+            output_context_path=output_context_path,
+            luts_dir=luts_dir,
+            custom_brief=custom_brief,
+            speech_lang=speech_lang,
+            log_fn=log,
+            build_contact_sheet_fn=_build_director_contact_sheet,
+        )
+        return
     # Smart Stage 1 worker cap: saturate decoders cleanly without thrashing disk/RAM on Windows or 16GB machines
     cpu_n = os.cpu_count() or 6
     if sys.platform == "win32":
@@ -805,6 +826,7 @@ def main() -> None:
     parser.add_argument("--luts-dir", default="Workspace/Shared_Assets/LUTS", help="Shared LUTs directory")
     parser.add_argument("--brief", default="", help="Optional user custom brief / dish list for local VLM guidance")
     parser.add_argument("--lang", choices=["auto", "vi", "en"], default="auto", help="Speech recognition language (default: auto-detect from voice)")
+    parser.add_argument("--archive-mode", action="store_true", help="Force Zero-RAM-Overflow per-folder Archive Indexing mode")
     args = parser.parse_args()
 
     run_pipeline(
@@ -816,6 +838,7 @@ def main() -> None:
         luts_dir=Path(args.luts_dir),
         custom_brief=args.brief,
         speech_lang=args.lang,
+        force_archive=bool(args.archive_mode),
     )
 
 

@@ -535,6 +535,69 @@ def cmd_qc_draft(args: argparse.Namespace) -> None:
     )
 
 
+def cmd_archive_chapters(args: argparse.Namespace) -> None:
+    analysis_path = Path(args.analysis)
+    if not analysis_path.is_file():
+        print(json.dumps({"ok": False, "error": f"Analysis file not found: {analysis_path}"}, ensure_ascii=False))
+        sys.exit(1)
+    data = json.loads(analysis_path.read_text(encoding="utf-8"))
+    out = {
+        "ok": True,
+        "archive_mode": bool(data.get("archive_mode")),
+        "archive_stats": data.get("archive_stats") or {},
+        "vo_chapters": [
+            {
+                "chapter_id": c.get("chapter_id"),
+                "source_file": c.get("source_file"),
+                "start_ms": c.get("start_ms"),
+                "end_ms": c.get("end_ms"),
+                "duration_sec": c.get("duration_sec"),
+                "word_count": c.get("word_count"),
+                "keywords": c.get("keywords") or [],
+                "suggested_folders": c.get("suggested_folders") or [],
+                "preview_text": c.get("preview_text") or "",
+            }
+            for c in (data.get("vo_chapters") or [])
+        ],
+        "folder_count": len(data.get("folder_summaries") or []),
+    }
+    print(json.dumps(out, ensure_ascii=False, indent=2))
+
+
+def cmd_search_archive(args: argparse.Namespace) -> None:
+    from archive_indexer import search_archive_clips
+    folders = [x.strip() for x in (args.folders or "").split(",") if x.strip()]
+    res = search_archive_clips(
+        analysis_path=Path(args.analysis),
+        query=args.query or "",
+        folder_filter=folders or None,
+        top_k=max(5, int(args.top)),
+    )
+    print(json.dumps(res, ensure_ascii=False, indent=2))
+
+
+def cmd_export_chapter_bundle(args: argparse.Namespace) -> None:
+    from archive_indexer import build_chapter_bundle
+    folders = [x.strip() for x in (args.folders or "").split(",") if x.strip()]
+    res = build_chapter_bundle(
+        analysis_path=Path(args.analysis),
+        chapter_id=args.chapter,
+        top_k=max(5, int(args.top)),
+        extra_folders=folders or None,
+    )
+    print(json.dumps(res, ensure_ascii=False, indent=2))
+
+
+def cmd_merge_plans(args: argparse.Namespace) -> None:
+    from archive_indexer import merge_chapter_plans
+    res = merge_chapter_plans(
+        plan_paths=[Path(p) for p in args.plans],
+        out_path=Path(args.out),
+        project_name=args.project_name or "",
+    )
+    print(json.dumps(res, ensure_ascii=False, indent=2))
+
+
 def main() -> None:
     if hasattr(sys.stdout, "reconfigure"):
         try:
@@ -544,13 +607,33 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="CAedit Agent Director Toolkit CLI")
     sub = parser.add_subparsers(dest="cmd", required=True)
 
-    sub.add_parser("inspect-catalog", help="List verified Theme Packs, Templates, FULL_VN Fonts, Transitions & HyperFrames status")
+    sub.add_parser("inspect-catalog", help="List verified Theme Packs, Templates, FULL_VN Fonts, Transitions & SFX")
 
     p_fr = sub.add_parser("extract-frame", help="Extract crisp video frame with CapCut X/Y coordinate grid")
     p_fr.add_argument("--video", required=True)
     p_fr.add_argument("--sec", type=float, required=True)
     p_fr.add_argument("--out", required=True)
     p_fr.add_argument("--no-grid", dest="grid", action="store_false", default=True)
+
+    p_ac = sub.add_parser("archive-chapters", help="List auto-split VO chapters & matching event folders for Large Archives")
+    p_ac.add_argument("--analysis", required=True)
+
+    p_sa = sub.add_parser("search-archive", help="Retrieve Top-K matching B-Roll clips from 100+ indexed event folders")
+    p_sa.add_argument("--analysis", required=True)
+    p_sa.add_argument("--query", default="")
+    p_sa.add_argument("--folders", default="", help="Optional comma-separated event folder names to restrict search")
+    p_sa.add_argument("--top", type=int, default=35)
+
+    p_eb = sub.add_parser("export-chapter-bundle", help="Export compact cluster JSON + contact sheets for one VO chapter")
+    p_eb.add_argument("--analysis", required=True)
+    p_eb.add_argument("--chapter", required=True, help="Chapter ID (e.g. ch_01)")
+    p_eb.add_argument("--folders", default="")
+    p_eb.add_argument("--top", type=int, default=35)
+
+    p_mp = sub.add_parser("merge-plans", help="Merge multiple chapter director plan JSONs into one master CapCut plan")
+    p_mp.add_argument("--plans", nargs="+", required=True)
+    p_mp.add_argument("--out", required=True)
+    p_mp.add_argument("--project-name", default="")
 
     p_hf = sub.add_parser("render-hyperframe", help="Compile HyperFrames HTML -> transparent ProRes 4444 .mov + visual QC composite PNG")
     p_hf.add_argument("--html", required=True, help="HyperFrames composition folder or .html file")
@@ -589,6 +672,14 @@ def main() -> None:
         cmd_inspect_catalog(args)
     elif args.cmd == "extract-frame":
         cmd_extract_frame(args)
+    elif args.cmd == "archive-chapters":
+        cmd_archive_chapters(args)
+    elif args.cmd == "search-archive":
+        cmd_search_archive(args)
+    elif args.cmd == "export-chapter-bundle":
+        cmd_export_chapter_bundle(args)
+    elif args.cmd == "merge-plans":
+        cmd_merge_plans(args)
     elif args.cmd == "render-hyperframe":
         cmd_render_hyperframe(args)
     elif args.cmd == "list-templates":
