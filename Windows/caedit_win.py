@@ -422,8 +422,14 @@ class CAeditBridge:
         p = Path(folder_path.strip())
         if not p.is_dir():
             return {"ok": False, "error": "Thư mục không tồn tại."}
-        exts = {".mp4", ".mov", ".m4v", ".mkv", ".mts", ".avi"}
-        clips = [f for f in p.iterdir() if f.is_file() and f.suffix.lower() in exts and not f.name.startswith("._")]
+        exts = {".mp4", ".mov", ".m4v", ".mkv", ".mts", ".avi", ".wav", ".mp3", ".m4a"}
+        clips = [
+            f for f in p.rglob("*")
+            if f.is_file()
+            and f.suffix.lower() in exts
+            and not f.name.startswith(".")
+            and "Analysis_Cache" not in f.parts
+        ]
         cache_dir = p / "Analysis_Cache"
         analysis_file = cache_dir / f"analysis_{mode}.json"
         sheets = sorted(str(s) for s in cache_dir.glob("director_contact_sheet*.jpg")) if cache_dir.is_dir() else []

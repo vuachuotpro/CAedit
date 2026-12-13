@@ -21,3 +21,11 @@ description: Đạo diễn & Tổng biên tập dựng video CapCut Pro bằng C
 4. **Xuất dự án & hậu kiểm QC**:
    - Chạy `capcut_engine.py --plan ... --template ... --output-root ... --live`
    - Chạy `agent_toolkit.py qc-draft` đảm bảo `qc_passed: true` rồi báo cáo ngắn gọn bằng tiếng Việt.
+
+## 2. Chế độ Kho Footage Lớn (`archive_mode: true`, hàng trăm thư mục / 950 GB + VO dài 30 phút)
+Khi `analysis_<mode>.json` có `"archive_mode": true`, **KHÔNG** đọc toàn bộ từng `folder_index.json` cùng lúc để tránh tràn ngữ cảnh. Thay vào đó dùng quy trình khoanh vùng theo cụm (Cluster-by-Cluster):
+1. Chạy `python3 Engine/agent_toolkit.py archive-chapters --analysis <analysis.json>` để xem toàn bộ danh sách Chương VO (`ch_01`, `ch_02`...) và các thư mục sự kiện khớp nhất cho từng chương.
+2. Với từng chương, chạy `python3 Engine/agent_toolkit.py export-chapter-bundle --analysis <analysis.json> --chapter ch_01 --top 35` (hoặc `search-archive --query "..." --folders "..." --top 35`) để lấy đúng Top 35 clip B-Roll sát nghĩa nhất + đường dẫn Contact Sheet riêng của các thư mục sự kiện liên quan.
+3. Lập kịch bản riêng cho từng chương (`plan_ch_01.json`, `plan_ch_02.json`...), sau đó gộp thành 1 kịch bản tổng duy nhất bằng:
+   `python3 Engine/agent_toolkit.py merge-plans --plans plan_ch_01.json plan_ch_02.json ... --out master_plan.json --project-name "<Tên dự án>"`
+4. Xuất `master_plan.json` sang CapCut và chạy `qc-draft` như bình thường.
