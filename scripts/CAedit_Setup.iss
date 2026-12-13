@@ -18,6 +18,9 @@ PrivilegesRequiredOverridesAllowed=dialog
 OutputDir=..\dist
 OutputBaseFilename=CAedit-v{#AppVersion}-Windows-Setup
 SetupIconFile=..\Windows\CAedit.ico
+Uninstallable=yes
+CreateUninstallRegKey=yes
+UninstallDisplayName=CAedit {#AppVersion}
 UninstallDisplayIcon={app}\CAedit.exe
 Compression=lzma2/fast
 SolidCompression=yes
@@ -44,7 +47,18 @@ Source: "..\Workspace\Shared_Assets\Fonts\icielpanton-lightitalic.otf"; DestDir:
 
 [Icons]
 Name: "{group}\CAedit"; Filename: "{app}\CAedit.exe"; IconFilename: "{app}\CAedit.exe"
+Name: "{group}\Uninstall CAedit"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\CAedit"; Filename: "{app}\CAedit.exe"; IconFilename: "{app}\CAedit.exe"; Tasks: desktopicon
+
+[UninstallDelete]
+Type: filesandordirs; Name: "{app}\python_env"
+Type: filesandordirs; Name: "{app}\_internal"
+Type: filesandordirs; Name: "{app}\Engine"
+Type: filesandordirs; Name: "{app}\Windows"
+Type: filesandordirs; Name: "{app}\Workspace"
+Type: filesandordirs; Name: "{app}\Skills"
+Type: filesandordirs; Name: "{app}\bin"
+Type: filesandordirs; Name: "{app}\redist"
 
 [Run]
 ; Silently install Microsoft Edge WebView2 Runtime if not already present
