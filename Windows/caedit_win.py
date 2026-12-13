@@ -158,6 +158,47 @@ def _win_clipboard_set(text: str) -> bool:
         return False
 
 
+def _normalize_plan_dict(obj: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """Normalize minor LLM schema variants into canonical CAedit timeline schema."""
+    tl = obj.get("timeline")
+    if isinstance(tl, list):
+        tl = {"video_segments": tl, "audio_segments": [], "sfx_events": [], "text_segments": []}
+        obj["timeline"] = tl
+    if not isinstance(tl, dict):
+        return None
+    if not isinstance(tl.get("video_segments"), list):
+        merged: List[Dict[str, Any]] = []
+        for k, trk in (
+            ("a_roll_segments", "a_roll"),
+            ("a_roll", "a_roll"),
+            ("b_roll_segments", "b_roll"),
+            ("b_roll", "b_roll"),
+            ("clips", None),
+            ("segments", None),
+        ):
+            arr = tl.get(k)
+            if isinstance(arr, list):
+                for item in arr:
+                    if isinstance(item, dict):
+                        seg = dict(item)
+                        if trk and not seg.get("track"):
+                            seg["track"] = trk
+                        merged.append(seg)
+        if merged:
+            tl["video_segments"] = merged
+    if not isinstance(tl.get("text_segments"), list):
+        for k in ("text_overlays", "texts"):
+            if isinstance(tl.get(k), list):
+                tl["text_segments"] = tl[k]
+                break
+    if not isinstance(tl.get("sfx_events"), list):
+        for k in ("sound_effects", "sfx"):
+            if isinstance(tl.get(k), list):
+                tl["sfx_events"] = tl[k]
+                break
+    return obj
+
+
 def _extract_json_object(raw: str) -> Optional[Dict[str, Any]]:
     """Extract valid CAedit Director JSON even when wrapped in markdown fences or surrounding prose."""
     s = (raw or "").strip().lstrip("\ufeff")
@@ -174,7 +215,9 @@ def _extract_json_object(raw: str) -> Optional[Dict[str, Any]]:
         try:
             obj = json.loads(cand)
             if isinstance(obj, dict) and "timeline" in obj:
-                return obj
+                norm = _normalize_plan_dict(obj)
+                if norm is not None:
+                    return norm
         except Exception:
             continue
     return None
@@ -779,16 +822,97 @@ Hãy đóng vai **Đạo diễn & Tổng biên tập dựng phim chuyên nghiệ
             return {"ok": True, "prompt": prompt}
 
         context_text = analysis_path.read_text(encoding="utf-8") if analysis_path.is_file() else "{}"
-        prompt = (
-            f"SYSTEM ROLE: CAedit v2.1 — CapCut AutoEdit Director AI (Pure CapCut Native Effects)\n"
-            f"MODE: {MODE_LABELS.get(mode, mode)} ({mode}) | THEME_PACK: {theme_pack_id}\n"
-            f"BRIEF: {brief_text}\n"
-            f"RULES: Chỉ dùng hiệu ứng CapCut thuần (KHÔNG HyperFrames), CHỈ dùng font iCiel Panton & Oswald (hạn chế đóng khung), "
-            f"phối đa dạng text roles (popup_callout + pop, pro_point + ding, con_warning + wrong dịu tai, spec_callout + cutlin), "
-            f"giữ trọn câu nói & cảnh demo, luôn đóng text bằng end_keyword.\n"
-            f"Return ONLY valid JSON matching CAedit schema (`project_name`, `project_aspect_ratio`, `theme_pack_id`, `timeline`).\n\n"
-            f"ANALYSIS DATA:\n{context_text[:120000]}"
-        )
+        resolved_pack = "review" if theme_pack_id == "auto" else theme_pack_id
+        prompt = f"""SYSTEM ROLE: CAedit v2.1 - CapCut AutoEdit Director AI (Pure CapCut Native Effects)
+MODE: {MODE_LABELS.get(mode, mode)} ({mode}) | THEME_PACK: {resolved_pack}
+BRIEF: {brief_text}
+
+RULES:
+1. Pure CapCut native effects ONLY (NO HyperFrames / motion_overlays).
+2. Fonts ONLY: `iCiel Panton` (`Black`, `Black Italic`, `Light`) and `Oswald` (`Oswald-Bold`, `Oswald-SemiBold`). Avoid boxed/pill backgrounds (`bg_pill: false`) for clean Vietnamese display.
+3. Vary text roles (`hook_title`, `chapter_title`, `popup_callout` + `pop`, `spec_callout` + `cutlin`, `stat_metric` + `ding`, `pro_point` + `ding`, `con_warning` + `wrong_soft`, `price_highlight`, `lower_third`, `cta_badge`).
+4. Keep full spoken sentences & action demos. Always close text on time with `end_keyword`. Keep B-Roll muted (`mute: true`) unless genuine ASMR (`is_asmr: true, volume: 0.42`). Do NOT place visible transitions on A-Roll cuts hidden underneath B-Roll.
+5. `srt_from` / `srt_to` MUST be 1-based integer cue IDs (NEVER milliseconds). Put BOTH A-Roll (`"track": "a_roll"`) and B-Roll (`"track": "b_roll"`) inside `timeline.video_segments` using the EXACT `file_path` strings from ANALYSIS DATA below.
+
+OUTPUT REQUIREMENT: Return ONLY a single valid JSON object (no commentary, no markdown prose) matching this EXACT schema:
+{{
+  "project_name": "{proj_name}",
+  "project_aspect_ratio": "9:16",
+  "theme_pack_id": "{resolved_pack}",
+  "mode": "{mode}",
+  "timeline": {{
+    "video_segments": [
+      {{
+        "file_path": "EXACT path from ANALYSIS DATA",
+        "track": "a_roll",
+        "srt_from": 1,
+        "srt_to": 2,
+        "start_phrase": null,
+        "end_phrase": null,
+        "in_ms": 0,
+        "out_ms": 5000,
+        "timeline_start_ms": 0,
+        "speed": 1.0,
+        "scale": 1.0,
+        "motion_feel": null,
+        "mute": false,
+        "is_asmr": false,
+        "volume": 1.0,
+        "transition": null,
+        "pre_lut_id": null
+      }},
+      {{
+        "file_path": "EXACT B-Roll path from ANALYSIS DATA",
+        "track": "b_roll",
+        "srt_from": 1,
+        "sync_keyword": "2-4 spoken words from cue",
+        "in_ms": 1000,
+        "out_ms": 4200,
+        "timeline_start_ms": 1500,
+        "speed": 1.0,
+        "scale": 1.0,
+        "motion_feel": "slow_push_in",
+        "mute": true,
+        "is_asmr": false,
+        "volume": 0.0,
+        "transition": null,
+        "pre_lut_id": null
+      }}
+    ],
+    "audio_segments": [],
+    "sfx_events": [
+      {{
+        "sfx_type": "pop | ding | cutlin | swish | camera_shutter | ui_hint | wrong_soft",
+        "srt_from": 1,
+        "sync_keyword": "2-4 spoken words",
+        "start_ms": 1500,
+        "volume": 0.65
+      }}
+    ],
+    "text_segments": [
+      {{
+        "text": "2-5 WORD CALLOUT",
+        "archetype": "hook_title | chapter_title | popup_callout | spec_callout | stat_metric | pro_point | con_warning | price_highlight | lower_third | cta_badge",
+        "srt_from": 1,
+        "srt_to": 1,
+        "sync_keyword": "2-4 start words",
+        "end_keyword": "2-4 end words",
+        "anim_in": "zoom_pop | bounce_in | slam_in | slide_up | wipe_lr | fade_smooth",
+        "start_ms": 1500,
+        "duration_ms": 2500,
+        "x_pos": 0.0,
+        "y_pos": 0.61,
+        "font_size": 15.0,
+        "sfx_type": "pop",
+        "animate": true
+      }}
+    ]
+  }}
+}}
+
+ANALYSIS DATA:
+{context_text[:120000]}
+"""
         return {"ok": True, "prompt": prompt}
 
     def export_capcut(self, raw_json: str, theme_pack_id: str) -> Dict[str, Any]:

@@ -861,6 +861,39 @@
       return null;
     }
 
+    function countPlanStats(obj) {
+      let tl = (obj && obj.timeline) || {};
+      if (Array.isArray(tl)) {
+        tl = { video_segments: tl };
+      }
+      let aRoll = 0, bRoll = 0;
+      if (Array.isArray(tl.video_segments)) {
+        for (const seg of tl.video_segments) {
+          const trk = String((seg && seg.track) || 'a_roll').toLowerCase();
+          if (trk === 'b_roll' || trk === 'broll') bRoll++;
+          else aRoll++;
+        }
+      } else {
+        const aArr = tl.a_roll_segments || tl.a_roll || [];
+        const bArr = tl.b_roll_segments || tl.b_roll || [];
+        if (Array.isArray(aArr)) aRoll = aArr.length;
+        if (Array.isArray(bArr)) bRoll = bArr.length;
+        if (aRoll === 0 && bRoll === 0) {
+          const fallback = tl.clips || tl.segments || [];
+          if (Array.isArray(fallback)) {
+            for (const seg of fallback) {
+              const trk = String((seg && seg.track) || 'a_roll').toLowerCase();
+              if (trk === 'b_roll' || trk === 'broll') bRoll++;
+              else aRoll++;
+            }
+          }
+        }
+      }
+      const texts = (tl.text_segments || tl.text_overlays || tl.texts || []).length;
+      const sfx = (tl.sfx_events || tl.sound_effects || tl.sfx || []).length;
+      return { aRoll, bRoll, texts, sfx };
+    }
+
     function onJsonChanged() {
       const raw = document.getElementById('jsonInput').value;
       const obj = extractValidPlan(raw);
@@ -872,13 +905,13 @@
       document.getElementById('btnBackSummary').style.display = obj ? 'inline-block' : 'none';
 
       if (obj) {
-        const tl = obj.timeline || {};
+        const stats = countPlanStats(obj);
         document.getElementById('planProjName').textContent = obj.project_name || 'CAedit_Project';
         document.getElementById('planAspectBadge').textContent = obj.project_aspect_ratio || '9:16';
-        document.getElementById('stAroll').textContent = (tl.a_roll_segments || tl.video_segments || []).length;
-        document.getElementById('stBroll').textContent = (tl.b_roll_segments || []).length;
-        document.getElementById('stText').textContent = (tl.text_segments || []).length;
-        document.getElementById('stSfx').textContent = (tl.sfx_events || []).length;
+        document.getElementById('stAroll').textContent = stats.aRoll;
+        document.getElementById('stBroll').textContent = stats.bRoll;
+        document.getElementById('stText').textContent = stats.texts;
+        document.getElementById('stSfx').textContent = stats.sfx;
       }
       renderRightCenter();
     }
