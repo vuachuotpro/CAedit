@@ -9,7 +9,8 @@
 AppId={{8E9D5B2C-4F7A-4D13-9C81-CAED17002100}
 AppName=CAedit
 AppVersion={#AppVersion}
-AppPublisher=CAedit Team
+AppPublisher=ReviewOS
+AppPublisherURL=https://github.com/vuachuotpro/CAedit
 DefaultDirName={localappdata}\CAedit
 DefaultGroupName=CAedit
 DisableProgramGroupPage=yes

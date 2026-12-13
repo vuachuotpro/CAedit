@@ -199,6 +199,8 @@ cat > "$APP_BUNDLE/Contents/Info.plist" <<EOF
     <string>4</string>
     <key>LSMinimumSystemVersion</key>
     <string>13.0</string>
+    <key>NSHumanReadableCopyright</key>
+    <string>Copyright © 2026 ReviewOS</string>
     <key>NSHighResolutionCapable</key>
     <true/>
 </dict>
