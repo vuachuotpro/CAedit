@@ -21,6 +21,10 @@
       --red: #EF4444;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
+    button { transition: transform 0.10s ease, filter 0.14s ease, background 0.15s ease, border-color 0.15s ease, opacity 0.15s ease; }
+    button:not(:disabled):active { transform: scale(0.96); filter: brightness(0.86); }
+    button:not(:disabled):hover { filter: brightness(1.10); }
+    .folder-card:active { transform: scale(0.99); }
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       background: var(--bg);
@@ -674,6 +678,8 @@
         copiedAgent: 'Đã copy Lệnh AI Agent!', copiedChat: 'Đã copy Yêu Cầu Đạo Diễn!',
         exportingToast: 'Đang xuất dự án sang CapCut...', readyLog: 'Sẵn sàng xử lý',
         logShow: 'Log ▴', logHide: 'Ẩn ▾', openBtn: 'Mở', noDrafts: 'Chưa tìm thấy dự án CapCut nào.',
+        pastedOk: 'Đã nhận kịch bản JSON hợp lệ!', pastedInvalid: 'Clipboard chưa có JSON kịch bản hợp lệ (thiếu timeline).',
+        clipEmpty: 'Clipboard đang trống.', openedSheets: 'Đã mở thư mục chứa ảnh Contact Sheet!',
       },
       en: {
         tabPacks: 'Themes', tabSetup: 'Setup & AI',
@@ -702,6 +708,8 @@
         copiedAgent: 'Copied AI Agent Prompt!', copiedChat: 'Copied Director Prompt!',
         exportingToast: 'Exporting project to CapCut...', readyLog: 'Ready',
         logShow: 'Log ▴', logHide: 'Hide ▾', openBtn: 'Open', noDrafts: 'No CapCut projects found yet.',
+        pastedOk: 'Loaded valid JSON script!', pastedInvalid: 'Clipboard text is not a valid CAedit JSON script (missing timeline).',
+        clipEmpty: 'Clipboard is empty.', openedSheets: 'Opened Contact Sheet folder!',
       }
     };
 
@@ -835,14 +843,21 @@
     }
 
     function extractValidPlan(raw) {
-      const s = (raw || '').trim();
+      const s = (raw || '').replace(/^\uFEFF/, '').trim();
       if (!s) return null;
+      const candidates = [];
       const m = s.match(/```(?:json)?\s*(\{[\s\S]*\})\s*```/i);
-      const cand = m ? m[1] : s;
-      try {
-        const obj = JSON.parse(cand);
-        if (obj && typeof obj === 'object' && obj.timeline) return obj;
-      } catch (e) {}
+      if (m) candidates.push(m[1]);
+      const first = s.indexOf('{');
+      const last = s.lastIndexOf('}');
+      if (first !== -1 && last > first) candidates.push(s.slice(first, last + 1));
+      candidates.push(s);
+      for (const cand of candidates) {
+        try {
+          const obj = JSON.parse(cand);
+          if (obj && typeof obj === 'object' && obj.timeline) return obj;
+        } catch (e) {}
+      }
       return null;
     }
 
@@ -882,14 +897,29 @@
     }
 
     async function pasteFromClipboard() {
-      try {
-        const txt = await navigator.clipboard.readText();
-        if (txt) {
-          document.getElementById('jsonInput').value = txt;
-          state.showRawJson = false;
-          onJsonChanged();
-        }
-      } catch (e) {
+      let txt = '';
+      // Prefer native Win32 Python clipboard (WebView2 blocks navigator.clipboard on file:// origin!)
+      if (window.pywebview && window.pywebview.api && window.pywebview.api.read_clipboard) {
+        try {
+          const r = await window.pywebview.api.read_clipboard();
+          if (r && r.text) txt = r.text;
+        } catch (e) {}
+      }
+      if (!txt && navigator.clipboard && navigator.clipboard.readText) {
+        try { txt = await navigator.clipboard.readText(); } catch (e) {}
+      }
+      if (!txt || !txt.trim()) {
+        toast(tr('clipEmpty'));
+        showRawJsonEditor(true);
+        return;
+      }
+      document.getElementById('jsonInput').value = txt;
+      state.showRawJson = false;
+      onJsonChanged();
+      if (state.validPlanObj) {
+        toast(tr('pastedOk'));
+      } else {
+        toast(tr('pastedInvalid'));
         showRawJsonEditor(true);
       }
     }
@@ -1084,7 +1114,16 @@
       const pack = document.getElementById('packSelect').value;
       const r = await window.pywebview.api.build_prompt(state.target, state.folderPath, state.mode, brief, pack);
       if (r && r.ok && r.prompt) {
-        try { await navigator.clipboard.writeText(r.prompt); } catch (e) {}
+        let copied = false;
+        if (window.pywebview && window.pywebview.api && window.pywebview.api.write_clipboard) {
+          try {
+            const cw = await window.pywebview.api.write_clipboard(r.prompt);
+            copied = !!(cw && cw.ok);
+          } catch (e) {}
+        }
+        if (!copied && navigator.clipboard && navigator.clipboard.writeText) {
+          try { await navigator.clipboard.writeText(r.prompt); copied = true; } catch (e) {}
+        }
         toast(state.target === 'ai_agent' ? tr('copiedAgent') : tr('copiedChat'));
       }
     }
@@ -1115,7 +1154,9 @@
 
     async function revealContactSheets() {
       if (window.pywebview && window.pywebview.api && window.pywebview.api.reveal_contact_sheets) {
-        await window.pywebview.api.reveal_contact_sheets();
+        const r = await window.pywebview.api.reveal_contact_sheets();
+        if (r && r.ok) toast(tr('openedSheets'));
+        else if (r && r.error) toast(r.error);
       }
     }
 

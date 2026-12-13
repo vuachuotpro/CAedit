@@ -75,6 +75,111 @@ STYLE_FILE_MAP = {
 }
 
 
+def _win_clipboard_get() -> str:
+    """Read UTF-16 text from Windows clipboard natively (works reliably in WebView2 file:// context)."""
+    if IS_WIN:
+        try:
+            import ctypes
+            CF_UNICODETEXT = 13
+            user32 = ctypes.windll.user32
+            kernel32 = ctypes.windll.kernel32
+            user32.GetClipboardData.restype = ctypes.c_void_p
+            kernel32.GlobalLock.argtypes = [ctypes.c_void_p]
+            kernel32.GlobalLock.restype = ctypes.c_void_p
+            kernel32.GlobalUnlock.argtypes = [ctypes.c_void_p]
+            if user32.OpenClipboard(0):
+                try:
+                    handle = user32.GetClipboardData(CF_UNICODETEXT)
+                    if handle:
+                        ptr = kernel32.GlobalLock(handle)
+                        if ptr:
+                            try:
+                                return ctypes.wstring_at(ptr)
+                            finally:
+                                kernel32.GlobalUnlock(handle)
+                finally:
+                    user32.CloseClipboard()
+        except Exception:
+            pass
+    try:
+        out = subprocess.check_output(
+            ["powershell", "-NoProfile", "-Command", "Get-Clipboard -Raw"],
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=3,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+        return out or ""
+    except Exception:
+        return ""
+
+
+def _win_clipboard_set(text: str) -> bool:
+    """Write UTF-16 text to Windows clipboard natively (works reliably in WebView2 file:// context)."""
+    if IS_WIN:
+        try:
+            import ctypes
+            CF_UNICODETEXT = 13
+            GMEM_MOVEABLE = 0x0002
+            user32 = ctypes.windll.user32
+            kernel32 = ctypes.windll.kernel32
+            kernel32.GlobalAlloc.argtypes = [ctypes.c_uint, ctypes.c_size_t]
+            kernel32.GlobalAlloc.restype = ctypes.c_void_p
+            kernel32.GlobalLock.argtypes = [ctypes.c_void_p]
+            kernel32.GlobalLock.restype = ctypes.c_void_p
+            kernel32.GlobalUnlock.argtypes = [ctypes.c_void_p]
+            user32.SetClipboardData.argtypes = [ctypes.c_uint, ctypes.c_void_p]
+            data = (text + "\0").encode("utf-16-le")
+            h_mem = kernel32.GlobalAlloc(GMEM_MOVEABLE, len(data))
+            if h_mem:
+                ptr = kernel32.GlobalLock(h_mem)
+                if ptr:
+                    ctypes.memmove(ptr, data, len(data))
+                    kernel32.GlobalUnlock(h_mem)
+                    if user32.OpenClipboard(0):
+                        try:
+                            user32.EmptyClipboard()
+                            user32.SetClipboardData(CF_UNICODETEXT, h_mem)
+                            return True
+                        finally:
+                            user32.CloseClipboard()
+        except Exception:
+            pass
+    try:
+        p = subprocess.Popen(
+            ["clip"],
+            stdin=subprocess.PIPE,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+        p.communicate(input=text.encode("utf-16-le"), timeout=3)
+        return p.returncode == 0
+    except Exception:
+        return False
+
+
+def _extract_json_object(raw: str) -> Optional[Dict[str, Any]]:
+    """Extract valid CAedit Director JSON even when wrapped in markdown fences or surrounding prose."""
+    s = (raw or "").strip().lstrip("\ufeff")
+    if not s:
+        return None
+    m = re.search(r"```(?:json)?\s*(\{[\s\S]*\})\s*```", s, flags=re.IGNORECASE)
+    candidates = [m.group(1)] if m else []
+    first = s.find("{")
+    last = s.rfind("}")
+    if first != -1 and last > first:
+        candidates.append(s[first : last + 1])
+    candidates.append(s)
+    for cand in candidates:
+        try:
+            obj = json.loads(cand)
+            if isinstance(obj, dict) and "timeline" in obj:
+                return obj
+        except Exception:
+            continue
+    return None
+
+
 def _show_win_error(title: str, message: str) -> None:
     if IS_WIN:
         try:
@@ -443,21 +548,31 @@ class CAeditBridge:
             "show_missing_delog_popup": self.show_missing_delog_popup,
         }
 
+    def read_clipboard(self) -> Dict[str, Any]:
+        txt = _win_clipboard_get()
+        return {"ok": bool(txt), "text": txt}
+
+    def write_clipboard(self, text: str) -> Dict[str, Any]:
+        ok = _win_clipboard_set(str(text or ""))
+        return {"ok": ok}
+
     def reveal_contact_sheets(self) -> Dict[str, Any]:
         if not self.contact_sheets:
             return {"ok": False, "error": "Chưa có ảnh Contact Sheet."}
-        first = Path(self.contact_sheets[0])
+        first = Path(self.contact_sheets[0]).resolve()
         if not first.exists():
             return {"ok": False, "error": "Không tìm thấy ảnh Contact Sheet."}
         try:
             if IS_WIN:
-                subprocess.Popen(["explorer", f"/select,{first}"])
+                norm_path = os.path.normpath(str(first))
+                # Windows explorer requires /select, unquoted and ONLY the path quoted!
+                subprocess.Popen(f'explorer /select,"{norm_path}"')
             elif sys.platform == "darwin":
                 subprocess.Popen(["open", "-R", str(first)])
             else:
                 subprocess.Popen(["xdg-open", str(first.parent)])
-            return {"ok": True}
-        except Exception as exc:
+            return {"ok": True, "path": str(first)}
+        except Exception:
             return self.open_path(str(first.parent))
 
     def open_path(self, target: str) -> Dict[str, Any]:
@@ -661,15 +776,9 @@ Hãy đóng vai **Đạo diễn & Tổng biên tập dựng phim chuyên nghiệ
     def export_capcut(self, raw_json: str, theme_pack_id: str) -> Dict[str, Any]:
         if self.is_running:
             return {"ok": False, "error": "Đang có tiến trình chạy."}
-        raw = raw_json.strip()
-        m = re.search(r"```(?:json)?\s*(\{[\s\S]*\})\s*```", raw, flags=re.IGNORECASE)
-        candidate = m.group(1) if m else raw
-        try:
-            obj = json.loads(candidate)
-            if "timeline" not in obj:
-                return {"ok": False, "error": "JSON thiếu trường 'timeline'."}
-        except Exception as exc:
-            return {"ok": False, "error": f"JSON chưa hợp lệ: {exc}"}
+        obj = _extract_json_object(raw_json)
+        if obj is None:
+            return {"ok": False, "error": "JSON chưa hợp lệ hoặc thiếu trường 'timeline'."}
 
         tmp_plan = Path(tempfile.gettempdir()) / f"caedit_win_plan_{os.getpid()}.json"
         tmp_plan.write_text(json.dumps(obj, ensure_ascii=False, indent=2), encoding="utf-8")
