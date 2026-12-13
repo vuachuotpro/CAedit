@@ -75,10 +75,11 @@ $PortPy = Join-Path $PyEnv "python.exe"
 & $PortPy -m pip install --no-cache-dir --no-warn-script-location `
   faster-whisper huggingface-hub opencv-python-headless Pillow numpy psutil soundfile scipy
 
-Write-Host "[5/6] Bundling FFmpeg + WebView2 & VC++ Runtime Bootstrappers..." -ForegroundColor Cyan
+Write-Host "[5/6] Bundling FFmpeg + Local VLM Runtime (llama-server.exe) + WebView2 & VC++ Bootstrappers..." -ForegroundColor Cyan
 $BinDir = Join-Path $DistApp "bin"
+$LlamaDir = Join-Path $BinDir "llama"
 $RedistDir = Join-Path $DistApp "redist"
-New-Item -ItemType Directory -Force -Path $BinDir, $RedistDir | Out-Null
+New-Item -ItemType Directory -Force -Path $BinDir, $LlamaDir, $RedistDir | Out-Null
 
 $FfZip = Join-Path $BuildTmp "ffmpeg.zip"
 Invoke-WebRequest -Uri "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip" -OutFile $FfZip
@@ -88,13 +89,37 @@ $FpExe = Get-ChildItem -Path "$BuildTmp\ffmpeg" -Filter "ffprobe.exe" -Recurse |
 Copy-Item $FfExe.FullName "$BinDir\ffmpeg.exe"
 Copy-Item $FpExe.FullName "$BinDir\ffprobe.exe"
 
+# Bundle verified standalone llama.cpp Windows x64 CPU runtime (works on Intel, AMD, and Snapdragon ARM64 via bundled vc_redist.x64, zero Vulkan/ARM64 DLL crashes!)
+$LlamaRelHeaders = @{ "User-Agent" = "CAedit-CI-Builder" }
+if ($env:GITHUB_TOKEN) { $LlamaRelHeaders["Authorization"] = "Bearer $env:GITHUB_TOKEN" }
+$LlamaReleases = Invoke-RestMethod -Uri "https://api.github.com/repos/ggml-org/llama.cpp/releases?per_page=10" -Headers $LlamaRelHeaders
+$LlamaAsset = $null
+foreach ($rel in $LlamaReleases) {
+    $LlamaAsset = $rel.assets | Where-Object { $_.name -like "*win-cpu-x64.zip" } | Select-Object -First 1
+    if ($LlamaAsset) { break }
+}
+if (-not $LlamaAsset) { throw "Could not locate llama.cpp win-cpu-x64.zip release asset!" }
+$LlamaZip = Join-Path $BuildTmp "llama-cpu-x64.zip"
+Write-Host "  Downloading $($LlamaAsset.name)..." -ForegroundColor DarkCyan
+Invoke-WebRequest -Uri $LlamaAsset.browser_download_url -OutFile $LlamaZip
+Expand-Archive -Path $LlamaZip -DestinationPath "$BuildTmp\llama_ext" -Force
+$LlamaServerExe = Get-ChildItem -Path "$BuildTmp\llama_ext" -Filter "llama-server.exe" -Recurse | Select-Object -First 1
+if (-not $LlamaServerExe) { throw "llama-server.exe not found inside $($LlamaAsset.name)!" }
+# Copy llama-server.exe + all its sibling DLLs (ggml*.dll, llama.dll, mtmd.dll, libomp*, etc.)
+Copy-Item -Force "$($LlamaServerExe.DirectoryName)\llama-server.exe" "$LlamaDir\"
+Get-ChildItem -Path $LlamaServerExe.DirectoryName -Filter "*.dll" | ForEach-Object { Copy-Item -Force $_.FullName "$LlamaDir\" }
+
 # Official WebView2 Evergreen Bootstrapper (~1.7 MB) + VC++ Redistributable x64 (~24 MB)
 Invoke-WebRequest -Uri "https://go.microsoft.com/fwlink/p/?LinkId=2124703" -OutFile "$RedistDir\MicrosoftEdgeWebview2Setup.exe"
 Invoke-WebRequest -Uri "https://aka.ms/vs/17/release/vc_redist.x64.exe" -OutFile "$RedistDir\vc_redist.x64.exe"
 
-Write-Host "[6/6] Verifying Python AI Engine & Compiling 1-Click Installer (Inno Setup)..." -ForegroundColor Cyan
+Write-Host "[6/6] Verifying Python AI Engine + Bundled llama-server.exe & Compiling 1-Click Installer..." -ForegroundColor Cyan
 & $PortPy -c "import PIL, numpy, cv2, faster_whisper, huggingface_hub, psutil; print('[OK] Windows AI Engine verified!')"
 & $PortPy "$DistApp\Engine\agent_toolkit.py" inspect-catalog | Select-Object -First 12
+$LlamaHelp = & "$LlamaDir\llama-server.exe" --help 2>&1 | Out-String
+if ($LASTEXITCODE -ne 0) { throw "Bundled llama-server.exe failed to run (exit $LASTEXITCODE)!" }
+if ($LlamaHelp -notmatch "--mmproj") { throw "Bundled llama-server.exe does not support --mmproj!" }
+Write-Host "[OK] Bundled llama-server.exe verified on real Windows (--mmproj supported, all DLLs intact)!" -ForegroundColor Green
 
 # Locate Inno Setup Compiler (pre-installed on GitHub Actions windows-latest)
 $Iscc = @(

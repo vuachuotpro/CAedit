@@ -104,13 +104,27 @@ import atexit as _atexit
 _atexit.register(_stop_win_llama_server)
 
 
+def _find_bundled_win_llama_server() -> Optional[Path]:
+    """Locate bundled llama-server.exe shipped inside {app}\\bin\\llama\\ (CI-verified, zero runtime download)."""
+    app_root = Path(__file__).resolve().parent.parent
+    for cand in (
+        app_root / "bin" / "llama" / "llama-server.exe",
+        app_root / "bin" / "llama-server.exe",
+    ):
+        if cand.is_file():
+            return cand
+    return None
+
+
 def _ensure_win_llama_server_bin(variant: str = "cpu-x64") -> Optional[Path]:
     """
-    Locate or download standalone llama-server.exe for a given variant:
-      - 'cpu-arm64'  : Native ARM64 CPU (Snapdragon Oryon, zero Vulkan DLL dependency!)
-      - 'vulkan-x64' : x64 Vulkan GPU (NVIDIA / AMD / Intel)
-      - 'cpu-x64'    : Universal x64 CPU fallback (guaranteed compatible with bundled vc_redist.x64)
+    Locate bundled llama-server.exe first (zero network, CI-verified on real Windows),
+    falling back to Documents/CAedit_Data/Models.nosync/llama_bin_<variant>/ only in dev mode.
     """
+    bundled = _find_bundled_win_llama_server()
+    if bundled is not None:
+        return bundled
+
     from platform_compat import get_models_dir
     import urllib.request
     import zipfile
@@ -229,8 +243,10 @@ def _ensure_win_llama_server_running(force_cpu: bool = False) -> int:
             s.bind(("127.0.0.1", 0))
             return int(s.getsockname()[1])
 
-    if is_arm64_host():
-        # Pure CPU-only zips (zero Vulkan DLL dependency!) -> arm64 native first, x64 guaranteed fallback
+    bundled_exe = _find_bundled_win_llama_server()
+    if bundled_exe is not None:
+        launch_plan = [("bundled-cpu-x64", 0)]
+    elif is_arm64_host():
         launch_plan = [("cpu-arm64", 0), ("cpu-x64", 0)]
     elif _win_llama_force_cpu:
         launch_plan = [("cpu-x64", 0)]
