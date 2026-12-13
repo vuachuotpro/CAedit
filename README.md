@@ -1,8 +1,8 @@
 # CAedit v2.1: AI Agent & Auto Video Editor for CapCut Desktop (macOS & Windows)
 
-[https://img.shields.io/badge/version-v2.1.0-blue]
-[https://img.shields.io/badge/platform-macOS%20Apple%20Silicon%20%7C%20Windows%2010%2F11-lightgrey]
-[https://img.shields.io/badge/CapCut-Desktop%20Export-black]
+<img width="1053" height="676" alt="Screenshot 2026-12-13 at 10 22 49" src="https://github.com/user-attachments/assets/54ac3da9-fb6f-4f92-91cc-d4753dbe1162" />
+<img width="2048" height="1174" alt="933195761_3505706276269027_4497324907973014352_n" src="https://github.com/user-attachments/assets/73c04980-9e94-426c-be21-e95632ef22d5" />
+
 
 **[English](#english) | [Tiếng Việt](#tiếng-việt)**
 
