@@ -13,14 +13,10 @@
   #define OutputName "CAedit-v" + AppVersion + "-Windows-arm64-Setup"
   #define ArchAllow "arm64"
   #define Arch64Mode "arm64"
-  #define VCRedistExe "vc_redist.arm64.exe"
-  #define VCRedistReg "SOFTWARE\Microsoft\VisualStudio\14.0\VC\Runtimes\ARM64"
 #else
   #define OutputName "CAedit-v" + AppVersion + "-Windows-Setup"
   #define ArchAllow "x64compatible"
   #define Arch64Mode "x64compatible"
-  #define VCRedistExe "vc_redist.x64.exe"
-  #define VCRedistReg "SOFTWARE\Microsoft\VisualStudio\14.0\VC\Runtimes\x64"
 #endif
 
 [Setup]
@@ -82,8 +78,12 @@ Type: filesandordirs; Name: "{app}\redist"
 [Run]
 ; Silently install Microsoft Edge WebView2 Runtime if not already present
 Filename: "{app}\redist\MicrosoftEdgeWebview2Setup.exe"; Parameters: "/silent /install"; StatusMsg: "Checking & installing Microsoft Edge WebView2 Runtime..."; Flags: runhidden waituntilterminated skipifdoesntexist; Check: NeedsWebView2
-; Silently install matching VC++ Redistributable (x64 or ARM64) if missing
-Filename: "{app}\redist\{#VCRedistExe}"; Parameters: "/install /quiet /norestart"; StatusMsg: "Checking & installing Visual C++ Runtime ({#AppArch})..."; Flags: runhidden waituntilterminated skipifdoesntexist; Check: NeedsVCRedist
+; Silently install VC++ Redistributable x64 (for GUI shell & x64 builds) if missing
+Filename: "{app}\redist\vc_redist.x64.exe"; Parameters: "/install /quiet /norestart"; StatusMsg: "Checking & installing Visual C++ Runtime (x64)..."; Flags: runhidden waituntilterminated skipifdoesntexist; Check: NeedsVCRedistX64
+#if AppArch == "arm64"
+; Silently install VC++ Redistributable ARM64 (for Native ARM64 Python & llama-server.exe) if missing
+Filename: "{app}\redist\vc_redist.arm64.exe"; Parameters: "/install /quiet /norestart"; StatusMsg: "Checking & installing Visual C++ Runtime (ARM64)..."; Flags: runhidden waituntilterminated skipifdoesntexist; Check: NeedsVCRedistArm64
+#endif
 ; Launch CAedit right after install
 Filename: "{app}\CAedit.exe"; Description: "Launch CAedit now"; Flags: nowait postinstall skipifsilent
 
@@ -101,11 +101,20 @@ begin
     Result := False;
 end;
 
-function NeedsVCRedist(): Boolean;
+function NeedsVCRedistX64(): Boolean;
 var
   installed: Cardinal;
 begin
   Result := True;
-  if RegQueryDWordValue(HKLM, '{#VCRedistReg}', 'Installed', installed) and (installed = 1) then
+  if RegQueryDWordValue(HKLM, 'SOFTWARE\Microsoft\VisualStudio\14.0\VC\Runtimes\x64', 'Installed', installed) and (installed = 1) then
+    Result := False;
+end;
+
+function NeedsVCRedistArm64(): Boolean;
+var
+  installed: Cardinal;
+begin
+  Result := True;
+  if RegQueryDWordValue(HKLM, 'SOFTWARE\Microsoft\VisualStudio\14.0\VC\Runtimes\ARM64', 'Installed', installed) and (installed = 1) then
     Result := False;
 end;

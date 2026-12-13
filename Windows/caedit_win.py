@@ -342,6 +342,23 @@ class CAeditBridge:
             return sys.executable
         return shutil.which("python") or shutil.which("python3") or "python"
 
+    @staticmethod
+    def _is_pe_arm64(exe_path: str) -> bool:
+        """Read Windows PE header machine type (0xAA64 = ARM64) so we know if python_env is native ARM64."""
+        try:
+            with open(exe_path, "rb") as f:
+                if f.read(2) != b"MZ":
+                    return False
+                f.seek(0x3C)
+                pe_off = int.from_bytes(f.read(4), "little")
+                f.seek(pe_off)
+                if f.read(4) != b"PE\x00\x00":
+                    return False
+                machine = int.from_bytes(f.read(2), "little")
+                return machine == 0xAA64
+        except Exception:
+            return False
+
     def _build_env(self, theme_pack_id: str = "auto") -> Dict[str, str]:
         env = os.environ.copy()
         env["PYTHONUTF8"] = "1"
@@ -358,10 +375,11 @@ class CAeditBridge:
         ffmpeg_dir = APP_ROOT / "bin"
         if ffmpeg_dir.is_dir():
             env["PATH"] = str(ffmpeg_dir) + os.pathsep + env.get("PATH", "")
-        # Safe CPU ISA ONLY when running x64 under Snapdragon Prism emulation (native ARM64 uses full NEON!)
+        # Safe CPU ISA ONLY when running x64 python_env under Snapdragon Prism emulation.
+        # Native ARM64 python_env (PE machine 0xAA64) uses full ARM64 NEON speed!
         if IS_WIN and is_arm64_host():
-            import platform as _plat
-            if "arm" not in _plat.machine().lower() and "aarch64" not in _plat.machine().lower():
+            py_exe = self._python_exe()
+            if not self._is_pe_arm64(py_exe):
                 env.setdefault("CT2_FORCE_CPU_ISA", "GENERIC")
             env.setdefault("CAEDIT_WHISPER_COMPUTE", "int8")
         return env
@@ -841,7 +859,7 @@ def main() -> None:
         if not ui_html.is_file() and hasattr(sys, "_MEIPASS"):
             ui_html = Path(sys._MEIPASS) / "Windows" / "ui" / "index.html"  # type: ignore[attr-defined]
         if not ui_html.is_file():
-            _show_win_error("CAedit — Thiếu giao diện", f"Không tìm thấy file giao diện tại:\n{ui_html}")
+            _show_win_error("CAedit - Thiếu giao diện", f"Không tìm thấy file giao diện tại:\n{ui_html}")
             return
         try:
             import webview  # type: ignore
@@ -861,17 +879,17 @@ def main() -> None:
                 pass
             webview.start(debug=False)
         except Exception as wv_exc:
-            # Never crash silently — log and open browser fallback with clear notice
+            # Never crash silently - log full traceback and report exact error
             crash_log = get_caedit_data_root() / "Cache" / "win_webview_fallback.log"
             crash_log.parent.mkdir(parents=True, exist_ok=True)
             crash_log.write_text(f"{wv_exc}\n{traceback.format_exc()}", encoding="utf-8")
             _show_win_error(
-                "CAedit — Cần Microsoft Edge WebView2",
-                f"Không thể khởi chạy cửa sổ ứng dụng (thiếu WebView2 Runtime).\n"
+                "CAedit - Lỗi khởi chạy giao diện",
+                f"Không thể khởi chạy cửa sổ giao diện ứng dụng.\n"
                 f"Chi tiết: {wv_exc}\n\n"
-                f"Vui lòng cài lại bằng CAedit-Setup.exe hoặc cài Microsoft Edge WebView2 Runtime.",
+                f"Log chi tiết: {crash_log}\n"
+                f"Vui lòng cài lại bằng CAedit Setup hoặc cài Microsoft Edge WebView2 Runtime.",
             )
-            webbrowser.open("https://developer.microsoft.com/en-us/microsoft-edge/webview2/")
     except Exception as exc:
         try:
             crash_log = Path.home() / "Documents" / "CAedit_Data" / "Cache" / "win_crash.log"
@@ -879,7 +897,7 @@ def main() -> None:
             crash_log.write_text(f"{exc}\n{traceback.format_exc()}", encoding="utf-8")
         except Exception:
             pass
-        _show_win_error("CAedit — Lỗi khởi động", f"Ứng dụng gặp lỗi khi khởi động:\n{exc}\n\nLog chi tiết lưu tại Documents\\CAedit_Data\\Cache\\win_crash.log")
+        _show_win_error("CAedit - Lỗi khởi động", f"Ứng dụng gặp lỗi khi khởi động:\n{exc}\n\nLog chi tiết lưu tại Documents\\CAedit_Data\\Cache\\win_crash.log")
 
 
 if __name__ == "__main__":

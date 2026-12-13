@@ -3,7 +3,8 @@
 param(
     [string]$Version = "2.1.1",
     [ValidateSet("x64", "arm64")]
-    [string]$Arch = "x64"
+    [string]$Arch = "x64",
+    [string]$PrebuiltGuiDir = ""
 )
 
 $ErrorActionPreference = "Stop"
@@ -18,36 +19,46 @@ if (Test-Path $DistApp) { Remove-Item -Recurse -Force $DistApp }
 if (Test-Path $BuildTmp) { Remove-Item -Recurse -Force $BuildTmp }
 New-Item -ItemType Directory -Force -Path $DistApp, $BuildTmp | Out-Null
 
-Write-Host "[1/6] Installing PyInstaller + PyWebView + psutil for GUI wrapper ($Arch)..." -ForegroundColor Cyan
-python -m pip install --upgrade pip pyinstaller pywebview psutil pillow
+if ($PrebuiltGuiDir) {
+    Write-Host "[1/6] & [2/6] Using verified prebuilt x64 GUI shell from $PrebuiltGuiDir (zero .NET 8 dependency on ARM64)..." -ForegroundColor Cyan
+    $PreExe = Join-Path $PrebuiltGuiDir "CAedit.exe"
+    $PreInt = Join-Path $PrebuiltGuiDir "_internal"
+    if (-not (Test-Path $PreExe)) { throw "Prebuilt CAedit.exe not found at $PreExe" }
+    if (-not (Test-Path $PreInt)) { throw "Prebuilt _internal folder not found at $PreInt" }
+    Copy-Item -Force $PreExe $DistApp
+    Copy-Item -Recurse -Force $PreInt "$DistApp\_internal"
+} else {
+    Write-Host "[1/6] Installing PyInstaller + PyWebView + psutil for GUI wrapper ($Arch)..." -ForegroundColor Cyan
+    python -m pip install --upgrade pip pyinstaller pywebview psutil pillow
 
-Write-Host "[2/6] Building CAedit.exe ($Arch, with CAedit.ico + Engine imports)..." -ForegroundColor Cyan
-$IconPath = Join-Path $Root "Windows\CAedit.ico"
-$UiPath = Join-Path $Root "Windows\ui"
-$EnginePath = Join-Path $Root "Engine"
-pyinstaller `
-  --noconfirm `
-  --clean `
-  --windowed `
-  --name "CAedit" `
-  --icon "$IconPath" `
-  --paths "$EnginePath" `
-  --collect-all "webview" `
-  --collect-all "clr_loader" `
-  --collect-all "pythonnet" `
-  --hidden-import "platform_compat" `
-  --hidden-import "theme_packs" `
-  --hidden-import "psutil" `
-  --hidden-import "webview" `
-  --contents-directory "_internal" `
-  --add-data "$UiPath;Windows\ui" `
-  --distpath "$BuildTmp\pyi_dist" `
-  --workpath "$BuildTmp\pyi_work" `
-  --specpath "$BuildTmp" `
-  (Join-Path $Root "Windows\caedit_win.py")
-if ($LASTEXITCODE -ne 0) { throw "PyInstaller failed with exit code $LASTEXITCODE" }
+    Write-Host "[2/6] Building CAedit.exe ($Arch, with CAedit.ico + Engine imports)..." -ForegroundColor Cyan
+    $IconPath = Join-Path $Root "Windows\CAedit.ico"
+    $UiPath = Join-Path $Root "Windows\ui"
+    $EnginePath = Join-Path $Root "Engine"
+    pyinstaller `
+      --noconfirm `
+      --clean `
+      --windowed `
+      --name "CAedit" `
+      --icon "$IconPath" `
+      --paths "$EnginePath" `
+      --collect-all "webview" `
+      --collect-all "clr_loader" `
+      --collect-all "pythonnet" `
+      --hidden-import "platform_compat" `
+      --hidden-import "theme_packs" `
+      --hidden-import "psutil" `
+      --hidden-import "webview" `
+      --contents-directory "_internal" `
+      --add-data "$UiPath;Windows\ui" `
+      --distpath "$BuildTmp\pyi_dist" `
+      --workpath "$BuildTmp\pyi_work" `
+      --specpath "$BuildTmp" `
+      (Join-Path $Root "Windows\caedit_win.py")
+    if ($LASTEXITCODE -ne 0) { throw "PyInstaller failed with exit code $LASTEXITCODE" }
 
-Copy-Item -Recurse -Force "$BuildTmp\pyi_dist\CAedit\*" $DistApp
+    Copy-Item -Recurse -Force "$BuildTmp\pyi_dist\CAedit\*" $DistApp
+}
 
 Write-Host "[3/6] Copying CAedit Engine, Workspace, Skills & Fonts..." -ForegroundColor Cyan
 Copy-Item -Recurse -Force "Engine" "$DistApp\Engine"
@@ -121,16 +132,24 @@ if (-not $LlamaServerExe) { throw "llama-server.exe not found inside $($LlamaAss
 Copy-Item -Force "$($LlamaServerExe.DirectoryName)\llama-server.exe" "$LlamaDir\"
 Get-ChildItem -Path $LlamaServerExe.DirectoryName -Filter "*.dll" | ForEach-Object { Copy-Item -Force $_.FullName "$LlamaDir\" }
 
-# Official WebView2 Evergreen Bootstrapper + matching VC++ Redistributable (x64 or arm64)
+# Official WebView2 Evergreen Bootstrapper + VC++ Redistributables
+# Hybrid ARM64 uses x64 GUI shell + native ARM64 AI Engine -> bundle BOTH vc_redist.x64.exe & vc_redist.arm64.exe
 Invoke-WebRequest -Uri "https://go.microsoft.com/fwlink/p/?LinkId=2124703" -OutFile "$RedistDir\MicrosoftEdgeWebview2Setup.exe"
+Invoke-WebRequest -Uri "https://aka.ms/vs/17/release/vc_redist.x64.exe" -OutFile "$RedistDir\vc_redist.x64.exe"
 if ($IsArm64) {
     Invoke-WebRequest -Uri "https://aka.ms/vs/17/release/vc_redist.arm64.exe" -OutFile "$RedistDir\vc_redist.arm64.exe"
-} else {
-    Invoke-WebRequest -Uri "https://aka.ms/vs/17/release/vc_redist.x64.exe" -OutFile "$RedistDir\vc_redist.x64.exe"
 }
 
-Write-Host "[6/6] QC: Verifying Python AI Engine + Bundled llama-server.exe ($Arch) & Compiling 1-Click Installer..." -ForegroundColor Cyan
-& $PortPy -c "import platform, PIL, numpy, cv2, faster_whisper, ctranslate2, huggingface_hub, psutil; print('[OK] Windows AI Engine verified on', platform.machine())"
+Write-Host "[6/6] QC: Verifying GUI Shell + Python AI Engine + Bundled llama-server.exe ($Arch) & Compiling 1-Click Installer..." -ForegroundColor Cyan
+if (-not (Test-Path "$DistApp\CAedit.exe")) { throw "QC failed: CAedit.exe missing in $DistApp" }
+if (-not (Test-Path "$DistApp\_internal\webview\lib\WebBrowserInterop.x64.dll")) {
+    throw "QC failed: WebBrowserInterop.x64.dll missing in $DistApp\_internal (GUI shell broken)"
+}
+if ($IsArm64) {
+    & $PortPy -c "import platform, sys, PIL, numpy, cv2, faster_whisper, ctranslate2, huggingface_hub, psutil; m=platform.machine().upper(); print('[OK] Windows AI Engine verified on', m); assert m == 'ARM64', f'Expected ARM64, got {m}'"
+} else {
+    & $PortPy -c "import platform, PIL, numpy, cv2, faster_whisper, ctranslate2, huggingface_hub, psutil; print('[OK] Windows AI Engine verified on', platform.machine())"
+}
 if ($LASTEXITCODE -ne 0) { throw "Bundled Python AI Engine QC failed!" }
 & $PortPy "$DistApp\Engine\agent_toolkit.py" inspect-catalog | Select-Object -First 12
 if ($LASTEXITCODE -ne 0) { throw "agent_toolkit inspect-catalog QC failed!" }
