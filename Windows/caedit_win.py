@@ -166,6 +166,7 @@ class CAeditBridge:
         self.detected_log_profiles: List[str] = []
         self.missing_luts: List[str] = []
         self.show_missing_delog_popup: bool = False
+        self.contact_sheets: List[str] = []
         self._lock = threading.Lock()
         self._window: Any = None
         # Warm up psutil cpu_percent baseline
@@ -368,6 +369,7 @@ class CAeditBridge:
                 "detected_log_profiles": list(self.detected_log_profiles),
                 "missing_luts": list(self.missing_luts),
                 "show_missing_delog_popup": self.show_missing_delog_popup,
+                "contact_sheets": list(self.contact_sheets),
                 "telemetry": tele,
                 "logs": list(self.logs),
                 "agent_live": live_obj,
@@ -425,6 +427,7 @@ class CAeditBridge:
         cache_dir = p / "Analysis_Cache"
         analysis_file = cache_dir / f"analysis_{mode}.json"
         sheets = sorted(str(s) for s in cache_dir.glob("director_contact_sheet*.jpg")) if cache_dir.is_dir() else []
+        self.contact_sheets = sheets
         self._sync_log_status_from_file(analysis_file)
         return {
             "ok": True,
@@ -437,6 +440,23 @@ class CAeditBridge:
             "missing_luts": list(self.missing_luts),
             "show_missing_delog_popup": self.show_missing_delog_popup,
         }
+
+    def reveal_contact_sheets(self) -> Dict[str, Any]:
+        if not self.contact_sheets:
+            return {"ok": False, "error": "Chưa có ảnh Contact Sheet."}
+        first = Path(self.contact_sheets[0])
+        if not first.exists():
+            return {"ok": False, "error": "Không tìm thấy ảnh Contact Sheet."}
+        try:
+            if IS_WIN:
+                subprocess.Popen(["explorer", f"/select,{first}"])
+            elif sys.platform == "darwin":
+                subprocess.Popen(["open", "-R", str(first)])
+            else:
+                subprocess.Popen(["xdg-open", str(first.parent)])
+            return {"ok": True}
+        except Exception as exc:
+            return self.open_path(str(first.parent))
 
     def open_path(self, target: str) -> Dict[str, Any]:
         p = Path(target)
@@ -532,6 +552,7 @@ class CAeditBridge:
                 rc = proc.wait()
                 if rc == 0:
                     self._sync_log_status_from_file(out_json)
+                    self.contact_sheets = sorted(str(s) for s in cache_dir.glob("director_contact_sheet*.jpg")) if cache_dir.is_dir() else []
                     self.current_phase = "Phân tích hoàn tất"
                     self._append_log("[OK] Phân tích hoàn tất!")
                 else:

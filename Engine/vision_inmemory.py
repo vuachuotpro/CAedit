@@ -79,6 +79,8 @@ _face_cascade = None
 # ---------------------------------------------------------------------------
 _win_llama_proc: Optional[subprocess.Popen] = None
 _win_llama_port: int = 0
+_win_llama_ngl: int = 0
+_win_llama_force_cpu: bool = False
 _win_llama_failed: bool = False
 
 
@@ -200,13 +202,16 @@ def _ensure_win_vlm_gguf() -> Optional[Tuple[Path, Path]]:
         return None
 
 
-def _ensure_win_llama_server_running() -> int:
-    """Start local llama-server.exe (Vulkan GPU first, auto-fallback to multi-core CPU) and return port."""
-    global _win_llama_proc, _win_llama_port, _win_llama_failed
+def _ensure_win_llama_server_running(force_cpu: bool = False) -> int:
+    """Start local llama-server.exe (native ARM64 CPU on Snapdragon to avoid Adreno Vulkan hang; Vulkan GPU + auto CPU fallback on x64)."""
+    global _win_llama_proc, _win_llama_port, _win_llama_ngl, _win_llama_force_cpu, _win_llama_failed
+    from platform_compat import is_arm64_host
     import socket
     import time
     import urllib.request
 
+    if force_cpu:
+        _win_llama_force_cpu = True
     if _win_llama_failed:
         return 0
     if _win_llama_proc is not None and _win_llama_proc.poll() is None and _win_llama_port > 0:
@@ -227,9 +232,17 @@ def _ensure_win_llama_server_running() -> int:
             s.bind(("127.0.0.1", 0))
             return int(s.getsockname()[1])
 
-    for ngl in (99, 0):
+    # Qualcomm Adreno Windows Vulkan drivers frequently hang at 100% GPU during multimodal mmproj attention.
+    # Native ARM64 multi-core CPU (-ngl 0) on Snapdragon Oryon is rock-solid and fast!
+    allow_arm_vulkan = os.environ.get("CAEDIT_WIN_VLM_VULKAN", "").strip() == "1"
+    if _win_llama_force_cpu or (is_arm64_host() and not allow_arm_vulkan):
+        ngl_candidates = (0,)
+    else:
+        ngl_candidates = (99, 0)
+
+    for ngl in ngl_candidates:
         port = _pick_port()
-        mode_lbl = "Vulkan GPU" if ngl > 0 else f"CPU ({n_threads} threads)"
+        mode_lbl = "Vulkan GPU" if ngl > 0 else f"Native CPU ({n_threads} threads)"
         print(f"[Vision] Starting Windows Local VLM ({model_path.name} · {mode_lbl})...", flush=True)
         cmd = [
             str(exe_path),
@@ -237,7 +250,7 @@ def _ensure_win_llama_server_running() -> int:
             "--mmproj", str(mmproj_path),
             "--host", "127.0.0.1",
             "--port", str(port),
-            "-c", "4096",
+            "-c", "2048",
             "-t", str(n_threads),
             "-ngl", str(ngl),
             "--log-disable",
@@ -251,7 +264,7 @@ def _ensure_win_llama_server_running() -> int:
                 stderr=subprocess.DEVNULL,
                 creationflags=creationflags,
             )
-            deadline = time.monotonic() + 45.0
+            deadline = time.monotonic() + 50.0
             ready = False
             while time.monotonic() < deadline:
                 if proc.poll() is not None:
@@ -266,6 +279,7 @@ def _ensure_win_llama_server_running() -> int:
             if ready:
                 _win_llama_proc = proc
                 _win_llama_port = port
+                _win_llama_ngl = ngl
                 print(f"[Vision] Windows Local VLM ready ({mode_lbl}, port={port})!", flush=True)
                 return port
             try:
@@ -280,43 +294,65 @@ def _ensure_win_llama_server_running() -> int:
 
 
 def _generate_win_vlm_text(sheet: object, prompt_text: str, max_tokens: int = 260) -> Optional[str]:
-    """Query local Windows llama-server.exe with base64 JPEG contact sheet and return raw text."""
+    """Query local Windows llama-server.exe with base64 JPEG contact sheet; auto-falls back from Vulkan GPU to CPU on runtime error."""
     import base64
     import urllib.request
 
+    # Keep contact sheet compact (<=1024px wide) so multimodal vision encoding is fast and never OOMs
+    img_to_send = sheet
+    try:
+        if hasattr(sheet, "size") and hasattr(sheet, "resize"):
+            sw, sh = sheet.size  # type: ignore[attr-defined]
+            if sw > 1024:
+                nh = max(1, int(round(sh * (1024.0 / sw))))
+                img_to_send = sheet.resize((1024, nh))  # type: ignore[attr-defined]
+    except Exception:
+        img_to_send = sheet
+
+    buf = io.BytesIO()
+    img_to_send.save(buf, format="JPEG", quality=80)  # type: ignore[attr-defined]
+    b64 = base64.b64encode(buf.getvalue()).decode("ascii")
+    payload_bytes = json.dumps({
+        "model": "qwen-vl",
+        "temperature": 0.1,
+        "max_tokens": max_tokens,
+        "messages": [
+            {
+                "role": "user",
+                "content": [
+                    {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{b64}"}},
+                    {"type": "text", "text": prompt_text},
+                ],
+            }
+        ],
+    }).encode("utf-8")
+
     with _vlm_lock:
-        port = _ensure_win_llama_server_running()
-        if port <= 0:
-            return None
-        buf = io.BytesIO()
-        sheet.save(buf, format="JPEG", quality=85)  # type: ignore[attr-defined]
-        b64 = base64.b64encode(buf.getvalue()).decode("ascii")
-        payload = {
-            "model": "qwen-vl",
-            "temperature": 0.1,
-            "max_tokens": max_tokens,
-            "messages": [
-                {
-                    "role": "user",
-                    "content": [
-                        {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{b64}"}},
-                        {"type": "text", "text": prompt_text},
-                    ],
-                }
-            ],
-        }
-        req = urllib.request.Request(
-            f"http://127.0.0.1:{port}/v1/chat/completions",
-            data=json.dumps(payload).encode("utf-8"),
-            headers={"Content-Type": "application/json"},
-            method="POST",
-        )
-        with urllib.request.urlopen(req, timeout=90) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-        choices = data.get("choices") or []
-        if not choices:
-            return None
-        return str((choices[0].get("message") or {}).get("content") or "").strip()
+        for attempt in range(2):
+            port = _ensure_win_llama_server_running(force_cpu=(attempt == 1))
+            if port <= 0:
+                return None
+            try:
+                req = urllib.request.Request(
+                    f"http://127.0.0.1:{port}/v1/chat/completions",
+                    data=payload_bytes,
+                    headers={"Content-Type": "application/json"},
+                    method="POST",
+                )
+                with urllib.request.urlopen(req, timeout=120) as resp:
+                    data = json.loads(resp.read().decode("utf-8"))
+                choices = data.get("choices") or []
+                if not choices:
+                    return None
+                return str((choices[0].get("message") or {}).get("content") or "").strip()
+            except Exception as exc:
+                # If Vulkan GPU crashed or timed out during vision inference, restart in CPU mode and retry!
+                if attempt == 0 and _win_llama_ngl > 0:
+                    print(f"[WARN] Vulkan GPU VLM inference failed ({exc}) -> switching cleanly to Native CPU mode...", flush=True)
+                    _stop_win_llama_server()
+                    continue
+                raise
+    return None
 
 
 def _get_face_cascade():

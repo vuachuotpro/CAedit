@@ -303,6 +303,14 @@
       border: 1px solid rgba(255, 255, 255, 0.12); font-size: 10.5px; color: rgba(255, 255, 255, 0.68);
       line-height: 1.38;
     }
+    .sheet-btn {
+      display: none; width: 100%; border-radius: 99px; padding: 7.5px 12px;
+      font-size: 11.5px; font-weight: 600; cursor: pointer; text-align: center;
+      background: rgba(64, 199, 250, 0.14); color: #7AE0FF;
+      border: 1px solid rgba(64, 199, 250, 0.40); transition: 0.15s;
+    }
+    .sheet-btn:hover { background: rgba(64, 199, 250, 0.24); }
+    .sheet-btn.show { display: block; }
 
     /* RIGHT CENTER: DASHED PASTE ZONE / PREVIEW CARD / RAW JSON (1:1 macOS) */
     .paste-zone {
@@ -528,6 +536,9 @@
           <div id="agentHintBox" class="agent-hint">
             Dán thẳng vào Antigravity: Agent tự đọc sub, soi contact sheet, dựng theo chương &amp; xuất CapCut.
           </div>
+          <button id="contactSheetBtn" class="sheet-btn" onclick="revealContactSheets()">
+            Mở ảnh Contact Sheet (kéo vào Gemini để né mặt chuẩn)
+          </button>
 
           <!-- CENTER: EMPTY PASTE DROP ZONE (Matches macOS) -->
           <div id="pasteZone" class="paste-zone">
@@ -630,6 +641,7 @@
       validPlanObj: null,
       detectedLogs: [],
       missingLuts: [],
+      contactSheets: [],
       folderPath: '',
       clipCount: 0,
     };
@@ -648,6 +660,8 @@
         step2: 'Đạo diễn AI',
         copyAgent: 'Copy Lệnh AI Agent (Antigravity)', copyChat: 'Copy Yêu Cầu Đạo Diễn',
         agentHint: 'Dán thẳng vào Antigravity: Agent tự đọc sub, soi contact sheet, dựng theo chương & xuất CapCut.',
+        sheetOne: 'Mở ảnh Contact Sheet (kéo vào Gemini để né mặt chuẩn)',
+        sheetMany: 'Mở {n} ảnh Contact Sheet (kéo vào Gemini)',
         pasteHint: "Bấm 'Copy Yêu Cầu Đạo Diễn' -> gửi AI -> dán kịch bản JSON vào đây.",
         pasteClip: 'Dán từ Clipboard', editJson: 'Nhập tay',
         stAroll: 'Cảnh chính', stBroll: 'B-Roll phủ', stText: 'Chữ & Hiệu ứng', stSfx: 'Âm thanh SFX',
@@ -674,6 +688,8 @@
         step2: 'AI Director',
         copyAgent: 'Copy AI Agent Prompt (Antigravity)', copyChat: 'Copy Director Prompt',
         agentHint: 'Paste into Antigravity: Agent reads transcripts, inspects contact sheets, plans chapters & exports CapCut.',
+        sheetOne: 'Open Contact Sheet (drop into AI Chat for safe text zones)',
+        sheetMany: 'Open {n} Contact Sheets (drop into AI Chat)',
         pasteHint: "Click 'Copy Director Prompt' -> send to AI -> paste JSON script here.",
         pasteClip: 'Paste from Clipboard', editJson: 'Edit JSON',
         stAroll: 'Main Clips', stBroll: 'B-Roll', stText: 'Text & FX', stSfx: 'SFX Audio',
@@ -753,6 +769,15 @@
       copyBtn.textContent = state.target === 'ai_agent' ? tr('copyAgent') : tr('copyChat');
       copyBtn.classList.toggle('ready-agent', state.target === 'ai_agent' && state.hasAnalyzed);
       copyBtn.classList.toggle('ready-chat', state.target === 'ai_chat' && state.hasAnalyzed);
+
+      const sheetBtn = document.getElementById('contactSheetBtn');
+      const sc = (state.contactSheets || []).length;
+      sheetBtn.classList.toggle('show', state.target === 'ai_chat' && sc > 0);
+      if (sc > 1) {
+        sheetBtn.textContent = tr('sheetMany').replace('{n}', String(sc));
+      } else {
+        sheetBtn.textContent = tr('sheetOne');
+      }
 
       const btnAn = document.getElementById('btnAnalyze');
       btnAn.disabled = state.isRunning || !hasFolder;
@@ -992,6 +1017,9 @@
       }
       state.detectedLogs = st.detected_log_profiles || [];
       state.missingLuts = st.missing_luts || [];
+      if (Array.isArray(st.contact_sheets)) {
+        state.contactSheets = st.contact_sheets;
+      }
       refreshDynamicButtons();
       updateDeLogUI();
 
@@ -1033,6 +1061,7 @@
       document.getElementById('cachePill').classList.toggle('show', state.hasAnalyzed);
       state.detectedLogs = r.detected_log_profiles || [];
       state.missingLuts = r.missing_luts || [];
+      state.contactSheets = r.contact_sheets || [];
       refreshDynamicButtons();
       updateDeLogUI();
     }
@@ -1082,6 +1111,12 @@
     async function dismissDeLogModal() {
       document.getElementById('delogModal').classList.remove('show');
       await window.pywebview.api.dismiss_delog_popup();
+    }
+
+    async function revealContactSheets() {
+      if (window.pywebview && window.pywebview.api && window.pywebview.api.reveal_contact_sheets) {
+        await window.pywebview.api.reveal_contact_sheets();
+      }
     }
 
     function openDataRoot() { if (state.dataRoot) window.pywebview.api.open_path(state.dataRoot); }
