@@ -56,8 +56,10 @@ def get_system_ram_gb() -> float:
 def select_default_vlm_repo() -> str:
     """
     Auto-tier local VLM quantization by system RAM (overrideable via `CAEDIT_VLM_MODEL`):
-      - >= 32 GB RAM (e.g. M4 Pro 48GB): 8-bit MLX (~10 GB) for peak detail/OCR.
-      - 16-24 GB RAM (Windows/Mac 16-24GB): 4-bit (~5.5 GB) so RAM stays comfortable with zero OOM.
+      - macOS >= 32 GB RAM: Qwen3.5-9B-MLX-8bit (~10 GB)
+      - macOS 16-24 GB RAM: Qwen3.5-9B-MLX-4bit (~5.5 GB)
+      - Windows >= 32 GB RAM: ggml-org/Qwen2.5-VL-7B-Instruct-GGUF (Q4_K_M ~4.7 GB)
+      - Windows 16-24 GB RAM: ggml-org/Qwen2.5-VL-3B-Instruct-GGUF (Q4_K_M ~1.9 GB)
     """
     env_override = os.environ.get("CAEDIT_VLM_MODEL", "").strip()
     if env_override:
@@ -69,8 +71,27 @@ def select_default_vlm_repo() -> str:
             if ram_gb >= 32.0
             else "mlx-community/Qwen3.5-9B-MLX-4bit"
         )
-    # Windows / CUDA / llama.cpp default repo identifier
-    return "Qwen/Qwen3.5-9B"
+    return (
+        "ggml-org/Qwen2.5-VL-7B-Instruct-GGUF"
+        if ram_gb >= 32.0
+        else "ggml-org/Qwen2.5-VL-3B-Instruct-GGUF"
+    )
+
+
+def select_windows_vlm_gguf_spec() -> tuple[str, str, str]:
+    """Return (hf_repo, model_gguf_filename, mmproj_gguf_filename) tiered by Windows RAM."""
+    ram_gb = get_system_ram_gb()
+    if ram_gb >= 32.0:
+        return (
+            "ggml-org/Qwen2.5-VL-7B-Instruct-GGUF",
+            "Qwen2.5-VL-7B-Instruct-Q4_K_M.gguf",
+            "mmproj-Qwen2.5-VL-7B-Instruct-Q8_0.gguf",
+        )
+    return (
+        "ggml-org/Qwen2.5-VL-3B-Instruct-GGUF",
+        "Qwen2.5-VL-3B-Instruct-Q4_K_M.gguf",
+        "mmproj-Qwen2.5-VL-3B-Instruct-Q8_0.gguf",
+    )
 
 
 def get_ffmpeg_hwaccel_args() -> List[str]:

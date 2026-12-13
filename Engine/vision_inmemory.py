@@ -47,12 +47,13 @@ VLM_MODEL_REPO = select_default_vlm_repo()
 
 
 def unload_vlm_model() -> None:
-    """Explicitly unload local MLX-VLM from Apple Silicon Unified Memory after Stage 2."""
+    """Explicitly unload local VLM (macOS MLX-VLM or Windows llama-server) after Stage 2."""
     global _vlm_cache
     import gc
     with _vlm_lock:
         if _vlm_cache is not None:
             _vlm_cache = None
+    _stop_win_llama_server()
     gc.collect()
     try:
         import mlx.core as mx  # type: ignore
@@ -62,10 +63,260 @@ def unload_vlm_model() -> None:
             mx.metal.clear_cache()
     except Exception:
         pass
+
+
 _vlm_lock = threading.Lock()
 _vlm_cache: Optional[Tuple[object, object, object]] = None
 _vlm_warned = False
 _face_cascade = None
+
+# ---------------------------------------------------------------------------
+# Windows Cross-Platform Local VLM (llama-server.exe Vulkan GPU / Multi-Core CPU + Qwen2.5-VL GGUF)
+# - RAM >= 32 GB: Qwen2.5-VL-7B-Instruct Q4_K_M
+# - RAM 16-24 GB: Qwen2.5-VL-3B-Instruct Q4_K_M
+# - Snapdragon ARM64: downloads native win-vulkan-arm64 binary (Adreno GPU + ARM64 native!)
+# - Intel / AMD / NVIDIA x64: downloads win-vulkan-x64 binary (Vulkan GPU + AVX2 CPU!)
+# ---------------------------------------------------------------------------
+_win_llama_proc: Optional[subprocess.Popen] = None
+_win_llama_port: int = 0
+_win_llama_failed: bool = False
+
+
+def _stop_win_llama_server() -> None:
+    global _win_llama_proc, _win_llama_port
+    proc = _win_llama_proc
+    _win_llama_proc = None
+    _win_llama_port = 0
+    if proc is not None and proc.poll() is None:
+        try:
+            proc.terminate()
+            proc.wait(timeout=3)
+        except Exception:
+            try:
+                proc.kill()
+            except Exception:
+                pass
+
+
+import atexit as _atexit
+_atexit.register(_stop_win_llama_server)
+
+
+def _ensure_win_llama_server_bin() -> Optional[Path]:
+    """Locate or download standalone llama-server.exe into Documents/CAedit_Data/Models.nosync/llama_bin/."""
+    from platform_compat import get_models_dir, is_arm64_host
+    import urllib.request
+    import zipfile
+
+    arch_tag = "arm64" if is_arm64_host() else "x64"
+    bin_dir = get_models_dir() / f"llama_bin_{arch_tag}"
+    exe_path = bin_dir / "llama-server.exe"
+    if exe_path.is_file():
+        return exe_path
+
+    # Search inside subdirs in case zip extracted nested
+    if bin_dir.is_dir():
+        found = next(bin_dir.rglob("llama-server.exe"), None)
+        if found and found.is_file():
+            return found
+
+    bin_dir.mkdir(parents=True, exist_ok=True)
+    print(f"[PHASE] 2/2 Đang tải engine VLM Windows ({arch_tag} Vulkan)...", flush=True)
+    print(f"[Vision] Downloading llama.cpp Windows {arch_tag} Vulkan runtime (first-time setup)...", flush=True)
+    try:
+        req = urllib.request.Request(
+            "https://api.github.com/repos/ggml-org/llama.cpp/releases?per_page=8",
+            headers={"User-Agent": "CAedit-v2.1"},
+        )
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            releases = json.loads(resp.read().decode("utf-8"))
+
+        dl_url = ""
+        target_pat = f"win-vulkan-{arch_tag}.zip"
+        fallback_pat = f"win-cpu-{arch_tag}.zip"
+        for rel in releases:
+            for asset in rel.get("assets") or []:
+                aname = str(asset.get("name") or "").lower()
+                if aname.endswith(target_pat):
+                    dl_url = str(asset.get("browser_download_url") or "")
+                    break
+            if dl_url:
+                break
+        if not dl_url:
+            for rel in releases:
+                for asset in rel.get("assets") or []:
+                    aname = str(asset.get("name") or "").lower()
+                    if aname.endswith(fallback_pat):
+                        dl_url = str(asset.get("browser_download_url") or "")
+                        break
+                if dl_url:
+                    break
+        if not dl_url:
+            return None
+
+        zip_tmp = bin_dir / "llama_runtime.zip"
+        urllib.request.urlretrieve(dl_url, str(zip_tmp))
+        with zipfile.ZipFile(zip_tmp, "r") as zf:
+            zf.extractall(bin_dir)
+        zip_tmp.unlink(missing_ok=True)
+        found = next(bin_dir.rglob("llama-server.exe"), None)
+        return found if (found and found.is_file()) else None
+    except Exception as exc:
+        print(f"[WARN] Could not download Windows llama-server runtime: {exc}", flush=True)
+        return None
+
+
+def _ensure_win_vlm_gguf() -> Optional[Tuple[Path, Path]]:
+    """Offline-First resolver/downloader for Windows RAM-tiered Qwen2.5-VL GGUF + mmproj."""
+    from platform_compat import get_models_dir, select_windows_vlm_gguf_spec
+    from huggingface_hub import hf_hub_download  # type: ignore
+
+    repo_id, model_file, mmproj_file = select_windows_vlm_gguf_spec()
+    vlm_dir = get_models_dir() / "vlm"
+    vlm_dir.mkdir(parents=True, exist_ok=True)
+
+    m_local = vlm_dir / model_file
+    p_local = vlm_dir / mmproj_file
+    if m_local.is_file() and p_local.is_file():
+        return m_local, p_local
+
+    # Try HF local cache first (0 network requests), else download once
+    try:
+        m_path = Path(hf_hub_download(repo_id=repo_id, filename=model_file, local_dir=str(vlm_dir), local_files_only=True))
+        p_path = Path(hf_hub_download(repo_id=repo_id, filename=mmproj_file, local_dir=str(vlm_dir), local_files_only=True))
+        if m_path.is_file() and p_path.is_file():
+            return m_path, p_path
+    except Exception:
+        pass
+
+    print(f"[PHASE] 2/2 Đang tải model VLM ({model_file}) lần đầu...", flush=True)
+    print(f"[Vision] Downloading {repo_id} ({model_file} + {mmproj_file})...", flush=True)
+    try:
+        m_path = Path(hf_hub_download(repo_id=repo_id, filename=model_file, local_dir=str(vlm_dir)))
+        p_path = Path(hf_hub_download(repo_id=repo_id, filename=mmproj_file, local_dir=str(vlm_dir)))
+        return (m_path, p_path) if (m_path.is_file() and p_path.is_file()) else None
+    except Exception as exc:
+        print(f"[WARN] Could not download Windows VLM GGUF: {exc}", flush=True)
+        return None
+
+
+def _ensure_win_llama_server_running() -> int:
+    """Start local llama-server.exe (Vulkan GPU first, auto-fallback to multi-core CPU) and return port."""
+    global _win_llama_proc, _win_llama_port, _win_llama_failed
+    import socket
+    import time
+    import urllib.request
+
+    if _win_llama_failed:
+        return 0
+    if _win_llama_proc is not None and _win_llama_proc.poll() is None and _win_llama_port > 0:
+        return _win_llama_port
+
+    exe_path = _ensure_win_llama_server_bin()
+    ggufs = _ensure_win_vlm_gguf()
+    if not exe_path or not ggufs:
+        _win_llama_failed = True
+        return 0
+
+    model_path, mmproj_path = ggufs
+    n_threads = max(4, (os.cpu_count() or 8) - 2)
+    creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+
+    def _pick_port() -> int:
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+            s.bind(("127.0.0.1", 0))
+            return int(s.getsockname()[1])
+
+    for ngl in (99, 0):
+        port = _pick_port()
+        mode_lbl = "Vulkan GPU" if ngl > 0 else f"CPU ({n_threads} threads)"
+        print(f"[Vision] Starting Windows Local VLM ({model_path.name} · {mode_lbl})...", flush=True)
+        cmd = [
+            str(exe_path),
+            "-m", str(model_path),
+            "--mmproj", str(mmproj_path),
+            "--host", "127.0.0.1",
+            "--port", str(port),
+            "-c", "4096",
+            "-t", str(n_threads),
+            "-ngl", str(ngl),
+            "--log-disable",
+        ]
+        try:
+            proc = subprocess.Popen(
+                cmd,
+                cwd=str(exe_path.parent),
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                creationflags=creationflags,
+            )
+            deadline = time.monotonic() + 45.0
+            ready = False
+            while time.monotonic() < deadline:
+                if proc.poll() is not None:
+                    break
+                try:
+                    with urllib.request.urlopen(f"http://127.0.0.1:{port}/health", timeout=1.5) as r:
+                        if r.status == 200:
+                            ready = True
+                            break
+                except Exception:
+                    time.sleep(0.6)
+            if ready:
+                _win_llama_proc = proc
+                _win_llama_port = port
+                print(f"[Vision] Windows Local VLM ready ({mode_lbl}, port={port})!", flush=True)
+                return port
+            try:
+                proc.kill()
+            except Exception:
+                pass
+        except Exception as exc:
+            print(f"[WARN] llama-server start failed ({mode_lbl}): {exc}", flush=True)
+
+    _win_llama_failed = True
+    return 0
+
+
+def _generate_win_vlm_text(sheet: object, prompt_text: str, max_tokens: int = 260) -> Optional[str]:
+    """Query local Windows llama-server.exe with base64 JPEG contact sheet and return raw text."""
+    import base64
+    import urllib.request
+
+    with _vlm_lock:
+        port = _ensure_win_llama_server_running()
+        if port <= 0:
+            return None
+        buf = io.BytesIO()
+        sheet.save(buf, format="JPEG", quality=85)  # type: ignore[attr-defined]
+        b64 = base64.b64encode(buf.getvalue()).decode("ascii")
+        payload = {
+            "model": "qwen-vl",
+            "temperature": 0.1,
+            "max_tokens": max_tokens,
+            "messages": [
+                {
+                    "role": "user",
+                    "content": [
+                        {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{b64}"}},
+                        {"type": "text", "text": prompt_text},
+                    ],
+                }
+            ],
+        }
+        req = urllib.request.Request(
+            f"http://127.0.0.1:{port}/v1/chat/completions",
+            data=json.dumps(payload).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=90) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        choices = data.get("choices") or []
+        if not choices:
+            return None
+        return str((choices[0].get("message") or {}).get("content") or "").strip()
 
 
 def _get_face_cascade():
@@ -1141,50 +1392,59 @@ def _analyze_prebuilt_sheet_vlm(
         {"t_ms": t_ms, "desc": "Long timelapse/static segment" if duration_ms >= 60_000 else "Visual B-roll segment"}
         for t_ms in kf_timestamps
     ]
-    if mlx_vlm is None or sheet is None or not kf_timestamps:
+    if sheet is None or not kf_timestamps:
+        return ("Long timelapse/static clip" if duration_ms >= 60_000 else "Visual B-Roll clip"), fallback_timeline, [], []
+    is_win_vlm = (mlx_vlm is None and os.name == "nt")
+    if mlx_vlm is None and not is_win_vlm:
         if not _vlm_warned:
             _vlm_warned = True
             print("[Vision] mlx-vlm not installed -> using lightweight action placeholders.", flush=True)
         return ("Long timelapse/static clip" if duration_ms >= 60_000 else "Visual B-Roll clip"), fallback_timeline, [], []
 
     ts_list = ", ".join(f"[{t // 60000:02d}:{(t // 1000) % 60:02d}]" for t in kf_timestamps)
-    try:
-        with _vlm_lock:
-            if _vlm_cache is None:
-                vlm_target, is_local = resolve_local_hf_model(VLM_MODEL_REPO)
-                print(f"[Vision] Loading MLX-VLM ({VLM_MODEL_REPO}, {'local cache - offline' if is_local else 'downloading from HF'}) on Apple Silicon GPU...", flush=True)
-                model, processor = mlx_vlm.load(vlm_target)
-                config = mlx_vlm.utils.load_config(vlm_target)
-                _vlm_cache = (model, processor, config)
+    if culinary_mode:
+        prompt_text = (
+            f"This grid shows sequential frames from one restaurant video clip at timestamps {ts_list}. "
+            "Describe ONLY what you physically and objectively see (do NOT guess restaurant/dish names unless printed on a sign). "
+            "For each timestamp on its OWN line write: "
+            "[MM:SS] <WIDE|MEDIUM|CLOSEUP> - <exact physical appearance of the container/object (e.g. claypot soup with thick white noodles, bamboo tube/skewer with dipping sauce, small white rice cakes on mini plates, shredded green salad with herbs, boiling stock pot on stove, green storefront sign, printed menu, empty dining room) and exact hand action> (under 18 words). "
+            "On the final separate line write: VISIBLE_TEXT: <exact text clearly printed on sign/menu, or NONE>."
+        )
+        max_tok = 280
+    else:
+        prompt_text = (
+            f"This grid shows sequential frames from one video clip at timestamps {ts_list}. "
+            "Describe ONLY what you physically and objectively see in each frame. "
+            "For each timestamp on its OWN line write: "
+            "[MM:SS] <WIDE|MEDIUM|CLOSEUP> - <exact visible object/part (e.g. 3 rotary shaver blades, USB-C port, LED battery display, metal body, travel pouch, water rinse, hand pressing button) and exact action> (under 16 words). "
+            "On the final separate line write: VISIBLE_TEXT: <exact printed brand/model/numbers clearly readable, or NONE>."
+        )
+        max_tok = 250
 
-            model, processor, config = _vlm_cache
-            if culinary_mode:
-                prompt_text = (
-                    f"This grid shows sequential frames from one restaurant video clip at timestamps {ts_list}. "
-                    "Describe ONLY what you physically and objectively see (do NOT guess restaurant/dish names unless printed on a sign). "
-                    "For each timestamp on its OWN line write: "
-                    "[MM:SS] <WIDE|MEDIUM|CLOSEUP> - <exact physical appearance of the container/object (e.g. claypot soup with thick white noodles, bamboo tube/skewer with dipping sauce, small white rice cakes on mini plates, shredded green salad with herbs, boiling stock pot on stove, green storefront sign, printed menu, empty dining room) and exact hand action> (under 18 words). "
-                    "On the final separate line write: VISIBLE_TEXT: <exact text clearly printed on sign/menu, or NONE>."
-                )
-                max_tok = 280
-            else:
-                prompt_text = (
-                    f"This grid shows sequential frames from one video clip at timestamps {ts_list}. "
-                    "Describe ONLY what you physically and objectively see in each frame. "
-                    "For each timestamp on its OWN line write: "
-                    "[MM:SS] <WIDE|MEDIUM|CLOSEUP> - <exact visible object/part (e.g. 3 rotary shaver blades, USB-C port, LED battery display, metal body, travel pouch, water rinse, hand pressing button) and exact action> (under 16 words). "
-                    "On the final separate line write: VISIBLE_TEXT: <exact printed brand/model/numbers clearly readable, or NONE>."
-                )
-                max_tok = 250
-            try:
-                formatted = apply_chat_template(processor, config, prompt_text, num_images=1, enable_thinking=False)
-            except TypeError:
-                formatted = apply_chat_template(processor, config, prompt_text, num_images=1)
-            output = mlx_vlm.generate(model, processor, formatted, [sheet], max_tokens=max_tok, repetition_penalty=1.12, verbose=False)
-            raw_text = output.text if hasattr(output, "text") else str(output)
-            if "</think>" in raw_text:
-                raw_text = raw_text.split("</think>", 1)[-1].strip()
-            raw_text = re.sub(r"<think>.*?</think>", "", raw_text, flags=re.DOTALL).strip()
+    try:
+        if is_win_vlm:
+            raw_text = _generate_win_vlm_text(sheet, prompt_text, max_tokens=max_tok) or ""
+            if not raw_text:
+                return ("Long timelapse/static clip" if duration_ms >= 60_000 else "Visual B-Roll clip"), fallback_timeline, [], []
+        else:
+            with _vlm_lock:
+                if _vlm_cache is None:
+                    vlm_target, is_local = resolve_local_hf_model(VLM_MODEL_REPO)
+                    print(f"[Vision] Loading MLX-VLM ({VLM_MODEL_REPO}, {'local cache - offline' if is_local else 'downloading from HF'}) on Apple Silicon GPU...", flush=True)
+                    model, processor = mlx_vlm.load(vlm_target)
+                    config = mlx_vlm.utils.load_config(vlm_target)
+                    _vlm_cache = (model, processor, config)
+
+                model, processor, config = _vlm_cache
+                try:
+                    formatted = apply_chat_template(processor, config, prompt_text, num_images=1, enable_thinking=False)
+                except TypeError:
+                    formatted = apply_chat_template(processor, config, prompt_text, num_images=1)
+                output = mlx_vlm.generate(model, processor, formatted, [sheet], max_tokens=max_tok, repetition_penalty=1.12, verbose=False)
+                raw_text = output.text if hasattr(output, "text") else str(output)
+        if "</think>" in raw_text:
+            raw_text = raw_text.split("</think>", 1)[-1].strip()
+        raw_text = re.sub(r"<think>.*?</think>", "", raw_text, flags=re.DOTALL).strip()
 
         alnum_chars = sum(1 for ch in raw_text if ch.isalnum())
         if len(raw_text) > 10 and (alnum_chars / max(1, len(raw_text))) < 0.35:

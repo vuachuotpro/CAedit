@@ -538,24 +538,30 @@ def transcribe_in_memory_mlx(
                 w_dir.mkdir(parents=True, exist_ok=True)
                 global _asr_model_cache
                 if _asr_model_cache is None:
+                    import os as _os
+                    w_threads = max(4, (_os.cpu_count() or 8) - 2)
                     try:
-                        print("[Whisper] Loading faster-whisper large-v3-turbo (local cache - offline)...", flush=True)
+                        print(f"[Whisper] Loading faster-whisper large-v3-turbo (local cache - offline, cpu_threads={w_threads})...", flush=True)
                         _asr_model_cache = WhisperModel(
                             "large-v3-turbo",
                             device="auto",
                             compute_type="int8",
+                            cpu_threads=w_threads,
                             download_root=str(w_dir),
                             local_files_only=True,
                         )
                     except Exception:
-                        print("[Whisper] Downloading faster-whisper large-v3-turbo (first-time setup)...", flush=True)
+                        print("[PHASE] 1/2 Đang tải model Whisper lần đầu (~1.6 GB)...", flush=True)
+                        print(f"[Whisper] Downloading faster-whisper large-v3-turbo (first-time setup, cpu_threads={w_threads})...", flush=True)
                         _asr_model_cache = WhisperModel(
                             "large-v3-turbo",
                             device="auto",
                             compute_type="int8",
+                            cpu_threads=w_threads,
                             download_root=str(w_dir),
                             local_files_only=False,
                         )
+                        print("[PHASE] 1/2 Quét & đánh giá chất lượng cảnh", flush=True)
                 print(f"[Whisper] Transcribing {filename} (lang={whisper_lang or 'auto'}) with word-level timestamps...", flush=True)
                 w_segs, _ = _asr_model_cache.transcribe(  # type: ignore[attr-defined]
                     pcm,
