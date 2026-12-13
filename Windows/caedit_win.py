@@ -26,7 +26,7 @@ import traceback
 from typing import Any, Dict, List, Optional
 import webbrowser
 
-APP_VERSION = "2.1.0"
+APP_VERSION = "2.1.1"
 IS_WIN = sys.platform == "win32"
 
 
@@ -129,9 +129,33 @@ def _ensure_webview2_if_missing() -> None:
         pass
 
 
+def _detect_system_language() -> str:
+    """Return 'vi' if OS UI language is Vietnamese, else 'en'."""
+    if IS_WIN:
+        try:
+            import ctypes
+            lang_id = ctypes.windll.kernel32.GetUserDefaultUILanguage()
+            # 0x042A = Vietnamese (vi-VN), primary lang ID 0x2A
+            if (lang_id & 0x3FF) == 0x2A:
+                return "vi"
+            return "en"
+        except Exception:
+            pass
+    try:
+        import locale
+        loc = (locale.getlocale()[0] or os.environ.get("LANG") or "").lower()
+        return "vi" if loc.startswith("vi") else "en"
+    except Exception:
+        return "en"
+
+
 class CAeditBridge:
     def __init__(self) -> None:
-        self.data_root = bootstrap_caedit_data_dir(APP_ROOT)
+        self.data_root = get_caedit_data_root()
+        self.data_root.mkdir(parents=True, exist_ok=True)
+        # Seed editable templates/assets asynchronously so window opens instantaneously
+        threading.Thread(target=bootstrap_caedit_data_dir, args=(APP_ROOT,), daemon=True).start()
+        self.language: str = self._load_initial_language()
         self.logs: List[str] = []
         self.active_proc: Optional[subprocess.Popen[str]] = None
         self.is_running: bool = False
@@ -154,7 +178,39 @@ class CAeditBridge:
         self._append_log(
             f"[SYS] CAedit v{APP_VERSION} · {hw['cpu_name']} ({hw['arch_label']}) · GPU: {hw['gpu_name']} · RAM {hw['ram_total_gb']}GB"
         )
-        self._append_log(f"[SYS] Thư mục dữ liệu chung: {self.data_root}")
+        self._append_log(f"[SYS] Data dir: {self.data_root}")
+
+    def _prefs_file(self) -> Path:
+        p = self.data_root / "Cache" / "ui_prefs.json"
+        p.parent.mkdir(parents=True, exist_ok=True)
+        return p
+
+    def _load_initial_language(self) -> str:
+        try:
+            pf = self._prefs_file()
+            if pf.is_file():
+                data = json.loads(pf.read_text(encoding="utf-8"))
+                saved = str(data.get("language") or "").strip().lower()
+                if saved in ("en", "vi"):
+                    return saved
+        except Exception:
+            pass
+        return _detect_system_language()
+
+    def set_language(self, lang: str) -> Dict[str, Any]:
+        code = "vi" if str(lang or "").strip().lower() == "vi" else "en"
+        self.language = code
+        try:
+            pf = self._prefs_file()
+            data = json.loads(pf.read_text(encoding="utf-8")) if pf.is_file() else {}
+            data["language"] = code
+            pf.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+        except Exception:
+            pass
+        return {"ok": True, "language": code}
+
+    def on_closing(self) -> None:
+        self.stop_active()
 
     def set_window(self, win: Any) -> None:
         self._window = win
@@ -258,6 +314,7 @@ class CAeditBridge:
 
         return {
             "version": APP_VERSION,
+            "language": self.language,
             "telemetry": get_hardware_telemetry(),
             "default_target": "ai_agent",
             "data_root": str(self.data_root),
@@ -299,6 +356,8 @@ class CAeditBridge:
         except Exception:
             live_obj = None
 
+        # Collect telemetry OUTSIDE self._lock so hardware queries never block log streaming
+        tele = get_hardware_telemetry()
         with self._lock:
             return {
                 "is_running": self.is_running,
@@ -309,7 +368,7 @@ class CAeditBridge:
                 "detected_log_profiles": list(self.detected_log_profiles),
                 "missing_luts": list(self.missing_luts),
                 "show_missing_delog_popup": self.show_missing_delog_popup,
-                "telemetry": get_hardware_telemetry(),
+                "telemetry": tele,
                 "logs": list(self.logs),
                 "agent_live": live_obj,
             }
@@ -416,6 +475,7 @@ class CAeditBridge:
             "--style", str(style_path),
             "--out", str(out_json),
             "--luts-dir", str(get_luts_dir()),
+            "--lang", "auto",
         ]
         if brief.strip():
             cmd.extend(["--brief", brief.strip()])
@@ -486,12 +546,26 @@ class CAeditBridge:
         return {"ok": True}
 
     def stop_active(self) -> Dict[str, Any]:
-        if self.active_proc is not None:
+        proc = self.active_proc
+        if proc is not None and proc.poll() is None:
             try:
-                self.active_proc.terminate()
-                self._append_log("[SYS] Đã dừng tiến trình hiện tại.")
+                if IS_WIN and proc.pid:
+                    subprocess.run(
+                        ["taskkill", "/PID", str(proc.pid), "/T", "/F"],
+                        stdout=subprocess.DEVNULL,
+                        stderr=subprocess.DEVNULL,
+                        timeout=4,
+                        check=False,
+                        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                    )
+                else:
+                    proc.terminate()
+                self._append_log("[SYS] Stopped active process." if self.language == "en" else "[SYS] Đã dừng tiến trình hiện tại.")
             except Exception:
-                pass
+                try:
+                    proc.terminate()
+                except Exception:
+                    pass
         self.is_running = False
         return {"ok": True}
 
@@ -640,7 +714,7 @@ def main() -> None:
         try:
             import webview  # type: ignore
             win = webview.create_window(
-                f"CAedit v{APP_VERSION} — Auto-Editor for CapCut",
+                f"CAedit v{APP_VERSION}: AI Auto-Editor for CapCut Desktop",
                 url=ui_html.as_uri(),
                 js_api=bridge,
                 width=1160,
@@ -649,6 +723,10 @@ def main() -> None:
                 background_color="#0A0E17",
             )
             bridge.set_window(win)
+            try:
+                win.events.closing += bridge.on_closing
+            except Exception:
+                pass
             webview.start(debug=False)
         except Exception as wv_exc:
             # Never crash silently — log and open browser fallback with clear notice

@@ -18,7 +18,7 @@ from typing import Dict, List, Optional, Set, Tuple
 from platform_compat import configure_model_cache_env, find_first_system_font, get_platform_summary
 configure_model_cache_env()
 
-from audio_vad import classify_roll_and_vad, detect_asmr_peaks, detect_silent_action_demos, extract_beat_grid, generate_audio_ducking_keyframes, unload_asr_models
+from audio_vad import classify_roll_and_vad, classify_roll_and_vad_with_pcm, detect_asmr_peaks, detect_silent_action_demos, extract_beat_grid, generate_audio_ducking_keyframes, unload_asr_models
 from media_inspector import AUDIO_EXTENSIONS, VIDEO_EXTENSIONS, inspect_media
 from vision_inmemory import (
     VLM_MODEL_REPO,
@@ -220,12 +220,13 @@ def _build_director_contact_sheet(
     if not targets:
         return []
 
-    rendered_tiles: List[Tuple[Any, str]] = []
-    for fp, t_ms, lbl in targets:
+    def _render_one_tile(item: Tuple[int, str, int, str]) -> Optional[Tuple[int, object, str]]:
+        idx, fp, t_ms, lbl = item
         cmd = [
             ffmpeg_bin, "-nostdin", "-v", "error",
             "-ss", f"{max(0.0, t_ms / 1000.0):.2f}",
             "-i", fp,
+            "-an", "-sn", "-dn",
             "-frames:v", "1",
             "-vf", f"scale={tile_w}:{tile_h}:force_original_aspect_ratio=decrease,pad={tile_w}:{tile_h}:(ow-iw)/2:(oh-ih)/2:black",
             "-f", "rawvideo", "-pix_fmt", "rgb24", "pipe:1",
@@ -234,9 +235,20 @@ def _build_director_contact_sheet(
             proc = subprocess.run(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=6, check=False)
             if proc.returncode == 0 and len(proc.stdout) >= tile_w * tile_h * 3:
                 im = Image.frombytes("RGB", (tile_w, tile_h), proc.stdout[: tile_w * tile_h * 3])
-                rendered_tiles.append((im, lbl))
+                return (idx, im, lbl)
         except Exception:
-            continue
+            return None
+        return None
+
+    tile_jobs = [(i, fp, t_ms, lbl) for i, (fp, t_ms, lbl) in enumerate(targets)]
+    rendered_ordered: List[Tuple[int, object, str]] = []
+    sheet_workers = min(6, max(2, len(tile_jobs)))
+    with ThreadPoolExecutor(max_workers=sheet_workers) as pool:
+        for res in pool.map(_render_one_tile, tile_jobs):
+            if res is not None:
+                rendered_ordered.append(res)
+    rendered_ordered.sort(key=lambda x: x[0])
+    rendered_tiles: List[Tuple[object, str]] = [(im, lbl) for _, im, lbl in rendered_ordered]
 
     if not rendered_tiles:
         return []
@@ -307,6 +319,7 @@ def run_pipeline(
     output_context_path: Path,
     luts_dir: Path,
     custom_brief: str = "",
+    speech_lang: str = "auto",
 ) -> None:
     luts_dir.mkdir(parents=True, exist_ok=True)
     log("IO", f"Mounted Source Directory: {source_dir}")
@@ -327,9 +340,13 @@ def run_pipeline(
         ]
     )
     total = len(files)
-    # Saturate ALL available Apple Silicon CPU cores during FFmpeg + OpenCV Stage 1
-    workers = max(4, os.cpu_count() or 12)
-    log("IO", f"Discovered {total} media files (mode={mode}, broll_density={int(broll_density * 100)}%, cpu_workers={workers})")
+    # Smart Stage 1 worker cap: saturate decoders cleanly without thrashing disk/RAM on Windows or 16GB machines
+    cpu_n = os.cpu_count() or 6
+    if sys.platform == "win32":
+        workers = min(4, max(2, cpu_n // 2))
+    else:
+        workers = min(8, max(4, cpu_n))
+    log("IO", f"Discovered {total} media files (mode={mode}, lang={speech_lang}, broll_density={int(broll_density * 100)}%, cpu_workers={workers})")
     log("PROGRESS", f"0/{total} Đang kiểm tra tệp media...")
 
     clips: List[Dict[str, object]] = []
@@ -358,16 +375,18 @@ def run_pipeline(
                 beat_info = extract_beat_grid(meta.path, meta.duration_ms) if mode == "recap" else None
                 return {"kind": "audio", "meta": meta, "beat_grid": beat_info, "missing_lut": None}
 
+            pcm_audio = None
             if mode == "food_silent":
                 roll_type = "ambient_roll" if meta.has_audio else "b_roll_mute"
                 speech_segs = []
             else:
-                roll_type, speech_segs = classify_roll_and_vad(
+                roll_type, speech_segs, pcm_audio = classify_roll_and_vad_with_pcm(
                     media_path=meta.path,
                     filename=meta.filename,
                     duration_ms=meta.duration_ms,
                     has_audio=meta.has_audio,
                     initial_prompt=source_dir.name,
+                    speech_lang=speech_lang,
                 )
                 keep_c = sum(1 for s in speech_segs if s.take_status == "KEEP")
                 drop_c = len(speech_segs) - keep_c
@@ -382,7 +401,7 @@ def run_pipeline(
                 orig_width=meta.width,
                 orig_height=meta.height,
             )
-            silent_demos = detect_silent_action_demos(meta.path, speech_segs) if roll_type == "a_roll" else []
+            silent_demos = detect_silent_action_demos(meta.path, speech_segs, pcm=pcm_audio) if roll_type == "a_roll" else []
             # Fast A-Roll Live-Demo Guard: tag windows where Host is physically demonstrating the product
             # directly to camera so AI Director keeps the Host visible instead of covering with redundant B-Roll!
             live_demo_windows: List[Dict[str, int]] = []
@@ -390,6 +409,7 @@ def run_pipeline(
                 demo_cues = (
                     "các bạn nhìn", "cho các bạn xem", "nhìn phần", "nhìn cái",
                     "cạo thử", "nhấn rất mạnh", "đặt vào là", "thành quả", "ở đây này",
+                    "look at this", "let me show you", "as you can see", "right here", "watch this",
                 )
                 for seg_d in speech_segs:
                     if seg_d.take_status == "DROP_BAD_TAKE":
@@ -400,7 +420,9 @@ def run_pipeline(
                 for sd in silent_demos:
                     live_demo_windows.append({"in_ms": int(sd.get("start_ms", 0)), "out_ms": int(sd.get("end_ms", 0))})
                 live_demo_windows.sort(key=lambda x: x["in_ms"])
-            asmr_peaks = detect_asmr_peaks(meta.path, meta.duration_ms) if (meta.has_audio and roll_type != "a_roll") else []
+            asmr_peaks = detect_asmr_peaks(meta.path, meta.duration_ms, pcm=pcm_audio) if (meta.has_audio and roll_type != "a_roll") else []
+            # Release decoded PCM array immediately after audio detectors complete
+            pcm_audio = None
             return {
                 "kind": "video",
                 "file": fp,
@@ -782,6 +804,7 @@ def main() -> None:
     parser.add_argument("--out", required=True, help="Output context JSON path")
     parser.add_argument("--luts-dir", default="Workspace/Shared_Assets/LUTS", help="Shared LUTs directory")
     parser.add_argument("--brief", default="", help="Optional user custom brief / dish list for local VLM guidance")
+    parser.add_argument("--lang", choices=["auto", "vi", "en"], default="auto", help="Speech recognition language (default: auto-detect from voice)")
     args = parser.parse_args()
 
     run_pipeline(
@@ -792,6 +815,7 @@ def main() -> None:
         output_context_path=Path(args.out),
         luts_dir=Path(args.luts_dir),
         custom_brief=args.brief,
+        speech_lang=args.lang,
     )
 
 

@@ -1,5 +1,31 @@
 import Foundation
 
+enum AppLanguage: String, CaseIterable, Identifiable {
+    case en = "en"
+    case vi = "vi"
+
+    var id: String { rawValue }
+    var shortLabel: String { self == .en ? "EN" : "VI" }
+
+    static func systemDefault() -> AppLanguage {
+        let preferred = Locale.preferredLanguages.first?.lowercased() ?? "en"
+        return preferred.hasPrefix("vi") ? .vi : .en
+    }
+
+    static func loadInitial() -> AppLanguage {
+        let key = "caedit_app_language_v1"
+        if let saved = UserDefaults.standard.string(forKey: key),
+           let lang = AppLanguage(rawValue: saved) {
+            return lang
+        }
+        return systemDefault()
+    }
+
+    func save() {
+        UserDefaults.standard.set(rawValue, forKey: "caedit_app_language_v1")
+    }
+}
+
 enum DirectorOutputTarget: String, CaseIterable, Identifiable {
     case aiChat = "ai_chat"
     case aiAgent = "ai_agent"
@@ -52,16 +78,53 @@ enum DirectorMode: String, CaseIterable, Identifiable {
         }
     }
 
+    func label(lang: AppLanguage) -> String {
+        if lang == .en {
+            switch self {
+            case .review: return "Review"
+            case .recap: return "Recap/Montage"
+            case .vlog: return "Vlog/Travel"
+            case .foodSilent: return "Food - Silent"
+            }
+        }
+        return label
+    }
+
+    func shortLabel(lang: AppLanguage) -> String {
+        switch self {
+        case .review: return "Review"
+        case .recap: return "Recap"
+        case .vlog: return "Vlog"
+        case .foodSilent: return lang == .en ? "Food" : "Ẩm thực"
+        }
+    }
+
+    func briefPlaceholder(lang: AppLanguage) -> String {
+        if lang == .en {
+            switch self {
+            case .review:
+                return "Optional notes: key points to highlight, parts to keep or cut, proper nouns or terms..."
+            case .recap:
+                return "Optional notes: event sequence, key highlights, preferred pacing..."
+            case .vlog:
+                return "Optional notes: context, locations, mood, or natural audio moments to keep..."
+            case .foodSilent:
+                return "Optional notes: venue info, dish names, prices, or tasting notes to display..."
+            }
+        }
+        return customBriefPlaceholder
+    }
+
     var customBriefPlaceholder: String {
         switch self {
         case .review:
-            return "VD: Sản phẩm Flyco FS988VN (giá 2 củ) · Giữ đoạn demo cạo râu · Bỏ đoạn nói về sạc cũ · Hook nhấn mạnh 3 lưỡi..."
+            return "Ghi chú thêm: điểm cần nhấn mạnh, đoạn muốn giữ hoặc cắt bỏ, tên riêng / thuật ngữ..."
         case .recap:
-            return "VD: Sự kiện Tech Summit 2026 · Thứ tự: không khí check-in -> sân khấu chính -> khoảnh khắc trao giải · Nhịp nhanh..."
+            return "Ghi chú thêm: thứ tự mạch sự kiện, khoảnh khắc nổi bật, nhịp dựng mong muốn..."
         case .vlog:
-            return "VD: 1 ngày ở Đà Lạt · Giữ âm thanh quán cà phê & tiếng mưa · Chèn mốc giờ 07:30 -> 18:00 · Nhịp nhẹ nhàng..."
+            return "Ghi chú thêm: bối cảnh, địa điểm, cảm xúc hoặc đoạn âm thanh tự nhiên cần giữ..."
         case .foodSilent:
-            return "Quán: [Tên quán - Địa chỉ - Giờ mở cửa]\nHook: [Ý hook POV] · Giá: [45k-60k] · Món: [Tên món + cảm nhận vị/điểm cộng]..."
+            return "Ghi chú thêm: thông tin quán, tên món chính, mức giá hoặc cảm nhận vị giác muốn chèn chữ..."
         }
     }
 

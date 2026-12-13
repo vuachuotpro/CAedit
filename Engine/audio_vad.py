@@ -90,7 +90,7 @@ def extract_audio_pcm_in_memory(media_path: str, sr: int = 16000, max_seconds: i
         "-v", "error",
         "-i", media_path,
         "-t", str(max_seconds),
-        "-vn",
+        "-vn", "-sn", "-dn",
         "-ac", "1",
         "-ar", str(sr),
         "-f", "f32le",
@@ -356,20 +356,23 @@ def _extract_hotwords(initial_prompt: str) -> Optional[List[str]]:
 
 
 def _get_qwen_asr_and_aligner() -> Tuple[object, object]:
-    """Load and cache Qwen3-ASR-1.7B-8bit and Qwen3-ForcedAligner-0.6B-8bit; raise explicitly on failure."""
+    """Load and cache Qwen3-ASR-1.7B-8bit and Qwen3-ForcedAligner-0.6B-8bit (Offline-First); raise explicitly on failure."""
     global _asr_model_cache, _aligner_model_cache
     if load_stt_model is None:
-        raise RuntimeError("Thieu thu vien mlx-audio trong .venv — khong the tai Qwen3-ASR-1.7B.")
+        raise RuntimeError("Thieu thu vien mlx-audio trong .venv - khong the tai Qwen3-ASR-1.7B.")
+    from platform_compat import resolve_local_hf_model
     if _asr_model_cache is None:
-        print(f"[Qwen3-ASR] Loading {QWEN_ASR_MODEL_REPO}...", flush=True)
+        asr_target, is_local = resolve_local_hf_model(QWEN_ASR_MODEL_REPO)
+        print(f"[Qwen3-ASR] Loading {QWEN_ASR_MODEL_REPO} ({'local cache - offline' if is_local else 'downloading from HF'})...", flush=True)
         try:
-            _asr_model_cache = load_stt_model(QWEN_ASR_MODEL_REPO)
+            _asr_model_cache = load_stt_model(asr_target)
         except Exception as exc:
             raise RuntimeError(f"Khong tai duoc model {QWEN_ASR_MODEL_REPO}: {exc}") from exc
     if _aligner_model_cache is None:
-        print(f"[Qwen3-Aligner] Loading {QWEN_ALIGNER_MODEL_REPO}...", flush=True)
+        align_target, is_local = resolve_local_hf_model(QWEN_ALIGNER_MODEL_REPO)
+        print(f"[Qwen3-Aligner] Loading {QWEN_ALIGNER_MODEL_REPO} ({'local cache - offline' if is_local else 'downloading from HF'})...", flush=True)
         try:
-            _aligner_model_cache = load_stt_model(QWEN_ALIGNER_MODEL_REPO)
+            _aligner_model_cache = load_stt_model(align_target)
         except Exception as exc:
             raise RuntimeError(f"Khong tai duoc model {QWEN_ALIGNER_MODEL_REPO}: {exc}") from exc
     return _asr_model_cache, _aligner_model_cache
@@ -491,19 +494,35 @@ def transcribe_in_memory_mlx(
     pcm: object,
     filename: str,
     initial_prompt: str = "",
+    speech_lang: str = "auto",
 ) -> List[SpeechSegment]:
     """
     Run Qwen3-ASR-1.7B + Qwen3-ForcedAligner-0.6B directly on in-memory float32 PCM (16kHz),
     chunked at natural silences (8-22s) for millisecond-accurate forced alignment,
     split internal breath pauses, apply gentle RMS breath trimming, and enforce non-overlapping bounds.
+    Defaults to speech_lang='auto' so both Qwen3-ASR and faster-whisper automatically detect
+    spoken language directly from voice (Vietnamese, English, or mixed clips) without forcing UI language.
     """
     if pcm is None:
         return []
 
+    lang_norm = str(speech_lang or "auto").strip().lower()
+    if lang_norm in ("", "auto", "none"):
+        qwen_lang: Optional[str] = None
+        whisper_lang: Optional[str] = None
+        sys_prompt: Optional[str] = None
+    elif lang_norm.startswith("en"):
+        qwen_lang = "English"
+        whisper_lang = "en"
+        sys_prompt = "English, preserve proper nouns and technical terms."
+    else:
+        qwen_lang = "Vietnamese"
+        whisper_lang = "vi"
+        sys_prompt = "Tiếng Việt, giữ chuẩn tên riêng."
+
     hotwords = _extract_hotwords(initial_prompt)
     clean_hint = re.sub(r"^\d{6,8}[_\-\s]*", "", initial_prompt.strip()) if initial_prompt else ""
     clean_hint = re.sub(r"[_/\-]+", " ", clean_hint).strip()
-    sys_prompt = "Tiếng Việt, giữ chuẩn tên riêng."
 
     pcm_chunks = _split_pcm_by_silence(pcm, sr=16000, min_chunk_s=8.0, max_chunk_s=22.0)
     words: List[dict] = []
@@ -519,18 +538,29 @@ def transcribe_in_memory_mlx(
                 w_dir.mkdir(parents=True, exist_ok=True)
                 global _asr_model_cache
                 if _asr_model_cache is None:
-                    print("[Whisper] Loading faster-whisper large-v3-turbo (cross-platform Windows/CPU)...", flush=True)
-                    _asr_model_cache = WhisperModel(
-                        "large-v3-turbo",
-                        device="auto",
-                        compute_type="int8",
-                        download_root=str(w_dir),
-                    )
-                print(f"[Whisper] Transcribing {filename} with word-level timestamps...", flush=True)
+                    try:
+                        print("[Whisper] Loading faster-whisper large-v3-turbo (local cache - offline)...", flush=True)
+                        _asr_model_cache = WhisperModel(
+                            "large-v3-turbo",
+                            device="auto",
+                            compute_type="int8",
+                            download_root=str(w_dir),
+                            local_files_only=True,
+                        )
+                    except Exception:
+                        print("[Whisper] Downloading faster-whisper large-v3-turbo (first-time setup)...", flush=True)
+                        _asr_model_cache = WhisperModel(
+                            "large-v3-turbo",
+                            device="auto",
+                            compute_type="int8",
+                            download_root=str(w_dir),
+                            local_files_only=False,
+                        )
+                print(f"[Whisper] Transcribing {filename} (lang={whisper_lang or 'auto'}) with word-level timestamps...", flush=True)
                 w_segs, _ = _asr_model_cache.transcribe(  # type: ignore[attr-defined]
                     pcm,
-                    language="vi",
-                    initial_prompt=clean_hint or "Tiếng Việt, giữ chuẩn tên riêng.",
+                    language=whisper_lang,
+                    initial_prompt=clean_hint or sys_prompt or None,
                     word_timestamps=True,
                     vad_filter=True,
                 )
@@ -559,11 +589,11 @@ def transcribe_in_memory_mlx(
                 ) from exc
         else:
             asr_model, aligner_model = _get_qwen_asr_and_aligner()
-            print(f"[Qwen3-ASR] Transcribing {filename} ({len(pcm_chunks)} chunks, Qwen3-ASR-1.7B + ForcedAligner-0.6B) on Apple Silicon GPU...", flush=True)
+            print(f"[Qwen3-ASR] Transcribing {filename} (lang={qwen_lang or 'auto'}, {len(pcm_chunks)} chunks, Qwen3-ASR-1.7B + ForcedAligner-0.6B) on Apple Silicon GPU...", flush=True)
             for offset_ms, chunk_pcm in pcm_chunks:
                 stt_out = asr_model.generate(
                     chunk_pcm,
-                    language="Vietnamese",
+                    language=qwen_lang,
                     system_prompt=sys_prompt,
                     hotwords=hotwords,
                     temperature=0.0,
@@ -573,10 +603,20 @@ def transcribe_in_memory_mlx(
                 if not chunk_text:
                     continue
 
+                # Resolve detected language from Qwen3-ASR output for ForcedAligner
+                raw_det = getattr(stt_out, "language", None)
+                if isinstance(raw_det, list):
+                    det_lang = next((str(x).strip() for x in raw_det if x and str(x).strip().lower() != "none"), "")
+                elif isinstance(raw_det, str) and raw_det.strip().lower() != "none":
+                    det_lang = raw_det.strip()
+                else:
+                    det_lang = ""
+                align_lang = qwen_lang or det_lang or "English"
+
                 align_out = aligner_model.generate(
                     chunk_pcm,
                     text=chunk_text,
-                    language="Vietnamese",
+                    language=align_lang,
                 )
                 items = list(getattr(align_out, "items", []) or [])
                 if items:
@@ -652,7 +692,12 @@ def _annotate_vocal_emphasis(pcm: object, segments: List[SpeechSegment], sr: int
     return segments
 
 
-def detect_asmr_peaks(media_path: str, duration_ms: int, max_peaks: int = 2) -> List[Dict[str, object]]:
+def detect_asmr_peaks(
+    media_path: str,
+    duration_ms: int,
+    max_peaks: int = 2,
+    pcm: Optional[object] = None,
+) -> List[Dict[str, object]]:
     """
     2-Layer In-RAM Smart ASMR / Golden Nat-Sound Detector (sizzling pan, boiling broth,
     pouring liquid/ice, crunchy bite, glass clink, espresso/rain, applause, tactile click).
@@ -662,8 +707,13 @@ def detect_asmr_peaks(media_path: str, duration_ms: int, max_peaks: int = 2) -> 
     """
     if np is None or duration_ms < 1000:
         return []
-    pcm = extract_audio_pcm_in_memory(media_path, sr=16000, max_seconds=25)
-    if pcm is None or len(pcm) < 4000:
+    if pcm is None:
+        pcm = extract_audio_pcm_in_memory(media_path, sr=16000, max_seconds=25)
+    else:
+        max_samples = 16000 * 25
+        if len(pcm) > max_samples:  # type: ignore[arg-type]
+            pcm = pcm[:max_samples]  # type: ignore[index]
+    if pcm is None or len(pcm) < 4000:  # type: ignore[arg-type]
         return []
     sr = 16000
     win = int(sr * 0.20)  # 200ms analysis frames
@@ -751,34 +801,36 @@ def detect_asmr_peaks(media_path: str, duration_ms: int, max_peaks: int = 2) -> 
     return peaks
 
 
-def classify_roll_and_vad(
+def classify_roll_and_vad_with_pcm(
     media_path: str,
     filename: str,
     duration_ms: int,
     has_audio: bool,
     initial_prompt: str = "",
-) -> Tuple[str, List[SpeechSegment]]:
+    speech_lang: str = "auto",
+) -> Tuple[str, List[SpeechSegment], Optional[object]]:
     """
-    Classify clip into: 'a_roll' | 'b_roll_mute' | 'ambient_roll'
-    and return millisecond transcript segments (with MLX-Whisper) + KEEP/DROP_BAD_TAKE labels.
+    Classify clip into: 'a_roll' | 'b_roll_mute' | 'ambient_roll' | 'b_roll_with_voice',
+    return millisecond transcript segments + KEEP/DROP_BAD_TAKE labels, AND return the
+    already-decoded 16kHz PCM array so downstream detectors reuse it without spawning FFmpeg twice.
     """
     lower = filename.lower()
     if not has_audio:
-        return "b_roll_mute", []
+        return "b_roll_mute", [], None
 
     pcm = extract_audio_pcm_in_memory(media_path, sr=16000)
     if pcm is None or np is None or len(pcm) == 0:
         if any(k in lower for k in ("aroll", "a_roll", "host", "talk", "cam_a", "interview")):
-            return "a_roll", [SpeechSegment(0, duration_ms, f"[Transcript pending MLX-Whisper for {filename}]", "KEEP")]
+            return "a_roll", [SpeechSegment(0, duration_ms, f"[Transcript pending MLX-Whisper for {filename}]", "KEEP")], None
         if any(k in lower for k in ("ambient", "cook", "nature", "sfx", "rain", "street")):
-            return "ambient_roll", []
-        return "b_roll_mute", []
+            return "ambient_roll", [], None
+        return "b_roll_mute", [], None
 
     sr = 16000
     frame_len = int(sr * 0.03)
     num_frames = len(pcm) // frame_len
     if num_frames == 0:
-        return "b_roll_mute", []
+        return "b_roll_mute", [], pcm
 
     frames = pcm[: num_frames * frame_len].reshape((num_frames, frame_len))
     rms = np.sqrt(np.mean(frames ** 2, axis=1))
@@ -795,7 +847,7 @@ def classify_roll_and_vad(
     is_explicit_ambient = any(k in lower for k in ("ambient", "nature", "sfx", "rain", "bgm", "music"))
     is_explicit_aroll = any(k in lower for k in ("aroll", "a_roll", "host"))
     if is_explicit_aroll or (p90_rms >= 0.008 and not is_explicit_ambient):
-        asr_segs = transcribe_in_memory_mlx(pcm, filename, initial_prompt=initial_prompt)
+        asr_segs = transcribe_in_memory_mlx(pcm, filename, initial_prompt=initial_prompt, speech_lang=speech_lang)
         keep_segs = [s for s in asr_segs if s.take_status == "KEEP"]
         total_words = sum(len(s.text.split()) for s in keep_segs)
         dur_s = max(1.0, float(duration_ms) / 1000.0)
@@ -806,17 +858,36 @@ def classify_roll_and_vad(
             or (len(keep_segs) >= 3 and total_words >= 12)
             or (total_words >= 10 and wps >= 1.3)
         ):
-            return "a_roll", asr_segs
+            return "a_roll", asr_segs, pcm
         if total_words >= 4:
-            return "b_roll_with_voice", asr_segs
+            return "b_roll_with_voice", asr_segs, pcm
         if speech_ratio >= 0.08 or p90_rms >= 0.025:
-            return "ambient_roll", []
-        return "b_roll_mute", []
+            return "ambient_roll", [], pcm
+        return "b_roll_mute", [], pcm
 
     if speech_ratio >= 0.08 or is_explicit_ambient:
-        return "ambient_roll", []
+        return "ambient_roll", [], pcm
 
-    return "b_roll_mute", []
+    return "b_roll_mute", [], pcm
+
+
+def classify_roll_and_vad(
+    media_path: str,
+    filename: str,
+    duration_ms: int,
+    has_audio: bool,
+    initial_prompt: str = "",
+    speech_lang: str = "auto",
+) -> Tuple[str, List[SpeechSegment]]:
+    roll_type, segs, _ = classify_roll_and_vad_with_pcm(
+        media_path=media_path,
+        filename=filename,
+        duration_ms=duration_ms,
+        has_audio=has_audio,
+        initial_prompt=initial_prompt,
+        speech_lang=speech_lang,
+    )
+    return roll_type, segs
 
 
 def detect_silent_action_demos(
@@ -824,6 +895,7 @@ def detect_silent_action_demos(
     speech_segments: List[SpeechSegment],
     min_gap_ms: int = 2000,
     max_gap_ms: int = 18000,
+    pcm: Optional[object] = None,
 ) -> List[Dict[str, object]]:
     """
     Detect non-speech physical demonstrations between KEEP speech segments (e.g., electric shaver buzzing,
@@ -831,8 +903,9 @@ def detect_silent_action_demos(
     """
     if np is None or len(speech_segments) < 2:
         return []
-    pcm = extract_audio_pcm_in_memory(media_path, sr=16000)
-    if pcm is None or len(pcm) == 0:
+    if pcm is None:
+        pcm = extract_audio_pcm_in_memory(media_path, sr=16000)
+    if pcm is None or len(pcm) == 0:  # type: ignore[arg-type]
         return []
 
     sr = 16000

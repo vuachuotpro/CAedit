@@ -2,7 +2,7 @@ name: Build CAedit v2.1 for Windows (1-Click Setup)
 
 on:
   push:
-    branches: ["main"]
+    branches: ["main", "test-*"]
     tags: ["v*"]
   workflow_dispatch:
 
@@ -28,7 +28,7 @@ jobs:
           if ("${{ github.ref }}" -like "refs/tags/v*") {
             $v = "${{ github.ref_name }}".TrimStart("v")
           } else {
-            $v = "2.1.0"
+            $v = "2.1.1"
           }
           echo "version=$v" >> $env:GITHUB_OUTPUT
 

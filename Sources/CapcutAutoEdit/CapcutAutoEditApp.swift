@@ -42,21 +42,21 @@ struct CapcutAutoEditApp: App {
     var body: some Scene {
         WindowGroup {
             ContentView(vm: vm)
-                .frame(minWidth: 820, idealWidth: 900, minHeight: 500, idealHeight: 550)
+                .frame(minWidth: 960, idealWidth: 1060, minHeight: 540, idealHeight: 620)
         }
-        .defaultSize(width: 900, height: 550)
+        .defaultSize(width: 1060, height: 620)
         .windowStyle(.hiddenTitleBar)
         .commands {
             CommandMenu("CapCut") {
-                Button("Lùi về Database trước đó (Rollback)") {
+                Button(vm.t("Lùi về Database trước đó (Rollback)", "Rollback Previous CapCut Database")) {
                     vm.restoreLatestCapCutBackup()
                 }
                 .keyboardShortcut("z", modifiers: [.command, .shift])
                 .disabled(vm.availableDBBackups.isEmpty || vm.isRunning)
 
-                Menu("Khôi phục từ bản sao lưu...") {
+                Menu(vm.t("Khôi phục từ bản sao lưu...", "Restore from Backup...")) {
                     if vm.availableDBBackups.isEmpty {
-                        Text("Chưa có bản sao lưu nào")
+                        Text(vm.t("Chưa có bản sao lưu nào", "No backups available"))
                     } else {
                         ForEach(vm.availableDBBackups) { item in
                             Button(item.displayName) {
@@ -69,17 +69,17 @@ struct CapcutAutoEditApp: App {
 
                 Divider()
 
-                Button("Mở ứng dụng CapCut") {
+                Button(vm.t("Mở ứng dụng CapCut", "Open CapCut Desktop")) {
                     vm.openCapCutApp()
                 }
 
-                Button("Mở thư mục dự án CapCut") {
+                Button(vm.t("Mở thư mục dự án CapCut", "Open CapCut Drafts Folder")) {
                     vm.openCapCutProjectsFolder()
                 }
 
                 Divider()
 
-                Button("Mở thư mục dữ liệu chung (Documents/CAedit_Data)") {
+                Button(vm.t("Mở thư mục dữ liệu chung (Documents/CAedit_Data)", "Open Shared Data Folder (Documents/CAedit_Data)")) {
                     NSWorkspace.shared.open(vm.caeditDataRootURL)
                 }
             }

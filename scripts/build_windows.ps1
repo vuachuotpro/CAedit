@@ -1,7 +1,7 @@
 # Build All-in-One Windows 1-Click Installer (CAedit-v<Ver>-Windows-Setup.exe)
 # Bundles: CAedit.exe (with CAedit.ico) + Embedded Python 3.11 + AI libs + FFmpeg + Oswald & iCiel Panton + WebView2/VC++ bootstrappers
 param(
-    [string]$Version = "2.1.0"
+    [string]$Version = "2.1.1"
 )
 
 $ErrorActionPreference = "Stop"
@@ -29,6 +29,9 @@ pyinstaller `
   --name "CAedit" `
   --icon "$IconPath" `
   --paths "$EnginePath" `
+  --collect-all "webview" `
+  --collect-all "clr_loader" `
+  --collect-all "pythonnet" `
   --hidden-import "platform_compat" `
   --hidden-import "theme_packs" `
   --hidden-import "psutil" `

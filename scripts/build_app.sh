@@ -9,7 +9,7 @@ RES_DIR="$APP_BUNDLE/Contents/Resources"
 ICON_TMP_DIR="$ROOT_DIR/.build/icon_tmp"
 PY_FRAMEWORK="/Library/Frameworks/Python.framework/Versions/3.15"
 
-echo "[1/6] Compiling SwiftUI release binary for ${APP_NAME} v2.0.2 (Standalone All-in-One)..."
+echo "[1/6] Compiling SwiftUI release binary for ${APP_NAME} v2.1.1 (Standalone All-in-One)..."
 cd "$ROOT_DIR"
 swift build -c release
 
@@ -194,7 +194,7 @@ cat > "$APP_BUNDLE/Contents/Info.plist" <<EOF
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>2.0.2</string>
+    <string>2.1.1</string>
     <key>CFBundleVersion</key>
     <string>4</string>
     <key>LSMinimumSystemVersion</key>
@@ -218,4 +218,4 @@ find "$RES_DIR/python_site" -type f \( -name "*.so" -o -name "*.dylib" \) -exec 
 codesign --force --sign - "$APP_BUNDLE"
 codesign --verify --strict "$APP_BUNDLE"
 rm -rf "$ICON_TMP_DIR"
-echo "[OK] Packaged & Signature-Verified Standalone All-in-One ${APP_NAME} v2.0.2 -> $APP_BUNDLE ($(du -sh "$APP_BUNDLE" | awk '{print $1}'))"
+echo "[OK] Packaged & Signature-Verified Standalone All-in-One ${APP_NAME} v2.1.1 -> $APP_BUNDLE ($(du -sh "$APP_BUNDLE" | awk '{print $1}'))"

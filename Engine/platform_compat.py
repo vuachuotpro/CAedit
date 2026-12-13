@@ -217,7 +217,73 @@ def configure_model_cache_env() -> Path:
     os.environ.setdefault("HF_HOME", str(mdir))
     os.environ.setdefault("HUGGINGFACE_HUB_CACHE", str(hub_dir))
     os.environ.setdefault("TRANSFORMERS_CACHE", str(hub_dir))
+    # Prevent indefinite hangs on flaky/offline networks during initial download checks
+    os.environ.setdefault("HF_HUB_ETAG_TIMEOUT", "10")
+    os.environ.setdefault("HF_HUB_DOWNLOAD_TIMEOUT", "30")
     return mdir
+
+
+def resolve_local_hf_model(repo_id: str) -> tuple[str, bool]:
+    """
+    Offline-First HuggingFace model resolver.
+    Checks local cache directories (`~/Documents/CAedit_Data/Models.nosync/hub/` and `~/.cache/huggingface/hub/`)
+    for a complete local snapshot (config.json + weights).
+    - If found locally: returns (local_snapshot_dir, True) -> 0 network requests, works 100% offline!
+    - If not found locally: returns (repo_id, False) -> allows first-time automatic download from HF Hub.
+    """
+    if not repo_id:
+        return repo_id, False
+    p = Path(repo_id)
+    if p.is_dir() and (p / "config.json").is_file():
+        return str(p), True
+
+    folder_name = "models--" + repo_id.replace("/", "--")
+    search_hubs = [
+        get_models_dir() / "hub",
+        Path.home() / ".cache" / "huggingface" / "hub",
+    ]
+    env_hub = os.environ.get("HUGGINGFACE_HUB_CACHE", "").strip()
+    if env_hub:
+        eh = Path(env_hub)
+        if eh not in search_hubs:
+            search_hubs.insert(0, eh)
+
+    def _is_complete_snapshot(snap: Path) -> bool:
+        if not snap.is_dir() or not (snap / "config.json").exists():
+            return False
+        weight_globs = ("*.safetensors", "*.bin", "*.npz", "model.safetensors.index.json")
+        return any(any(snap.glob(pat)) for pat in weight_globs)
+
+    for hub in search_hubs:
+        model_root = hub / folder_name
+        snaps_dir = model_root / "snapshots"
+        if not snaps_dir.is_dir():
+            continue
+        # Prefer snapshot pinned by refs/main
+        ref_main = model_root / "refs" / "main"
+        if ref_main.is_file():
+            try:
+                rev = ref_main.read_text(encoding="utf-8").strip()
+                if rev:
+                    cand = snaps_dir / rev
+                    if _is_complete_snapshot(cand):
+                        return str(cand), True
+            except OSError:
+                pass
+        # Otherwise pick newest complete snapshot directory
+        try:
+            snaps = sorted(
+                [d for d in snaps_dir.iterdir() if d.is_dir()],
+                key=lambda d: d.stat().st_mtime,
+                reverse=True,
+            )
+            for cand in snaps:
+                if _is_complete_snapshot(cand):
+                    return str(cand), True
+        except OSError:
+            continue
+
+    return repo_id, False
 
 
 def get_luts_dir() -> Path:
@@ -420,8 +486,42 @@ def get_real_gpu_name() -> str:
     return _CACHED_GPU_NAME
 
 
+_CACHED_GPU_PCT: Optional[float] = None
+_GPU_POLL_TS: float = 0.0
+_GPU_POLL_RUNNING: bool = False
+
+
+def _refresh_nvidia_gpu_async() -> None:
+    global _CACHED_GPU_PCT, _GPU_POLL_TS, _GPU_POLL_RUNNING
+    import threading
+    import time as _time
+    now = _time.monotonic()
+    if _GPU_POLL_RUNNING or (now - _GPU_POLL_TS) < 3.0:
+        return
+    _GPU_POLL_RUNNING = True
+    _GPU_POLL_TS = now
+
+    def _run() -> None:
+        global _CACHED_GPU_PCT, _GPU_POLL_RUNNING
+        try:
+            out = subprocess.check_output(
+                ["nvidia-smi", "--query-gpu=utilization.gpu", "--format=csv,noheader,nounits"],
+                text=True,
+                timeout=1.5,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            ).strip()
+            if out:
+                _CACHED_GPU_PCT = float(out.splitlines()[0].strip())
+        except Exception:
+            pass
+        finally:
+            _GPU_POLL_RUNNING = False
+
+    threading.Thread(target=_run, daemon=True).start()
+
+
 def get_hardware_telemetry() -> dict:
-    """Real-time CPU / GPU / RAM / Disk telemetry for Windows & macOS UI status bar."""
+    """Real-time CPU / GPU / RAM / Disk telemetry for Windows & macOS UI status bar (non-blocking)."""
     cpu_name = get_real_cpu_name()
     gpu_name = get_real_gpu_name()
     arm64 = is_arm64_host()
@@ -474,16 +574,8 @@ def get_hardware_telemetry() -> dict:
 
     gpu_pct = None
     if IS_WIN and "nvidia" in gpu_name.lower():
-        try:
-            out = subprocess.check_output(
-                ["nvidia-smi", "--query-gpu=utilization.gpu", "--format=csv,noheader,nounits"],
-                text=True,
-                timeout=1.5,
-                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-            ).strip()
-            gpu_pct = float(out.splitlines()[0].strip())
-        except Exception:
-            pass
+        _refresh_nvidia_gpu_async()
+        gpu_pct = _CACHED_GPU_PCT
 
     return {
         "cpu_name": cpu_name,

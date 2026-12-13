@@ -192,7 +192,8 @@ def is_sony_slog3_file(file_path: Path) -> bool:
 
 def resolve_lut_asset(log_profile: Optional[str], luts_dir: Optional[Path]) -> Tuple[Optional[str], Optional[str], bool]:
     """
-    For LOG footage only, check whether the required .cube LUT exists in Workspace/Shared_Assets/LUTS/.
+    For LOG footage only, check whether the required .cube LUT exists in ~/Documents/CAedit_Data/Shared_Assets/LUTS/
+    or the provided luts_dir / bundled Workspace/Shared_Assets/LUTS/.
     Returns (pre_lut_id, lut_file_path, lut_missing).
     """
     if not log_profile:
@@ -200,10 +201,24 @@ def resolve_lut_asset(log_profile: Optional[str], luts_dir: Optional[Path]) -> T
 
     pre_lut_id = PRE_LUT_MAP.get(log_profile)
     expected_name = LUT_FILENAMES.get(log_profile)
-    if luts_dir and expected_name:
-        candidate = luts_dir / expected_name
-        if candidate.exists() and candidate.is_file():
-            return pre_lut_id, str(candidate.resolve()), False
+    if expected_name:
+        search_dirs: List[Path] = []
+        if luts_dir:
+            search_dirs.append(luts_dir)
+        try:
+            from platform_compat import get_luts_dir
+            shared_luts = get_luts_dir()
+            if shared_luts not in search_dirs:
+                search_dirs.append(shared_luts)
+        except Exception:
+            pass
+        bundle_luts = Path(__file__).resolve().parent.parent / "Workspace" / "Shared_Assets" / "LUTS"
+        if bundle_luts not in search_dirs:
+            search_dirs.append(bundle_luts)
+        for d in search_dirs:
+            candidate = d / expected_name
+            if candidate.exists() and candidate.is_file():
+                return pre_lut_id, str(candidate.resolve()), False
     return pre_lut_id, None, True
 
 

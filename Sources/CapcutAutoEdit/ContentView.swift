@@ -132,48 +132,55 @@ struct ContentView: View {
 
             VStack(spacing: 10) {
                 headerBar
-                    .frame(height: 36)
+                    .frame(height: 38)
+                    .padding(.top, 2)
+                    .zIndex(10)
 
-                if vm.isAgentLiveVisible, let live = vm.agentLive {
-                    agentLiveControlBar(live)
-                        .transition(.move(edge: .top).combined(with: .opacity))
-                }
-
-                if let banner = vm.statusBanner {
-                    toastBanner(banner, isError: vm.statusBannerIsError)
-                        .transition(.move(edge: .top).combined(with: .opacity))
-                }
-
-                if activeTab == .timelineDraft, vm.sanitizedJSON != nil {
-                    DraftTimelineView(vm: vm, store: draftStore, styleAccent: styleAccent)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .transition(.opacity.combined(with: .scale(scale: 0.99)))
-                } else if activeTab == .assetLibrary {
-                    ThemePacksView(vm: vm, store: themePackStore, styleAccent: styleAccent)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .transition(.opacity.combined(with: .scale(scale: 0.99)))
-                } else {
-                    HStack(spacing: 12) {
-                        leftSetupColumn
-                            .frame(minWidth: 380, maxWidth: .infinity, maxHeight: .infinity)
-                        rightDirectorColumn
-                            .frame(minWidth: 380, maxWidth: .infinity, maxHeight: .infinity)
+                VStack(spacing: 10) {
+                    if vm.isAgentLiveVisible, let live = vm.agentLive {
+                        agentLiveControlBar(live)
+                            .transition(.opacity.combined(with: .scale(scale: 0.99, anchor: .top)))
                     }
-                    .transition(.opacity)
+
+                    if let banner = vm.statusBanner {
+                        toastBanner(banner, isError: vm.statusBannerIsError)
+                            .transition(.opacity.combined(with: .scale(scale: 0.99, anchor: .top)))
+                    }
+
+                    if activeTab == .timelineDraft, vm.sanitizedJSON != nil {
+                        DraftTimelineView(vm: vm, store: draftStore, styleAccent: styleAccent)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .transition(.opacity.combined(with: .scale(scale: 0.99)))
+                    } else if activeTab == .assetLibrary {
+                        ThemePacksView(vm: vm, store: themePackStore, styleAccent: styleAccent)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .transition(.opacity.combined(with: .scale(scale: 0.99)))
+                    } else {
+                        HStack(spacing: 12) {
+                            leftSetupColumn
+                                .frame(minWidth: 380, maxWidth: .infinity, maxHeight: .infinity)
+                            rightDirectorColumn
+                                .frame(minWidth: 380, maxWidth: .infinity, maxHeight: .infinity)
+                        }
+                        .transition(.opacity)
+                    }
                 }
+                .clipped()
             }
             .padding(.horizontal, 14)
             .padding(.bottom, 12)
             .ignoresSafeArea(.container, edges: .top)
         }
         .overlay(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .inset(by: 1)
                 .strokeBorder(
                     (vm.isAgentLiveVisible && vm.agentLive?.active == true)
                         ? Color(red: 0.06, green: 0.65, blue: 0.91).opacity(0.65)
                         : Color.clear,
                     lineWidth: 2
                 )
+                .ignoresSafeArea()
                 .allowsHitTesting(false)
         )
         .animation(.spring(response: 0.36, dampingFraction: 0.84), value: vm.selectedMode)
@@ -209,10 +216,10 @@ struct ContentView: View {
             ? Color(red: 0.20, green: 0.83, blue: 0.60)
             : Color(red: 0.22, green: 0.74, blue: 0.97)
         let stages: [(Int, String)] = [
-            (1, "Dữ liệu"),
-            (2, "Khung hình"),
-            (3, "HyperFrames"),
-            (4, "Xuất CapCut"),
+            (1, vm.t("Dữ liệu", "Data")),
+            (2, vm.t("Khung hình", "Frames")),
+            (3, vm.t("Kịch bản", "Script")),
+            (4, vm.t("Xuất CapCut", "Export")),
             (5, "QC"),
         ]
 
@@ -224,7 +231,7 @@ struct ContentView: View {
                         .fill(accent)
                         .frame(width: 8, height: 8)
                         .shadow(color: accent.opacity(0.9), radius: 5)
-                    Text(isDone ? "AI AGENT HOÀN TẤT" : "AI AGENT ĐANG ĐIỀU KHIỂN")
+                    Text(isDone ? vm.t("AI AGENT HOÀN TẤT", "AI AGENT COMPLETE") : vm.t("AI AGENT ĐANG ĐIỀU KHIỂN", "AI AGENT ACTIVE"))
                         .font(.system(size: 10.5, weight: .black, design: .rounded))
                         .foregroundColor(accent)
                         .tracking(0.8)
@@ -289,7 +296,7 @@ struct ContentView: View {
                         )
                 }
                 .buttonStyle(.plain)
-                .help("Bấm để mở lớn ảnh khung hình / đồ họa HyperFrames AI Agent vừa dựng")
+                .help(vm.t("Bấm để mở lớn ảnh khung hình AI Agent vừa trích xuất", "Click to open extracted preview frame"))
             }
 
             Button {
@@ -302,7 +309,7 @@ struct ContentView: View {
                     .background(Circle().fill(Color.white.opacity(0.08)))
             }
             .buttonStyle(.plain)
-            .help("Ẩn thanh trạng thái AI Agent")
+            .help(vm.t("Ẩn thanh trạng thái AI Agent", "Dismiss AI Agent status bar"))
         }
         .padding(.horizontal, 13)
         .padding(.vertical, 9)
@@ -354,9 +361,14 @@ struct ContentView: View {
                 Text("CAedit")
                     .font(.system(size: 13.5, weight: .bold, design: .rounded))
                     .foregroundColor(.white)
-                Text("Auto-Editor for CapCut")
-                    .font(.system(size: 11.5, weight: .regular, design: .rounded))
-                    .foregroundColor(.white.opacity(0.55))
+                    .fixedSize(horizontal: true, vertical: false)
+                Text("v2.1.1")
+                    .font(.system(size: 10, weight: .bold, design: .monospaced))
+                    .foregroundColor(.white.opacity(0.65))
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(Capsule().fill(Color.white.opacity(0.10)))
+                    .fixedSize(horizontal: true, vertical: false)
             }
 
             Spacer()
@@ -371,7 +383,7 @@ struct ContentView: View {
                     HStack(spacing: 5) {
                         Image(systemName: "square.stack.3d.up.fill")
                             .font(.system(size: 10.5, weight: .bold))
-                        Text("Bộ Chủ Đề")
+                        Text(vm.t("Bộ Chủ Đề", "Themes"))
                             .font(.system(size: 11.5, weight: .bold, design: .rounded))
                     }
                     .foregroundColor(activeTab == .assetLibrary ? .black : .white.opacity(0.82))
@@ -390,7 +402,7 @@ struct ContentView: View {
                     HStack(spacing: 5) {
                         Image(systemName: "slider.horizontal.below.rectangle")
                             .font(.system(size: 10.5, weight: .bold))
-                        Text("Thiết lập & AI")
+                        Text(vm.t("Thiết lập & AI", "Setup & AI"))
                             .font(.system(size: 11.5, weight: .bold, design: .rounded))
                     }
                     .foregroundColor(activeTab == .setup ? .black : .white.opacity(0.82))
@@ -439,16 +451,41 @@ struct ContentView: View {
                 }
                 .buttonStyle(.plain)
                 .disabled(!hasDraftJSON)
-                .help(hasDraftJSON ? "Mở trình xem trước & chỉnh sửa Timeline Draft" : "Dán kịch bản JSON từ AI Cloud để mở khóa Timeline Draft")
+                .help(hasDraftJSON ? vm.t("Mở trình xem trước & chỉnh sửa Timeline Draft", "Open Timeline Draft preview & editor") : vm.t("Dán kịch bản JSON từ AI Cloud để mở khóa Timeline Draft", "Paste JSON script from AI to unlock Timeline Draft"))
             }
             .padding(3)
             .background(Capsule().fill(Color(red: 0.13, green: 0.135, blue: 0.155)))
             .overlay(Capsule().strokeBorder(Color.white.opacity(0.20), lineWidth: 0.9))
+            .fixedSize(horizontal: true, vertical: false)
 
-            Spacer()
+            Spacer(minLength: 8)
+
+            // Simple 2-state Language Toggle (EN | VI) - saves last manual selection
+            HStack(spacing: 2) {
+                ForEach(AppLanguage.allCases) { lang in
+                    let active = (vm.appLanguage == lang)
+                    Button {
+                        vm.appLanguage = lang
+                    } label: {
+                        Text(lang.shortLabel)
+                            .font(.system(size: 10, weight: .bold, design: .rounded))
+                            .foregroundColor(active ? .black : .white.opacity(0.65))
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 3.5)
+                            .background(Capsule().fill(active ? Color.white : Color.clear))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(2)
+            .background(Capsule().fill(Color(red: 0.13, green: 0.135, blue: 0.155)))
+            .overlay(Capsule().strokeBorder(Color.white.opacity(0.20), lineWidth: 0.9))
+            .fixedSize(horizontal: true, vertical: false)
+            .help(vm.t("Chuyển ngôn ngữ giao diện (Anh / Việt)", "Switch interface language (EN / VI)"))
 
             // Isolated Hardware Telemetry Pill (zero full-window redraws!)
             HardwareTelemetryPillView(styleAccent: styleAccent)
+                .fixedSize(horizontal: true, vertical: false)
 
             // Storage Pill (High-Contrast Monochrome Capsule)
             HStack(spacing: 5) {
@@ -468,6 +505,7 @@ struct ContentView: View {
                     lineWidth: 0.9
                 )
             )
+            .fixedSize(horizontal: true, vertical: false)
         }
     }
 
@@ -482,7 +520,7 @@ struct ContentView: View {
                 .foregroundColor(.white)
             Spacer()
             if !isError && text.contains("CapCut") {
-                Button("Mở CapCut") {
+                Button(vm.t("Mở CapCut", "Open CapCut")) {
                     vm.openCapCutApp()
                 }
                 .buttonStyle(.plain)
@@ -501,7 +539,7 @@ struct ContentView: View {
     // MARK: - Left Column: Workspace & Analysis
     private var leftSetupColumn: some View {
         VStack(alignment: .leading, spacing: 10) {
-            sectionTitle("Nguồn & Phong cách", icon: "folder.badge.gearshape")
+            sectionTitle(vm.t("Nguồn & Phong cách", "Footage & Style"), icon: "folder.badge.gearshape")
 
             // Drag & Drop Source Folder Glass Card
             Button(action: { vm.browseSourceDirectory() }) {
@@ -517,7 +555,7 @@ struct ContentView: View {
 
                     VStack(alignment: .leading, spacing: 2) {
                         HStack(spacing: 6) {
-                            Text(vm.sourceDirectory.isEmpty ? "Chọn hoặc kéo thả thư mục video" : vm.sourceFolderName)
+                            Text(vm.sourceDirectory.isEmpty ? vm.t("Chọn hoặc kéo thả thư mục video", "Select or drop footage folder") : vm.sourceFolderName)
                                 .font(.system(size: 13.5, weight: .semibold))
                                 .foregroundColor(.white)
                                 .lineLimit(1)
@@ -526,7 +564,7 @@ struct ContentView: View {
                                 HStack(spacing: 3) {
                                     Image(systemName: vm.cacheClipCountMismatch ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
                                         .font(.system(size: 9))
-                                    Text(vm.cacheClipCountMismatch ? "Cần cập nhật" : "Đã phân tích")
+                                    Text(vm.cacheClipCountMismatch ? vm.t("Cần cập nhật", "Outdated") : vm.t("Đã phân tích", "Analyzed"))
                                         .font(.system(size: 9.5, weight: .semibold))
                                 }
                                 .padding(.horizontal, 6)
@@ -547,8 +585,8 @@ struct ContentView: View {
                         }
                         Text(
                             vm.sourceDirectory.isEmpty
-                                ? "Hỗ trợ MP4, MOV, MXF, WAV"
-                                : (vm.isLoadedFromCache && !vm.cacheBadgeText.isEmpty ? vm.cacheBadgeText : "\(vm.sourceClipCount) tệp · \(vm.sourceDirectory)")
+                                ? vm.t("Hỗ trợ MP4, MOV, MXF, WAV", "Supports MP4, MOV, MXF, WAV")
+                                : (vm.isLoadedFromCache && !vm.cacheBadgeText.isEmpty ? vm.cacheBadgeText : "\(vm.sourceClipCount) \(vm.t("tệp", "files")) · \(vm.sourceDirectory)")
                         )
                         .font(.system(size: 11))
                         .foregroundColor(vm.cacheClipCountMismatch ? .orange.opacity(0.88) : .white.opacity(0.55))
@@ -558,7 +596,7 @@ struct ContentView: View {
 
                     Spacer()
 
-                    Text(vm.sourceDirectory.isEmpty ? "Chọn" : "Đổi")
+                    Text(vm.sourceDirectory.isEmpty ? vm.t("Chọn", "Browse") : vm.t("Đổi", "Change"))
                         .font(.system(size: 11.5, weight: .semibold))
                         .foregroundColor(.white.opacity(0.85))
                         .padding(.horizontal, 11)
@@ -666,7 +704,7 @@ struct ContentView: View {
                             vm.selectedThemePackId = "auto"
                         } label: {
                             Label(
-                                isAgentMode ? "Để AI Agent tự đề xuất" : "Tự động theo Sub & Mood",
+                                isAgentMode ? vm.t("Để AI Agent tự đề xuất", "Let AI Agent auto-select") : vm.t("Tự động theo Sub & Mood", "Auto by Sub & Mood"),
                                 systemImage: vm.selectedThemePackId == "auto" ? "checkmark" : "sparkles"
                             )
                         }
@@ -685,9 +723,9 @@ struct ContentView: View {
                     } label: {
                         HStack(spacing: 6) {
                             let autoTitle = isAgentMode
-                                ? "Bộ Chủ Đề: Để AI Agent tự đề xuất"
-                                : "Bộ Chủ Đề: Tự động (theo Sub)"
-                            Text(vm.selectedThemePackId == "auto" ? autoTitle : "Bộ Chủ Đề: \(resolved.pack?.name ?? vm.selectedThemePackId)")
+                                ? vm.t("Bộ Chủ Đề: Để AI Agent tự đề xuất", "Theme Pack: AI Agent Auto")
+                                : vm.t("Bộ Chủ Đề: Tự động (theo Sub)", "Theme Pack: Auto (by Sub)")
+                            Text(vm.selectedThemePackId == "auto" ? autoTitle : "\(vm.t("Bộ Chủ Đề", "Theme Pack")): \(resolved.pack?.name ?? vm.selectedThemePackId)")
                                 .font(.system(size: 11.5, weight: .semibold))
                                 .foregroundColor(.white)
                                 .lineLimit(1)
@@ -712,7 +750,7 @@ struct ContentView: View {
                         draftStore.pause()
                         activeTab = .assetLibrary
                     } label: {
-                        Text("Quản lý")
+                        Text(vm.t("Quản lý", "Manage"))
                             .font(.system(size: 10.5, weight: .bold))
                             .foregroundColor(.black)
                             .padding(.horizontal, 9)
@@ -802,12 +840,12 @@ struct ContentView: View {
             // Universal Brief / Notes Box
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
-                    Text("Ghi chú / Brief (Tùy chọn)")
+                    Text(vm.t("Ghi chú / Brief (Tùy chọn)", "Director Notes / Brief (Optional)"))
                         .font(.system(size: 11.5, weight: .medium))
                         .foregroundColor(.white.opacity(0.70))
                     Spacer()
                     if !vm.customBriefPrompt.isEmpty {
-                        Button("Xóa") { vm.customBriefPrompt = "" }
+                        Button(vm.t("Xóa", "Clear")) { vm.customBriefPrompt = "" }
                             .buttonStyle(.plain)
                             .font(.system(size: 11))
                             .foregroundColor(.white.opacity(0.5))
@@ -820,7 +858,7 @@ struct ContentView: View {
                         .scrollContentBackground(.hidden)
                         .padding(8)
                     if vm.customBriefPrompt.isEmpty {
-                        Text(vm.selectedMode.customBriefPlaceholder)
+                        Text(vm.selectedMode.briefPlaceholder(lang: vm.appLanguage))
                             .font(.system(size: 12))
                             .foregroundColor(.white.opacity(0.35))
                             .padding(.horizontal, 13)
@@ -842,12 +880,12 @@ struct ContentView: View {
                     HStack(spacing: 10) {
                         Image(systemName: "exclamationmark.triangle.fill")
                             .foregroundColor(.yellow)
-                        Text("Thiếu file DeLog (.cube): \(vm.missingLUTs.joined(separator: ", "))")
+                        Text("\(vm.t("Thiếu file DeLog (.cube)", "Missing DeLog LUT (.cube)")): \(vm.missingLUTs.joined(separator: ", "))")
                             .font(.system(size: 11.5, weight: .medium))
                             .foregroundColor(.white)
                         Spacer()
                         if let first = vm.missingLUTs.first {
-                            Button("Cài file DeLog") { vm.importLUTFile(for: first) }
+                            Button(vm.t("Cài file DeLog", "Install DeLog")) { vm.importLUTFile(for: first) }
                                 .buttonStyle(.plain)
                                 .font(.system(size: 11, weight: .semibold))
                                 .padding(.horizontal, 10)
@@ -865,12 +903,12 @@ struct ContentView: View {
                     HStack(spacing: 10) {
                         Image(systemName: "camera.filters")
                             .foregroundColor(.cyan)
-                        Text("Phát hiện video LOG (\(vm.detectedLogProfiles.joined(separator: ", "))) · DeLog đã sẵn sàng")
+                        Text("\(vm.t("Phát hiện video LOG", "LOG footage detected")) (\(vm.detectedLogProfiles.joined(separator: ", "))) · \(vm.t("DeLog đã sẵn sàng", "DeLog ready"))")
                             .font(.system(size: 11.5, weight: .medium))
                             .foregroundColor(.white.opacity(0.88))
                         Spacer()
                         if let firstLog = vm.detectedLogProfiles.first {
-                            Button("Đổi file DeLog") { vm.importLUTFile(for: firstLog) }
+                            Button(vm.t("Đổi file DeLog", "Switch DeLog")) { vm.importLUTFile(for: firstLog) }
                                 .buttonStyle(.plain)
                                 .font(.system(size: 11, weight: .semibold))
                                 .padding(.horizontal, 11)
@@ -886,15 +924,18 @@ struct ContentView: View {
                     .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.cyan.opacity(0.28), lineWidth: 0.8))
                 }
             }
-            .alert("Thiếu file màu DeLog (.cube)", isPresented: $vm.showMissingDeLogAlert) {
+            .alert(vm.t("Thiếu file màu DeLog (.cube)", "Missing DeLog LUT (.cube)"), isPresented: $vm.showMissingDeLogAlert) {
                 if let first = vm.missingLUTs.first {
-                    Button("Chọn file DeLog (.cube)") {
+                    Button(vm.t("Chọn file DeLog (.cube)", "Choose DeLog LUT (.cube)")) {
                         vm.importLUTFile(for: first)
                     }
                 }
-                Button("Để sau", role: .cancel) { }
+                Button(vm.t("Để sau", "Later"), role: .cancel) { }
             } message: {
-                Text("Video quay ở chuẩn LOG (\(vm.missingLUTs.joined(separator: ", "))) nhưng chưa có file LUT DeLog (.cube). Bạn hãy chọn file .cube để CAedit tự động khôi phục màu chuẩn khi dựng CapCut.")
+                Text(vm.t(
+                    "Video quay ở chuẩn LOG (\(vm.missingLUTs.joined(separator: ", "))) nhưng chưa có file LUT DeLog (.cube). Bạn hãy chọn file .cube để CAedit tự động khôi phục màu chuẩn khi dựng CapCut.",
+                    "LOG footage detected (\(vm.missingLUTs.joined(separator: ", "))) without a matching .cube DeLog LUT. Select a .cube file so CAedit can restore color automatically on CapCut export."
+                ))
             }
 
             // Multi-Phase Live Progress Card (Resets cleanly per stage + ETA)
@@ -1006,8 +1047,8 @@ struct ContentView: View {
                         .foregroundColor(vm.cacheClipCountMismatch ? .orange : Color(red: 0.30, green: 0.92, blue: 0.58))
                     Text(
                         vm.cacheClipCountMismatch
-                            ? "Số lượng clip vừa thay đổi — bạn nên phân tích lại."
-                            : "Đã có sẵn dữ liệu phân tích — bấm Copy Prompt bên phải để dùng ngay."
+                            ? vm.t("Số lượng clip vừa thay đổi, bạn nên phân tích lại.", "Clip count changed. Re-analyze to update cache.")
+                            : vm.t("Đã có sẵn dữ liệu phân tích, bấm Copy Prompt bên phải để dùng ngay.", "Analysis cache ready. Copy the Director Prompt on the right.")
                     )
                     .font(.system(size: 11, weight: .medium))
                     .foregroundColor(vm.cacheClipCountMismatch ? .orange.opacity(0.95) : .white.opacity(0.88))
@@ -1056,9 +1097,9 @@ struct ContentView: View {
         }()
         let buttonFg: Color = !vm.canRunPreprocess ? .white.opacity(0.4) : (isSecondaryReanalyze ? .white.opacity(0.92) : .black)
         let buttonTitle: String = {
-            if vm.isStorageLow { return "SSD dưới 50 GB" }
-            if vm.isRunning { return "Đang phân tích..." }
-            return vm.isPreprocessDone ? "Phân tích lại Footage" : "Phân tích Footage"
+            if vm.isStorageLow { return vm.t("SSD dưới 50 GB", "SSD below 50 GB") }
+            if vm.isRunning { return vm.t("Đang phân tích...", "Analyzing...") }
+            return vm.isPreprocessDone ? vm.t("Phân tích lại Footage", "Re-analyze Footage") : vm.t("Phân tích Footage", "Analyze Footage")
         }()
 
         return HStack(spacing: 10) {
@@ -1106,7 +1147,7 @@ struct ContentView: View {
     private var rightDirectorColumn: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                sectionTitle("Đạo diễn AI", icon: "wand.and.stars.inverse")
+                sectionTitle(vm.t("Đạo diễn AI", "AI Director"), icon: "wand.and.stars.inverse")
                 Spacer()
             }
 
@@ -1157,7 +1198,9 @@ struct ContentView: View {
                 HStack(spacing: 8) {
                     Image(systemName: vm.directorTarget == .aiAgent ? "terminal.fill" : "sparkles.rectangle.stack.fill")
                         .font(.system(size: 13.5, weight: .semibold))
-                    Text(vm.directorTarget == .aiAgent ? "Copy Lệnh AI Agent (Antigravity)" : "Copy Yêu Cầu Đạo Diễn")
+                    Text(vm.directorTarget == .aiAgent
+                         ? vm.t("Copy Lệnh AI Agent (Antigravity)", "Copy AI Agent Prompt (Antigravity)")
+                         : vm.t("Copy Yêu Cầu Đạo Diễn", "Copy Director Prompt"))
                         .font(.system(size: 13, weight: .semibold))
                 }
                 .frame(maxWidth: .infinity)
@@ -1186,7 +1229,10 @@ struct ContentView: View {
                     Image(systemName: "bolt.horizontal.circle.fill")
                         .font(.system(size: 11))
                         .foregroundColor(.white.opacity(0.72))
-                    Text("Dán thẳng vào Antigravity: Agent tự đọc sub, soi contact sheet, dựng theo chương & xuất CapCut.")
+                    Text(vm.t(
+                        "Dán thẳng vào Antigravity: Agent tự đọc sub, soi contact sheet, dựng theo chương & xuất CapCut.",
+                        "Paste into Antigravity: Agent reads transcripts, inspects contact sheets, plans chapters & exports CapCut."
+                    ))
                         .font(.system(size: 10.5, weight: .medium))
                         .foregroundColor(.white.opacity(0.68))
                         .lineLimit(2)
@@ -1277,8 +1323,8 @@ struct ContentView: View {
                         .font(.system(size: 13.5))
                     Text(
                         vm.isRunning && (vm.currentPhaseLabel.contains("đồ họa") || vm.currentPhaseLabel.contains("CapCut"))
-                            ? (vm.currentPhaseLabel.contains("đồ họa") ? "Đang vẽ đồ họa & xuất CapCut..." : "Đang xuất dự án CapCut...")
-                            : "Tạo Dự Án CapCut"
+                            ? vm.t("Đang xuất dự án CapCut...", "Exporting CapCut Project...")
+                            : vm.t("Tạo Dự Án CapCut", "Export to CapCut")
                     )
                         .font(.system(size: 13.5, weight: .semibold))
                 }
@@ -1328,7 +1374,7 @@ struct ContentView: View {
                     HStack(spacing: 6) {
                         Image(systemName: "clipboard.fill")
                             .font(.system(size: 11.5))
-                        Text("Dán từ Clipboard")
+                        Text(vm.t("Dán từ Clipboard", "Paste from Clipboard"))
                             .font(.system(size: 12, weight: .semibold))
                     }
                     .padding(.horizontal, 16)
@@ -1340,7 +1386,7 @@ struct ContentView: View {
                 .buttonStyle(.plain)
                 .keyboardShortcut("v", modifiers: [.command, .shift])
 
-                Button("Nhập tay") { showRawJSON = true }
+                Button(vm.t("Nhập tay", "Edit JSON")) { showRawJSON = true }
                     .buttonStyle(.plain)
                     .font(.system(size: 12))
                     .foregroundColor(.white.opacity(0.48))
@@ -1645,12 +1691,7 @@ struct ContentView: View {
     }
 
     private func shortLabel(for mode: DirectorMode) -> String {
-        switch mode {
-        case .review:     return "Review"
-        case .recap:      return "Recap"
-        case .vlog:       return "Vlog"
-        case .foodSilent: return "Ẩm thực"
-        }
+        mode.shortLabel(lang: vm.appLanguage)
     }
 
     private func formatDuration(_ sec: Double) -> String {

@@ -36,10 +36,19 @@ final class AppViewModel: ObservableObject {
     @Published var sourceClipCount: Int = 0
     @Published var selectedMode: DirectorMode = .review {
         didSet {
+            rebuildContextCache()
             if oldValue != selectedMode, !sourceDirectory.isEmpty, !isRunning {
                 loadCachedAnalysisIfAvailable()
             }
         }
+    }
+    @Published var appLanguage: AppLanguage = AppLanguage.loadInitial() {
+        didSet {
+            appLanguage.save()
+        }
+    }
+    func t(_ vi: String, _ en: String) -> String {
+        appLanguage == .en ? en : vi
     }
     @Published var selectedThemePackId: String = UserDefaults.standard.string(forKey: "caedit_selected_theme_pack_id") ?? "auto" {
         didSet {
@@ -62,7 +71,7 @@ final class AppViewModel: ObservableObject {
     @Published var customBriefPrompt: String = ""
     @Published var freeSpaceGB: Double = StorageChecker.freeDiskSpaceGB()
     @Published var consoleLogs: [String] = [
-        "[SYS] CAedit v2.0.2 sẵn sàng · Chế độ mặc định: AI Agent · Dữ liệu: ~/Documents/CAedit_Data"
+        "[SYS] CAedit v2.1.1 · AI Agent · ~/Documents/CAedit_Data"
     ]
     @Published var agentLive: AgentLiveStatus? = nil
     @Published var agentLiveDismissedAt: Double = 0
@@ -78,8 +87,16 @@ final class AppViewModel: ObservableObject {
     @Published var missingLUTs: [String] = []
     @Published var detectedLogProfiles: [String] = []
     @Published var showMissingDeLogAlert: Bool = false
-    @Published var aiResponseJSON: String = ""
-    @Published var lastContextJSON: String = ""
+    @Published var aiResponseJSON: String = "" {
+        didSet { rebuildPlanCache() }
+    }
+    @Published var lastContextJSON: String = "" {
+        didSet { rebuildContextCache() }
+    }
+    private var cachedAnalyzedSummary: FootageSummary? = nil
+    private var cachedSanitizedJSON: String? = nil
+    private var cachedPlanTexts: [PlanTextItem] = []
+    private var cachedPlanSummary: JSONSanitizer.PlanSummary? = nil
     @Published var copyFeedback: Bool = false
     @Published var copyFeedbackLabel: String = ""
     @Published var statusBanner: String? = nil
@@ -96,9 +113,22 @@ final class AppViewModel: ObservableObject {
     let minRequiredStorageGB: Double = 50.0
 
     init() {
-        bootstrapSharedDataFolderIfNeeded()
+        let src = projectRootURL
+        let root = caeditDataRootURL
+        DispatchQueue.global(qos: .utility).async {
+            AppViewModel.bootstrapSharedDataFolder(src: src, root: root)
+        }
         refreshDBBackups()
         startAgentLiveWatcher()
+        NotificationCenter.default.addObserver(
+            forName: NSApplication.willTerminateNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in
+                self?.stopActiveProcess()
+            }
+        }
     }
 
     var isAgentLiveVisible: Bool {
@@ -158,8 +188,11 @@ final class AppViewModel: ObservableObject {
     /// Seed ~/Documents/CAedit_Data/ (Skills, Style_Profiles, Models.nosync, Theme_Packs, Shared_Assets, Cache)
     /// from app bundle/workspace without overwriting user edits. Also installs bundled Oswald & iCiel Panton fonts.
     func bootstrapSharedDataFolderIfNeeded() {
+        AppViewModel.bootstrapSharedDataFolder(src: projectRootURL, root: caeditDataRootURL)
+    }
+
+    nonisolated private static func bootstrapSharedDataFolder(src: URL, root: URL) {
         let fm = FileManager.default
-        let root = caeditDataRootURL
         let subdirs = [
             "Models.nosync/hub",
             "Theme_Packs",
@@ -173,12 +206,12 @@ final class AppViewModel: ObservableObject {
         for s in subdirs {
             try? fm.createDirectory(at: root.appendingPathComponent(s, isDirectory: true), withIntermediateDirectories: true)
         }
-        func copyMissingTree(from src: URL, to dst: URL) {
-            guard fm.fileExists(atPath: src.path),
-                  let items = try? fm.contentsOfDirectory(at: src, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles]) else { return }
+        func copyMissingTree(from srcDir: URL, to dstDir: URL) {
+            guard fm.fileExists(atPath: srcDir.path),
+                  let items = try? fm.contentsOfDirectory(at: srcDir, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles]) else { return }
             for item in items {
                 if item.lastPathComponent == "__pycache__" || item.lastPathComponent == ".snapshots" { continue }
-                let target = dst.appendingPathComponent(item.lastPathComponent)
+                let target = dstDir.appendingPathComponent(item.lastPathComponent)
                 var isDir: ObjCBool = false
                 if fm.fileExists(atPath: item.path, isDirectory: &isDir), isDir.boolValue {
                     try? fm.createDirectory(at: target, withIntermediateDirectories: true)
@@ -188,7 +221,6 @@ final class AppViewModel: ObservableObject {
                 }
             }
         }
-        let src = projectRootURL
         copyMissingTree(from: src.appendingPathComponent("Workspace/Style_Profiles"), to: root.appendingPathComponent("Style_Profiles"))
         copyMissingTree(from: src.appendingPathComponent("Workspace/CapCut_Templates"), to: root.appendingPathComponent("CapCut_Templates"))
         copyMissingTree(from: src.appendingPathComponent("Workspace/Shared_Assets"), to: root.appendingPathComponent("Shared_Assets"))
@@ -254,12 +286,13 @@ final class AppViewModel: ObservableObject {
         let autoVibeLabel: String
     }
 
-    var analyzedFootageSummary: FootageSummary? {
+    private func rebuildContextCache() {
         guard !lastContextJSON.isEmpty,
               let data = lastContextJSON.data(using: .utf8),
               let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let clips = obj["clips"] as? [[String: Any]] else {
-            return nil
+            cachedAnalyzedSummary = nil
+            return
         }
         let aRoll = clips.filter { ($0["roll_type"] as? String) == "a_roll" }.count
         let bRoll = max(0, clips.count - aRoll)
@@ -283,7 +316,7 @@ final class AppViewModel: ObservableObject {
         }
         let vibeObj = obj["auto_emotional_vibe"] as? [String: Any]
         let vibeLabel = (vibeObj?["label"] as? String) ?? ""
-        return FootageSummary(
+        cachedAnalyzedSummary = FootageSummary(
             aRollCount: aRoll,
             bRollCount: bRoll,
             asmrCount: asmr,
@@ -292,8 +325,35 @@ final class AppViewModel: ObservableObject {
         )
     }
 
+    private func rebuildPlanCache() {
+        let valid = JSONSanitizer.extractValidJSON(from: aiResponseJSON)
+        cachedSanitizedJSON = valid
+        guard let valid = valid else {
+            cachedPlanTexts = []
+            cachedPlanSummary = nil
+            return
+        }
+        cachedPlanSummary = JSONSanitizer.summarizePlan(from: valid)
+        if let data = valid.data(using: .utf8),
+           let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+           let tl = obj["timeline"] as? [String: Any],
+           let segs = tl["text_segments"] as? [[String: Any]] {
+            cachedPlanTexts = segs.enumerated().map { idx, seg in
+                let stMs = (seg["start_ms"] as? NSNumber)?.doubleValue ?? 0
+                let txt = (seg["text"] as? String) ?? ""
+                return PlanTextItem(id: idx, startSec: stMs / 1000.0, text: txt)
+            }
+        } else {
+            cachedPlanTexts = []
+        }
+    }
+
+    var analyzedFootageSummary: FootageSummary? {
+        cachedAnalyzedSummary
+    }
+
     var sanitizedJSON: String? {
-        JSONSanitizer.extractValidJSON(from: aiResponseJSON)
+        cachedSanitizedJSON
     }
 
     struct PlanTextItem: Identifiable {
@@ -303,18 +363,7 @@ final class AppViewModel: ObservableObject {
     }
 
     var currentPlanTexts: [PlanTextItem] {
-        guard let valid = sanitizedJSON,
-              let data = valid.data(using: .utf8),
-              let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let tl = obj["timeline"] as? [String: Any],
-              let segs = tl["text_segments"] as? [[String: Any]] else {
-            return []
-        }
-        return segs.enumerated().map { idx, seg in
-            let stMs = (seg["start_ms"] as? NSNumber)?.doubleValue ?? 0
-            let txt = (seg["text"] as? String) ?? ""
-            return PlanTextItem(id: idx, startSec: stMs / 1000.0, text: txt)
-        }
+        cachedPlanTexts
     }
 
     func updatePlanText(at index: Int, newText: String) {
@@ -336,12 +385,14 @@ final class AppViewModel: ObservableObject {
     }
 
     var currentPlanSummary: JSONSanitizer.PlanSummary? {
-        guard let valid = sanitizedJSON else { return nil }
-        return JSONSanitizer.summarizePlan(from: valid)
+        cachedPlanSummary
     }
 
     var jsonEditorPlaceholder: String {
-        "Bấm 'Copy Yêu Cầu Đạo Diễn' → gửi Gemini → dán kịch bản JSON vào đây."
+        t(
+            "Bấm 'Copy Yêu Cầu Đạo Diễn' -> gửi AI -> dán kịch bản JSON vào đây.",
+            "Click 'Copy Director Prompt' -> send to AI -> paste JSON script here."
+        )
     }
 
     var canGenerateProject: Bool {
@@ -784,6 +835,9 @@ final class AppViewModel: ObservableObject {
         }
 
         consoleLogs.append(clean)
+        if consoleLogs.count > 400 {
+            consoleLogs.removeFirst(consoleLogs.count - 400)
+        }
     }
 
     func importLUTFile(for profile: String) {
@@ -792,8 +846,8 @@ final class AppViewModel: ObservableObject {
         panel.canChooseDirectories = false
         panel.allowsMultipleSelection = false
         panel.allowedContentTypes = [.init(filenameExtension: "cube")!].compactMap { $0 }
-        panel.prompt = "Import LUT (.cube)"
-        panel.message = "Chọn file .cube LUT cho \(profile)"
+        panel.prompt = t("Import LUT (.cube)", "Import LUT (.cube)")
+        panel.message = t("Chọn file .cube LUT cho \(profile)", "Select .cube LUT file for \(profile)")
 
         guard panel.runModal() == .OK, let sourceURL = panel.url else { return }
 
@@ -805,36 +859,53 @@ final class AppViewModel: ObservableObject {
         default: targetFilename = profile.replacingOccurrences(of: " ", with: "_") + ".cube"
         }
 
-        let lutsDirs = [
-            projectRootURL.appendingPathComponent("Workspace/Shared_Assets/LUTS"),
-            caeditDataRootURL.appendingPathComponent("Shared_Assets/LUTS"),
-        ]
+        let sharedDir = caeditDataRootURL.appendingPathComponent("Shared_Assets/LUTS")
+        let bundleDir = projectRootURL.appendingPathComponent("Workspace/Shared_Assets/LUTS")
         do {
-            for dir in lutsDirs {
-                try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-                let destURL = dir.appendingPathComponent(targetFilename)
-                if FileManager.default.fileExists(atPath: destURL.path) {
-                    try FileManager.default.removeItem(at: destURL)
-                }
-                try FileManager.default.copyItem(at: sourceURL, to: destURL)
+            // Always write to ~/Documents/CAedit_Data/Shared_Assets/LUTS first (guaranteed writable)
+            try FileManager.default.createDirectory(at: sharedDir, withIntermediateDirectories: true)
+            let sharedDest = sharedDir.appendingPathComponent(targetFilename)
+            if FileManager.default.fileExists(atPath: sharedDest.path) {
+                try FileManager.default.removeItem(at: sharedDest)
             }
+            try FileManager.default.copyItem(at: sourceURL, to: sharedDest)
+
+            // Best-effort mirror to workspace/bundle dir (ignore read-only .app bundle errors)
+            if bundleDir.standardizedFileURL != sharedDir.standardizedFileURL {
+                try? FileManager.default.createDirectory(at: bundleDir, withIntermediateDirectories: true)
+                let bundleDest = bundleDir.appendingPathComponent(targetFilename)
+                try? FileManager.default.removeItem(at: bundleDest)
+                try? FileManager.default.copyItem(at: sourceURL, to: bundleDest)
+            }
+
             missingLUTs.removeAll { $0 == profile }
             if missingLUTs.isEmpty { showMissingDeLogAlert = false }
-            showBanner("Đã cập nhật file DeLog (.cube) cho \(profile)")
-            appendLog("[OK] Đã lưu LUT DeLog (\(sourceURL.lastPathComponent)) cho \(profile)")
+            showBanner(t("Đã cập nhật file DeLog (.cube) cho \(profile)", "Updated DeLog LUT (.cube) for \(profile)"))
+            appendLog("[OK] Saved DeLog LUT (\(sourceURL.lastPathComponent)) for \(profile)")
         } catch {
-            appendLog("[ERROR] Không thể lưu LUT: \(error.localizedDescription)")
+            appendLog("[ERROR] Failed to save LUT: \(error.localizedDescription)")
         }
     }
 
     func stopActiveProcess() {
-        guard let proc = activeProcess, proc.isRunning else { return }
-        proc.terminate()
+        guard let proc = activeProcess else { return }
+        let pid = proc.processIdentifier
+        if proc.isRunning {
+            // Terminate child processes (e.g. ffmpeg workers) before terminating Python parent
+            if pid > 0 {
+                let killer = Process()
+                killer.executableURL = URL(fileURLWithPath: "/usr/bin/pkill")
+                killer.arguments = ["-TERM", "-P", "\(pid)"]
+                try? killer.run()
+                killer.waitUntilExit()
+            }
+            proc.terminate()
+        }
         activeProcess = nil
         isRunning = false
         currentPhaseLabel = ""
-        currentStageText = "Đã dừng"
-        appendLog("[WARN] Đã dừng tiến trình theo yêu cầu.")
+        currentStageText = t("Đã dừng", "Stopped")
+        appendLog(t("[WARN] Đã dừng tiến trình theo yêu cầu.", "[WARN] Process stopped by user."))
     }
 
     func runPreprocessingAndVAD() {
@@ -869,7 +940,9 @@ final class AppViewModel: ObservableObject {
         let cacheDirURL = analysisCacheDirURL(for: sourceDirectory)
         let outContextURL = analysisCacheURL(for: sourceDirectory, mode: selectedMode)
         try? FileManager.default.createDirectory(at: cacheDirURL, withIntermediateDirectories: true)
-        let lutsDir = root.appendingPathComponent("Workspace/Shared_Assets/LUTS").path
+        let lutsDirURL = caeditDataRootURL.appendingPathComponent("Shared_Assets/LUTS", isDirectory: true)
+        try? FileManager.default.createDirectory(at: lutsDirURL, withIntermediateDirectories: true)
+        let lutsDir = lutsDirURL.path
 
         var args = [
             scriptPath,
@@ -878,7 +951,8 @@ final class AppViewModel: ObservableObject {
             "--density", String(format: "%.2f", brollDensity),
             "--style", stylePath,
             "--out", outContextURL.path,
-            "--luts-dir", lutsDir
+            "--luts-dir", lutsDir,
+            "--lang", "auto"
         ]
         let trimmedBrief = customBriefPrompt.trimmingCharacters(in: .whitespacesAndNewlines)
         if !trimmedBrief.isEmpty {
@@ -1047,7 +1121,6 @@ final class AppViewModel: ObservableObject {
         env["HF_HOME"] = modelsDir.path
         env["HUGGINGFACE_HUB_CACHE"] = modelsHub.path
         env["CAEDIT_THEME_PACKS_DIR"] = dataRoot.appendingPathComponent("Theme_Packs").path
-        env["CAEDIT_HYPERFRAMES_DIR"] = dataRoot.appendingPathComponent("HyperFrames_Library").path
         env["CAEDIT_MOTION_CACHE_DIR"] = writableMotionCacheURL.path
         env["CAEDIT_STYLE_PROFILES_DIR"] = writableStyleProfilesURL.path
         env["CAEDIT_THEME_PACK_ID"] = selectedThemePackId
@@ -1083,20 +1156,65 @@ final class AppViewModel: ObservableObject {
         process.standardError = pipe
         activeProcess = process
 
+        final class StdoutLineBuffer: @unchecked Sendable {
+            private let lock = NSLock()
+            private var data = Data()
+
+            func appendAndDrain(_ chunk: Data) -> [String] {
+                var out: [String] = []
+                lock.lock()
+                data.append(chunk)
+                while let nlIndex = data.firstIndex(of: 0x0A) {
+                    let lineData = data.subdata(in: data.startIndex..<nlIndex)
+                    data.removeSubrange(data.startIndex...nlIndex)
+                    let s = String(decoding: lineData, as: UTF8.self)
+                        .trimmingCharacters(in: CharacterSet(charactersIn: "\r"))
+                    if !s.isEmpty { out.append(s) }
+                }
+                lock.unlock()
+                return out
+            }
+
+            func flush(_ extra: Data) -> [String] {
+                var out: [String] = []
+                lock.lock()
+                if !extra.isEmpty { data.append(extra) }
+                if !data.isEmpty {
+                    let tail = String(decoding: data, as: UTF8.self)
+                    data.removeAll()
+                    for raw in tail.components(separatedBy: .newlines) {
+                        let s = raw.trimmingCharacters(in: CharacterSet(charactersIn: "\r"))
+                        if !s.isEmpty { out.append(s) }
+                    }
+                }
+                lock.unlock()
+                return out
+            }
+        }
+
+        let lineBuffer = StdoutLineBuffer()
+
         pipe.fileHandleForReading.readabilityHandler = { [weak self] handle in
-            let data = handle.availableData
-            guard !data.isEmpty, let text = String(data: data, encoding: .utf8) else { return }
-            let lines = text.components(separatedBy: .newlines)
-            Task { @MainActor in
-                for line in lines where !line.isEmpty {
-                    self?.appendLog(line)
+            let chunk = handle.availableData
+            guard !chunk.isEmpty else { return }
+            let batch = lineBuffer.appendAndDrain(chunk)
+            if !batch.isEmpty {
+                Task { @MainActor in
+                    for line in batch {
+                        self?.appendLog(line)
+                    }
                 }
             }
         }
 
         process.terminationHandler = { [weak self] proc in
             pipe.fileHandleForReading.readabilityHandler = nil
+            let rest = (try? pipe.fileHandleForReading.readToEnd()) ?? Data()
+            let finalBatch = lineBuffer.flush(rest)
             Task { @MainActor in
+                for line in finalBatch {
+                    self?.appendLog(line)
+                }
                 self?.activeProcess = nil
                 completion(proc.terminationStatus)
             }

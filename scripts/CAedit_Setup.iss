@@ -2,7 +2,7 @@
 ; Auto-installs: CAedit app + embedded Python AI + FFmpeg + Oswald & iCiel Panton fonts + WebView2 & VC++ Runtime (if missing)
 
 #ifndef AppVersion
-  #define AppVersion "2.1.0"
+  #define AppVersion "2.1.1"
 #endif
 
 [Setup]

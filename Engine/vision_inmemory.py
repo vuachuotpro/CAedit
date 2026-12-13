@@ -18,7 +18,7 @@ from dataclasses import asdict, dataclass
 from typing import Dict, List, Optional, Tuple
 
 from media_inspector import find_binary
-from platform_compat import get_ffmpeg_hwaccel_args, select_default_vlm_repo
+from platform_compat import get_ffmpeg_hwaccel_args, resolve_local_hf_model, select_default_vlm_repo
 
 try:
     import numpy as np  # type: ignore
@@ -134,33 +134,45 @@ def extract_frames_in_memory(
     else:
         step_sec = 3.0
 
-    # Fast Keyframe Seek for long clips (> 25s): jump straight to every uniform timestamp
+    # Fast Keyframe Seek for long clips (> 25s): jump straight to every uniform timestamp in parallel
     if dur_sec > 25.0:
+        from concurrent.futures import ThreadPoolExecutor
         num_samples = min(max_frames, max(10, int(math.floor(dur_sec / step_sec)) + 1))
-        frames: List[object] = []
-        timestamps_ms: List[int] = []
         vf_seek = [f"scale={width}:{height}"]
         if is_log_footage:
             vf_seek.append("eq=contrast=1.35:saturation=1.45:brightness=0.02")
-        for i in range(num_samples):
+        vf_str = ",".join(vf_seek)
+
+        def _seek_one(i: int) -> Optional[Tuple[int, object, int]]:
             t_sec = (dur_sec * i) / float(max(1, num_samples - 1))
             t_sec = min(max(0.0, t_sec), max(0.0, dur_sec - 0.35))
             cmd = [
                 ffmpeg_bin, "-nostdin", "-v", "error",
                 "-ss", f"{t_sec:.2f}",
                 "-i", video_path,
+                "-an", "-sn", "-dn",
                 "-frames:v", "1",
-                "-vf", ",".join(vf_seek),
+                "-vf", vf_str,
                 "-f", "rawvideo", "-pix_fmt", "rgb24", "pipe:1",
             ]
             try:
-                proc = subprocess.run(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=8, check=False)
+                proc = subprocess.run(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=8, check=False)
                 if proc.returncode == 0 and len(proc.stdout) >= frame_size:
                     arr = np.frombuffer(proc.stdout[:frame_size], dtype=np.uint8).reshape((height, width, 3))
-                    frames.append(arr)
-                    timestamps_ms.append(int(round(t_sec * 1000)))
+                    return (i, arr, int(round(t_sec * 1000)))
             except subprocess.TimeoutExpired:
-                continue
+                return None
+            return None
+
+        seek_workers = min(4, num_samples)
+        ordered_res: List[Tuple[int, object, int]] = []
+        with ThreadPoolExecutor(max_workers=seek_workers) as pool:
+            for item in pool.map(_seek_one, range(num_samples)):
+                if item is not None:
+                    ordered_res.append(item)
+        ordered_res.sort(key=lambda x: x[0])
+        frames = [x[1] for x in ordered_res]
+        timestamps_ms = [x[2] for x in ordered_res]
         if frames:
             return frames, timestamps_ms
 
@@ -470,9 +482,10 @@ def _analyze_contact_sheet_vlm(
     try:
         with _vlm_lock:
             if _vlm_cache is None:
-                print(f"[Vision] Loading MLX-VLM ({VLM_MODEL_REPO}) on Apple Silicon GPU...", flush=True)
-                model, processor = mlx_vlm.load(VLM_MODEL_REPO)
-                config = mlx_vlm.utils.load_config(VLM_MODEL_REPO)
+                vlm_target, is_local = resolve_local_hf_model(VLM_MODEL_REPO)
+                print(f"[Vision] Loading MLX-VLM ({VLM_MODEL_REPO}, {'local cache - offline' if is_local else 'downloading from HF'}) on Apple Silicon GPU...", flush=True)
+                model, processor = mlx_vlm.load(vlm_target)
+                config = mlx_vlm.utils.load_config(vlm_target)
                 _vlm_cache = (model, processor, config)
 
             model, processor, config = _vlm_cache
@@ -1138,9 +1151,10 @@ def _analyze_prebuilt_sheet_vlm(
     try:
         with _vlm_lock:
             if _vlm_cache is None:
-                print(f"[Vision] Loading MLX-VLM ({VLM_MODEL_REPO}) on Apple Silicon GPU...", flush=True)
-                model, processor = mlx_vlm.load(VLM_MODEL_REPO)
-                config = mlx_vlm.utils.load_config(VLM_MODEL_REPO)
+                vlm_target, is_local = resolve_local_hf_model(VLM_MODEL_REPO)
+                print(f"[Vision] Loading MLX-VLM ({VLM_MODEL_REPO}, {'local cache - offline' if is_local else 'downloading from HF'}) on Apple Silicon GPU...", flush=True)
+                model, processor = mlx_vlm.load(vlm_target)
+                config = mlx_vlm.utils.load_config(vlm_target)
                 _vlm_cache = (model, processor, config)
 
             model, processor, config = _vlm_cache

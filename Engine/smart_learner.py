@@ -84,9 +84,11 @@ def _reverse_engineer_video_vlm(video_path: str, duration_ms: int, is_portrait: 
         "COPYWRITING_TONE: <exact writing voice/style of on-screen captions, with 1-2 example phrases visible>"
     )
     try:
-        print(f"[LearnVideo] Analyzing reference video with {VLM_MODEL_REPO}...", flush=True)
-        model, processor = mlx_vlm.load(VLM_MODEL_REPO)
-        config = mlx_vlm.utils.load_config(VLM_MODEL_REPO)
+        from platform_compat import resolve_local_hf_model
+        vlm_target, is_local = resolve_local_hf_model(VLM_MODEL_REPO)
+        print(f"[LearnVideo] Analyzing reference video with {VLM_MODEL_REPO} ({'local cache - offline' if is_local else 'downloading from HF'})...", flush=True)
+        model, processor = mlx_vlm.load(vlm_target)
+        config = mlx_vlm.utils.load_config(vlm_target)
         try:
             formatted = apply_chat_template(processor, config, prompt, num_images=1, enable_thinking=False)
         except TypeError:
