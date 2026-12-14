@@ -2512,10 +2512,13 @@ def build_capcut_project(
             })
             log("VideoFX", f"Applied {len(vfx_track_segs)} learned CapCut Video Effect(s) from Asset Library.")
 
-    # Write main CapCut JSON files
+    # Write main CapCut JSON files (both draft_info.json for macOS/v5+ and draft_content.json for CapCut Windows!)
     info_json_str = json.dumps(draft_info, ensure_ascii=False)
     (project_dir / "draft_info.json").write_text(info_json_str, encoding="utf-8")
     (project_dir / "draft_info.json.bak").write_text(info_json_str, encoding="utf-8")
+    if sys.platform.startswith("win"):
+        (project_dir / "draft_content.json").write_text(info_json_str, encoding="utf-8")
+        (project_dir / "draft_content.json.bak").write_text(info_json_str, encoding="utf-8")
     (project_dir / "template-2.tmp").write_text(info_json_str, encoding="utf-8")
     (project_dir / "draft_meta_info.json").write_text(json.dumps(draft_meta, ensure_ascii=False), encoding="utf-8")
 
@@ -2627,6 +2630,8 @@ def build_capcut_project(
     # Write timeline-scoped draft_info.json & companions inside Timelines/<timeline_id>/
     (timeline_sub / "draft_info.json").write_text(info_json_str, encoding="utf-8")
     (timeline_sub / "draft_info.json.bak").write_text(info_json_str, encoding="utf-8")
+    if sys.platform.startswith("win"):
+        (timeline_sub / "draft_content.json").write_text(info_json_str, encoding="utf-8")
     (timeline_sub / "template-2.tmp").write_text(info_json_str, encoding="utf-8")
     for fname in ("attachment_editing.json", "attachment_pc_common.json", "draft.extra"):
         src = sample_dir / fname
@@ -2695,7 +2700,7 @@ def update_root_meta_info(output_root: Path, project_dir: Path, draft_meta: Dict
         "draft_is_invisible": False,
         "draft_is_pippit_draft": False,
         "draft_is_web_article_video": False,
-        "draft_json_file": str((project_dir / "draft_info.json").resolve()),
+        "draft_json_file": str((project_dir / ("draft_content.json" if sys.platform.startswith("win") else "draft_info.json")).resolve()),
         "draft_name": draft_meta["draft_name"],
         "draft_new_version": "",
         "draft_root_path": str(output_root.resolve()),

@@ -610,7 +610,10 @@ class CAeditBridge:
         if not root.is_dir():
             return out
         try:
-            dirs = [d for d in root.iterdir() if d.is_dir() and (d / "draft_info.json").is_file()]
+            dirs = [
+                d for d in root.iterdir()
+                if d.is_dir() and ((d / "draft_content.json").is_file() or (d / "draft_info.json").is_file())
+            ]
             dirs.sort(key=lambda p: p.stat().st_mtime, reverse=True)
             for d in dirs[:25]:
                 st = d.stat()

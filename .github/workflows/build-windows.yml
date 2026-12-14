@@ -52,7 +52,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: CAedit-v${{ steps.ver.outputs.version }}-Windows-Setup
-          path: dist/CAedit-v${{ steps.ver.outputs.version }}-Windows-Setup.exe
+          path: dist/CAedit-v${{ steps.ver.outputs.version }}-Windows-Setup.zip
 
       - name: Attach x64 Installer to GitHub Release (main & v* tags)
         if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
@@ -60,7 +60,7 @@ jobs:
         with:
           tag_name: v${{ steps.ver.outputs.version }}
           name: "CAedit v${{ steps.ver.outputs.version }}: AI Auto-Editor for CapCut Desktop"
-          files: dist/CAedit-v${{ steps.ver.outputs.version }}-Windows-Setup.exe
+          files: dist/CAedit-v${{ steps.ver.outputs.version }}-Windows-Setup.zip
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
@@ -104,7 +104,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: CAedit-v${{ steps.ver.outputs.version }}-Windows-arm64-Setup
-          path: dist/CAedit-v${{ steps.ver.outputs.version }}-Windows-arm64-Setup.exe
+          path: dist/CAedit-v${{ steps.ver.outputs.version }}-Windows-arm64-Setup.zip
 
       - name: Attach ARM64 Installer to GitHub Release (main & v* tags)
         if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
@@ -112,6 +112,6 @@ jobs:
         with:
           tag_name: v${{ steps.ver.outputs.version }}
           name: "CAedit v${{ steps.ver.outputs.version }}: AI Auto-Editor for CapCut Desktop"
-          files: dist/CAedit-v${{ steps.ver.outputs.version }}-Windows-arm64-Setup.exe
+          files: dist/CAedit-v${{ steps.ver.outputs.version }}-Windows-arm64-Setup.zip
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

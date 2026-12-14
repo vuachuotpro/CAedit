@@ -212,7 +212,11 @@ if (-not $Iscc) {
 if ($LASTEXITCODE -ne 0) { throw "Inno Setup compilation failed with exit code $LASTEXITCODE" }
 
 Remove-Item -Recurse -Force $BuildTmp
-$SetupName = if ($IsArm64) { "CAedit-v$VerClean-Windows-arm64-Setup.exe" } else { "CAedit-v$VerClean-Windows-Setup.exe" }
-$SetupExe = Join-Path $Root "dist\$SetupName"
-$SetupMB = [math]::Round((Get-Item $SetupExe).Length / 1MB, 1)
-Write-Host "[OK] Built 1-Click Windows ($Arch) Installer -> $SetupExe ($SetupMB MB)" -ForegroundColor Green
+$SetupBase = if ($IsArm64) { "CAedit-v$VerClean-Windows-arm64-Setup" } else { "CAedit-v$VerClean-Windows-Setup" }
+$SetupExe = Join-Path $Root "dist\$SetupBase.exe"
+$SetupZip = Join-Path $Root "dist\$SetupBase.zip"
+if (Test-Path $SetupZip) { Remove-Item -Force $SetupZip }
+# Wrap .exe inside .zip so Chrome Safe Browsing does not flag direct .exe download
+Compress-Archive -Path $SetupExe -DestinationPath $SetupZip -CompressionLevel NoCompression -Force
+$SetupMB = [math]::Round((Get-Item $SetupZip).Length / 1MB, 1)
+Write-Host "[OK] Built & zipped 1-Click Windows ($Arch) Installer -> $SetupZip ($SetupMB MB)" -ForegroundColor Green
