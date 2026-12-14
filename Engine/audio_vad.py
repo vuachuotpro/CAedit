@@ -295,19 +295,29 @@ def _split_words_on_pauses(
 
         should_split = False
         if idx > 0 and cur_words:
-            # Always split on real dead air (>= 850ms) even after 1 short false-start word (prevents trapping 2–4s silence inside a cue!)
-            if gap_ms >= 850:
+            prev_word_raw = cur_words[-1]
+            prev_ends_sentence = prev_word_raw.endswith((".", "!", "?"))
+            prev_w_dur_ms = (int(cur_wmeta[-1][1]) - int(cur_wmeta[-1][0])) if cur_wmeta else 0
+            cur_dur_ms = cur_end - cur_start
+            # Always split on real dead air (>= 850ms) or Whisper stretched-pause word (> 1500ms)
+            if gap_ms >= 850 or prev_w_dur_ms >= 1500:
                 should_split = True
             elif ends_director_cue and gap_ms >= 180:
                 should_split = True
-            elif (cur_end - cur_start) >= 350 and not is_mid_bigram:
+            elif prev_ends_sentence and len(cur_words) >= 4 and gap_ms >= 80:
+                should_split = True
+            elif cur_dur_ms >= 350 and not is_mid_bigram:
                 if gap_ms >= 520 and len(cur_words) >= 2 and not ends_dangling:
                     should_split = True
                 elif gap_ms >= max_pause_ms and len(cur_words) >= 4 and not ends_dangling:
                     should_split = True
-                elif is_clause_opener and len(cur_words) >= 10 and gap_ms >= 220 and not ends_dangling:
+                elif is_clause_opener and len(cur_words) >= 10 and gap_ms >= 180 and not ends_dangling:
                     should_split = True
-                elif len(cur_words) >= 26 and gap_ms >= 240 and not ends_dangling:
+                elif (len(cur_words) >= 20 or cur_dur_ms >= 7500) and gap_ms >= 100 and not ends_dangling:
+                    should_split = True
+                elif (len(cur_words) >= 32 or cur_dur_ms >= 11500) and not ends_dangling:
+                    should_split = True
+                elif len(cur_words) >= 40 or cur_dur_ms >= 14000:
                     should_split = True
 
         if should_split:
@@ -593,11 +603,17 @@ def transcribe_in_memory_mlx(
                         print(f"[Whisper] Downloading faster-whisper large-v3-turbo (first-time setup, device={_dev}, compute={_compute_type}, cpu_threads={w_threads})...", flush=True)
                         _asr_model_cache = _init_whisper(local_only=False)
                         print("[PHASE] 1/2 Quét & đánh giá chất lượng cảnh", flush=True)
+                # Guide Whisper to keep natural punctuation even when folder slug has no punctuation
+                w_prompt: Optional[str] = None
+                if clean_hint:
+                    w_prompt = f"Xin chào mọi người, hôm nay mình chia sẻ về {clean_hint}."
+                elif sys_prompt:
+                    w_prompt = sys_prompt
                 print(f"[Whisper] Transcribing {filename} (lang={whisper_lang or 'auto'}) with word-level timestamps...", flush=True)
                 w_segs, _ = _asr_model_cache.transcribe(  # type: ignore[attr-defined]
                     pcm,
                     language=whisper_lang,
-                    initial_prompt=clean_hint or sys_prompt or None,
+                    initial_prompt=w_prompt,
                     word_timestamps=True,
                     vad_filter=True,
                 )

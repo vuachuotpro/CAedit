@@ -410,7 +410,11 @@ final class AppViewModel: ObservableObject {
         if FileManager.default.fileExists(atPath: cwd.appendingPathComponent("Engine/pipeline.py").path) {
             return cwd
         }
-        return URL(fileURLWithPath: "/Users/macbookpro-dc9x/Documents/Ung dung MacOS/CAedit")
+        let bundleParent = Bundle.main.bundleURL.deletingLastPathComponent()
+        if FileManager.default.fileExists(atPath: bundleParent.appendingPathComponent("Engine/pipeline.py").path) {
+            return bundleParent
+        }
+        return cwd
     }
 
     var isBundledApp: Bool {

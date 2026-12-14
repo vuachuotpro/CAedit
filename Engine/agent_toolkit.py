@@ -117,16 +117,34 @@ def cmd_inspect_catalog(_args: argparse.Namespace) -> None:
                             pass
                     vn_fonts.append({"name": fam, "effect_id": eid, "file": fp.name, "source": "capcut_cache"})
 
-    # Also include installed User System Fonts (e.g. iCiel Panton Vietnamese in ~/Library/Fonts)
-    user_fonts_dir = Path.home() / "Library" / "Fonts"
-    if user_fonts_dir.is_dir():
-        try:
-            from PIL import ImageFont  # type: ignore
-        except Exception:
-            ImageFont = None  # type: ignore
+    # Also include installed User / System Fonts (Windows Fonts + macOS ~/Library/Fonts)
+    sys_font_dirs: List[Path] = (
+        [
+            Path.home() / "AppData" / "Local" / "Microsoft" / "Windows" / "Fonts",
+            Path(os.environ.get("WINDIR", r"C:\Windows")) / "Fonts",
+        ]
+        if sys.platform == "win32"
+        else [Path.home() / "Library" / "Fonts"]
+    )
+    try:
+        from PIL import ImageFont  # type: ignore
+    except Exception:
+        ImageFont = None  # type: ignore
+    seen_sys_fonts = set()
+    for user_fonts_dir in sys_font_dirs:
+        if not user_fonts_dir.is_dir():
+            continue
         for ext in ("*.otf", "*.ttf"):
             for fp in sorted(user_fonts_dir.glob(ext)):
+                low_stem = fp.stem.lower()
+                # On Windows C:\Windows\Fonts has hundreds of system fonts; prioritize CAedit preferred fonts
+                if sys.platform == "win32" and "windows\\fonts" in str(user_fonts_dir).lower():
+                    if not any(k in low_stem for k in ("panton", "oswald", "montserrat", "inter", "quicksand")):
+                        continue
+                if low_stem in seen_sys_fonts:
+                    continue
                 if _check_font_full_vn(fp):
+                    seen_sys_fonts.add(low_stem)
                     fam = fp.stem
                     if ImageFont is not None:
                         try:
@@ -142,11 +160,11 @@ def cmd_inspect_catalog(_args: argparse.Namespace) -> None:
     if cat_path.is_file():
         try:
             cd = json.loads(cat_path.read_text(encoding="utf-8"))
-            transitions = sorted(
-                str(t.get("name") or "")
-                for t in (cd.get("transitions") or [])
-                if t.get("name")
-            )
+            raw_tr = cd.get("transitions") or {}
+            if isinstance(raw_tr, dict):
+                transitions = sorted(str(k) for k in raw_tr.keys() if k)
+            elif isinstance(raw_tr, list):
+                transitions = sorted(str(t.get("name") or "") for t in raw_tr if isinstance(t, dict) and t.get("name"))
         except Exception:
             pass
 

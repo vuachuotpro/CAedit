@@ -266,7 +266,8 @@ def _ensure_win_llama_server_running(force_cpu: bool = False) -> int:
             "--mmproj", str(mmproj_path),
             "--host", "127.0.0.1",
             "--port", str(port),
-            "-c", "2048",
+            "-c", "4096",
+            "--image-min-tokens", "1024",
             "-t", str(n_threads),
             "-ngl", str(ngl),
         ]

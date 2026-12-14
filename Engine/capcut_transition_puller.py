@@ -169,6 +169,32 @@ def _find_cached_effect_dir(effect_id: str, md5: str = "") -> Optional[Path]:
     return None
 
 
+def heal_local_effect_path(raw_path: str, effect_id: str = "") -> Optional[str]:
+    """
+    Resolve a potentially cross-machine (e.g. macOS `/Users/.../Cache/effect/<eid>/<hash>`) effect path
+    to the real local CapCut `Cache/effect/<eid>/...` directory on this machine, or None if missing.
+    """
+    rp = str(raw_path or "").strip()
+    if rp and os.path.isdir(rp):
+        return rp
+    eid = str(effect_id or "").strip()
+    if not eid and rp:
+        m = re.search(r"[/\\]Cache[/\\]effect[/\\](\d+)", rp, flags=re.IGNORECASE)
+        if m:
+            eid = m.group(1)
+    if not eid:
+        return None
+    found = _find_cached_effect_dir(eid)
+    if found is not None:
+        return str(found)
+    base = get_capcut_cache_effect_dir() / eid
+    if base.is_dir():
+        for child in sorted(base.iterdir()):
+            if child.is_dir() and not child.name.endswith("_tmp"):
+                return str(child)
+    return None
+
+
 class CapCutTransitionPuller:
     """
     Lazy-indexed, cross-platform CapCut transition resolver & downloader.
@@ -185,6 +211,7 @@ class CapCutTransitionPuller:
         self._index: Optional[Dict[str, Dict[str, Any]]] = None
         self._by_norm_title: Dict[str, List[Dict[str, Any]]] = {}
         self._failed_ids: set[str] = set()
+        self._warned_empty_db: bool = False
 
     def _log(self, tag: str, msg: str) -> None:
         if self._log_fn is not None:
@@ -324,6 +351,13 @@ class CapCutTransitionPuller:
     ) -> Optional[Dict[str, Any]]:
         index = self._ensure_index()
         if not index:
+            if not self._warned_empty_db:
+                self._warned_empty_db = True
+                self._log(
+                    "TransitionPull",
+                    "CapCut ressdk_db chưa có cache Transitions (effect_type=19). "
+                    "Hãy mở tab Transitions trong CapCut Desktop 1 lần rồi đóng CapCut để CAedit tự kéo hiệu ứng!",
+                )
             return None
 
         # Tier 1: Exact effect_id from catalog/history
@@ -593,6 +627,244 @@ class CapCutTransitionPuller:
                 )
             self._persist_to_catalog(entry)
             return entry
+        return None
+
+
+# Semantic AI `anim_in` / `anim_out` aliases -> real CapCut Desktop text animation titles in ressdk_db (effect_type 35 / 37)
+AI_TEXT_ANIM_SYNONYMS: Dict[str, List[str]] = {
+    "zoom_pop": ["Zoom In", "Enlarge In", "Mini Zoom", "Grow", "Pop Up", "Bounce In"],
+    "mini_zoom": ["Mini Zoom", "Grow", "Zoom In", "Enlarge In"],
+    "popup": ["Bounce In", "Pop Up", "Mini Zoom", "Enlarge In"],
+    "bounce_in": ["Bounce In", "Bounce Left", "Pop Up", "Spring"],
+    "slam_in": ["Shrink In", "Fold", "Throw Out", "Zoom Out", "Slide Down"],
+    "typewriter": ["Typewriter", "Type I", "Type 1", "Type II", "Type 2", "Slide Right"],
+    "wave_in": ["Wave In", "Block Wave-In", "Bounce In", "Slide Up"],
+    "slide_up": ["Slide Up", "Showing Up", "Rise Up", "Float Up"],
+    "slide_drop": ["Slide Down", "Showing Down", "Drop In", "Fall Down"],
+    "wipe_lr": ["Wipe In LR", "Slide Right", "Showing Right", "Unfold"],
+    "showing_right": ["Showing Right", "Slide Right", "Wipe In LR"],
+    "star_pop": ["Star Launcher", "Bounce In", "Zoom In"],
+    "fade_smooth": ["Fade In", "Dissolve", "Soft Fade", "Blur"],
+    "fade_out": ["Fade Out", "Dissolve Out", "Flash Out", "Shrink Out", "Slide Down"],
+}
+
+
+class CapCutTextAnimationPuller:
+    """
+    Cross-Platform (Windows + macOS) On-Demand CapCut Text Animation Puller (`effect_type == 35` IN, `37` OUT).
+    Indexes local `ressdk_db/**/*.db` once per export, downloads & extracts matched text animation ZIPs
+    atomically into `Cache/effect/<effect_id>/<md5>/` so Windows CapCut drafts get REAL local animation paths
+    instead of broken macOS `/Users/...` paths.
+    """
+
+    def __init__(self, log_fn: Optional[Callable[[str, str], None]] = None) -> None:
+        self._log_fn = log_fn
+        self._index_by_type: Optional[Dict[str, Dict[str, Dict[str, Any]]]] = None
+        self._resolved_cache: Dict[Tuple[str, str], Optional[Dict[str, Any]]] = {}
+        self._failed_ids: set[str] = set()
+
+    def _log(self, tag: str, msg: str) -> None:
+        if self._log_fn is not None:
+            try:
+                self._log_fn(tag, msg)
+                return
+            except Exception:
+                pass
+        print(f"[{tag}] {msg}")
+
+    def _ensure_index(self) -> Dict[str, Dict[str, Dict[str, Any]]]:
+        if self._index_by_type is not None:
+            return self._index_by_type
+
+        buckets: Dict[str, Dict[str, Dict[str, Any]]] = {"in": {}, "out": {}}
+        db_glob = str(get_capcut_cache_root() / "ressdk_db" / "**" / "*.db")
+        for db_path in glob.glob(db_glob, recursive=True):
+            try:
+                conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
+                cur = conn.cursor()
+                cols = [c[1] for c in cur.execute("PRAGMA table_info(http_cache)").fetchall()]
+                if not cols:
+                    conn.close()
+                    continue
+                body_col = "response_body" if "response_body" in cols else cols[-1]
+                rows = cur.execute(
+                    f"SELECT {body_col} FROM http_cache "
+                    f"WHERE {body_col} LIKE '%\"effect_type\":35%' OR {body_col} LIKE '%\"effect_type\":37%'"
+                ).fetchall()
+                conn.close()
+            except Exception:
+                continue
+
+            for (raw,) in rows:
+                if isinstance(raw, (bytes, bytearray)):
+                    raw_str = raw.decode("utf-8", errors="ignore")
+                elif isinstance(raw, str):
+                    raw_str = raw
+                else:
+                    continue
+                try:
+                    data = json.loads(raw_str)
+                except Exception:
+                    continue
+
+                stack: List[Any] = [data]
+                while stack:
+                    node = stack.pop()
+                    if isinstance(node, dict):
+                        et = node.get("effect_type")
+                        if et in (35, 37) and node.get("effect_id"):
+                            atype = "in" if et == 35 else "out"
+                            eid = str(node["effect_id"]).strip()
+                            urls = [u for u in (node.get("item_urls") or []) if isinstance(u, str) and u.startswith("http")]
+                            md5 = str(node.get("md5") or "").strip()
+                            title = str(node.get("title") or node.get("name") or "").strip()
+                            if not eid or not title:
+                                continue
+                            exp = max((_extract_x_expires(u) for u in urls), default=0)
+                            prev = buckets[atype].get(eid)
+                            if prev is None or exp > prev["exp"] or (not prev["item_urls"] and urls):
+                                buckets[atype][eid] = {
+                                    "effect_id": eid,
+                                    "resource_id": str(node.get("resource_id") or eid),
+                                    "title": title,
+                                    "norm_title": _norm_key(title),
+                                    "tokens": set(_norm_tokens(title)),
+                                    "md5": md5,
+                                    "item_urls": urls,
+                                    "exp": exp,
+                                    "is_vip": _detect_is_vip(node),
+                                    "type": atype,
+                                }
+                        else:
+                            for v in node.values():
+                                if isinstance(v, (dict, list)):
+                                    stack.append(v)
+                    elif isinstance(node, list):
+                        for v in node:
+                            if isinstance(v, (dict, list)):
+                                stack.append(v)
+
+        self._index_by_type = buckets
+        return buckets
+
+    def _download_and_extract(self, cand: Dict[str, Any]) -> Optional[Path]:
+        eid = cand["effect_id"]
+        md5 = cand.get("md5") or ""
+        cached = _find_cached_effect_dir(eid, md5)
+        if cached is not None:
+            return cached
+        urls = cand.get("item_urls") or []
+        if not urls:
+            self._failed_ids.add(eid)
+            return None
+
+        ctx = ssl._create_unverified_context()
+        blob: Optional[bytes] = None
+        for url in urls:
+            try:
+                req = urllib.request.Request(url, headers={"User-Agent": "CapCut/5.0"})
+                with urllib.request.urlopen(req, context=ctx, timeout=15) as resp:
+                    data = resp.read()
+                if data and zipfile.is_zipfile(io.BytesIO(data)):
+                    blob = data
+                    break
+            except Exception:
+                continue
+        if blob is None:
+            self._failed_ids.add(eid)
+            return None
+
+        if not md5:
+            md5 = hashlib.md5(blob).hexdigest()
+        effect_parent = get_capcut_cache_effect_dir() / eid
+        target_dir = effect_parent / md5
+        try:
+            effect_parent.mkdir(parents=True, exist_ok=True)
+            tmp_dir = Path(tempfile.mkdtemp(prefix=".anim_", dir=str(effect_parent)))
+            try:
+                with zipfile.ZipFile(io.BytesIO(blob)) as zf:
+                    tmp_res = tmp_dir.resolve()
+                    for m_info in zf.infolist():
+                        dest = (tmp_dir / m_info.filename).resolve()
+                        if str(dest).startswith(str(tmp_res)):
+                            zf.extract(m_info, tmp_dir)
+                if target_dir.exists():
+                    shutil.rmtree(target_dir, ignore_errors=True)
+                os.replace(str(tmp_dir), str(target_dir))
+            except Exception:
+                shutil.rmtree(tmp_dir, ignore_errors=True)
+                raise
+            return target_dir
+        except Exception:
+            self._failed_ids.add(eid)
+            return None
+
+    def resolve_or_pull(self, req_name: str, anim_type: str = "in") -> Optional[Dict[str, Any]]:
+        atype = "out" if str(anim_type).lower() == "out" else "in"
+        key = (atype, str(req_name or "").lower().strip())
+        if key in self._resolved_cache:
+            return self._resolved_cache[key]
+
+        buckets = self._ensure_index()
+        pool = buckets.get(atype) or {}
+        if not pool:
+            self._resolved_cache[key] = None
+            return None
+
+        req_slug = re.sub(r"[^a-z0-9]+", "_", key[1]).strip("_")
+        syn_titles = AI_TEXT_ANIM_SYNONYMS.get(req_slug, [])
+        search_terms = [t for t in syn_titles] + ([req_name] if req_name else [])
+
+        # Rank candidates by synonym match, preferring cached & free animations
+        ranked: List[Tuple[float, Dict[str, Any]]] = []
+        for cand in pool.values():
+            if cand["effect_id"] in self._failed_ids:
+                continue
+            if not cand["item_urls"] and _find_cached_effect_dir(cand["effect_id"], cand["md5"]) is None:
+                continue
+            ct = cand["norm_title"]
+            best_s = 0.0
+            for idx_t, term in enumerate(search_terms):
+                tn = _norm_key(term)
+                if not tn:
+                    continue
+                if ct == tn:
+                    s = 1.0 - idx_t * 0.03
+                elif tn in ct or ct in tn:
+                    s = 0.84 - idx_t * 0.03
+                else:
+                    s = SequenceMatcher(None, tn, ct).ratio() * 0.70
+                if s > best_s:
+                    best_s = s
+            if _find_cached_effect_dir(cand["effect_id"], cand["md5"]) is not None:
+                best_s += 0.05
+            if not cand.get("is_vip"):
+                best_s += 0.04
+            ranked.append((best_s, cand))
+
+        ranked.sort(key=lambda x: x[0], reverse=True)
+        for score, cand in ranked[:4]:
+            if score < 0.35 and search_terms:
+                # Fall back to top-scoring clean animation in bucket if exact synonym wasn't cached in rp.db
+                pass
+            was_cached = _find_cached_effect_dir(cand["effect_id"], cand["md5"]) is not None
+            extracted = self._download_and_extract(cand)
+            if extracted is not None:
+                res = {
+                    "name": cand["title"],
+                    "resource_id": cand["resource_id"],
+                    "path": str(extracted),
+                    "type": atype,
+                }
+                if not was_cached:
+                    self._log(
+                        "TextAnimPull",
+                        f"Pulled CapCut '{atype.upper()}' text animation '{cand['title']}' (id={cand['effect_id']}) -> {extracted.name}",
+                    )
+                self._resolved_cache[key] = res
+                return res
+
+        self._resolved_cache[key] = None
         return None
 
 

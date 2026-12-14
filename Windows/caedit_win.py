@@ -163,6 +163,19 @@ def _build_compact_director_context(adata: Dict[str, Any]) -> str:
     clips = adata.get("clips") or []
     lines: List[str] = []
 
+    ph = adata.get("product_hints") or {}
+    pname = str(ph.get("extracted_product_name") or "").strip()
+    ocr_texts = [str(x).strip() for x in (ph.get("detected_on_screen_text") or []) if str(x).strip()]
+    if pname or ocr_texts:
+        hint_parts = []
+        if pname:
+            hint_parts.append(f"Folder/Topic: {pname}")
+        if ocr_texts:
+            hint_parts.append(f"On-screen text (verify against Contact Sheet): {', '.join(ocr_texts[:6])}")
+        lines.append("=== PROJECT HINTS ===")
+        lines.extend(hint_parts)
+        lines.append("")
+
     aroll_lines: List[str] = []
     cue_idx = 1
     for c in clips:
@@ -181,12 +194,13 @@ def _build_compact_director_context(adata: Dict[str, Any]) -> str:
             s1 = int(s.get("end_ms") or 0)
             txt = str(s.get("text") or "").strip()
             if txt and s1 > s0:
-                aroll_lines.append(f"#{cue_idx} [{s0}..{s1}] {txt}")
+                emph = "* " if str(s.get("emphasis_level") or "").lower() == "high" else ""
+                aroll_lines.append(f"#{cue_idx} [{s0}..{s1}] {emph}{txt}")
                 cue_idx += 1
         aroll_lines.append("")
 
     if aroll_lines:
-        lines.append("=== A-ROLL SPEECH TIMELINE (1-based #cue IDs) ===")
+        lines.append("=== A-ROLL SPEECH TIMELINE (1-based #cue IDs, `*` = vocal emphasis) ===")
         lines.extend(aroll_lines)
 
     broll_lines: List[str] = []
@@ -937,6 +951,8 @@ Hãy đóng vai **Đạo diễn & Tổng biên tập dựng phim chuyên nghiệ
 
         resolved_pack = "review" if theme_pack_id == "auto" else theme_pack_id
         aspect_ratio = "9:16"
+        canvas_w, canvas_h = 1080, 1920
+        est_aroll_sec = 60.0
         compact_ctx = "(Chưa có dữ liệu phân tích - hãy chạy Phân tích Footage trước)"
         if analysis_path.is_file():
             try:
@@ -944,22 +960,42 @@ Hãy đóng vai **Đạo diễn & Tổng biên tập dựng phim chuyên nghiệ
                 ar = str(adata.get("project_aspect_ratio") or adata.get("aspect_ratio") or "").strip()
                 if ar in ("9:16", "16:9", "1:1", "4:5"):
                     aspect_ratio = ar
+                cv = adata.get("project_canvas") or {}
+                if isinstance(cv, dict) and cv.get("width") and cv.get("height"):
+                    canvas_w, canvas_h = int(cv["width"]), int(cv["height"])
+                elif aspect_ratio == "16:9":
+                    canvas_w, canvas_h = 1920, 1080
+                aroll_dur_ms = sum(
+                    int((c.get("metadata") or {}).get("duration_ms") or 0)
+                    for c in (adata.get("clips") or [])
+                    if str(c.get("roll_type") or "") == "a_roll"
+                )
+                if aroll_dur_ms > 0:
+                    est_aroll_sec = max(15.0, aroll_dur_ms / 1000.0)
                 compact_ctx = _build_compact_director_context(adata)
             except Exception:
                 compact_ctx = analysis_path.read_text(encoding="utf-8")[:60000]
 
+        est_min = max(0.5, est_aroll_sec / 60.0)
+        min_texts = max(5, min(14, int(round(est_min * 4.5))))
+        max_texts = max(min_texts + 4, min(22, int(round(est_min * 7.5))))
+
         prompt = f"""SYSTEM ROLE: CAedit v2.1 - CapCut AutoEdit Director AI (Pure CapCut Native Effects)
-MODE: {MODE_LABELS.get(mode, mode)} ({mode}) | THEME_PACK: {resolved_pack} | ASPECT: {aspect_ratio}
+MODE: {MODE_LABELS.get(mode, mode)} ({mode}) | THEME_PACK: {resolved_pack} | CANVAS: {canvas_w}x{canvas_h} ({aspect_ratio})
 BRIEF: {brief_text}
+
+VISUAL CONTACT SHEET & CAPCUT COORDINATES (CRITICAL FOR TEXT PLACEMENT):
+- CapCut normalized coordinates: Y `+0.72` = top safe, `0.0` = center, `-0.72` = bottom safe; X `-0.65` = left third, `0.0` = center, `+0.65` = right third.
+- Inspect the attached `director_contact_sheet*.jpg` (with cyan Y-Ruler `+0.6 / 0.0 / -0.6`) and place EVERY `text_segment` in clean negative space for that specific shot — NEVER cover the Host's face, eyes, hands, or product!
 
 RULES (MANDATORY):
 1. Pure CapCut native effects ONLY (NO HyperFrames / motion_overlays).
 2. Fonts ONLY: `iCiel Panton` (`Black`, `Black Italic`, `Light`) and `Oswald` (`Oswald-Bold`, `Oswald-SemiBold`). Avoid boxed/pill backgrounds (`bg_pill: false`) for clean Vietnamese display.
-3. MANDATORY RICH EDIT:
-   - `video_segments`: include BOTH Main A-Roll (`"track": "a_roll"`) AND B-Roll overlays (`"track": "b_roll"`, 2.5-4.5s, `mute: true` unless genuine ASMR) covering key talking points.
-   - `text_segments`: include 5-12 crisp 2-5 word callouts (`hook_title`, `chapter_title`, `popup_callout` + `pop`, `spec_callout` + `cutlin`, `stat_metric` + `ding`, `pro_point` + `ding`, `con_warning` + `wrong_soft`, `price_highlight`, `lower_third`, `cta_badge`), always with `sync_keyword` + `end_keyword`.
-   - `sfx_events`: include 5-12 subtle SFX (`pop`, `ding`, `cutlin`, `swish`, `camera_shutter`, `ui_hint`, `wrong_soft`) synced to text/transitions.
-4. Keep full spoken sentences & action demos. Do NOT place visible transitions on A-Roll cuts hidden underneath B-Roll.
+3. CLEAN ROUGH CUT: Cut out genuine false starts, aborted intro takes, countdowns (`1 2 3`, `lại`, `quên lại`), stutters, and dead pauses; keep full spoken sentences & action demos through the closing outro. Use `start_phrase` / `end_phrase` (2-4 exact words) when trimming inside a long cue.
+4. MANDATORY RICH EDIT:
+   - `video_segments`: include BOTH Main A-Roll (`"track": "a_roll"`) AND B-Roll overlays (`"track": "b_roll"`, 2.5-4.5s, `mute: true` unless genuine ASMR) covering key talking points. Do NOT place visible transitions on A-Roll cuts hidden underneath B-Roll.
+   - `text_segments`: include {min_texts}-{max_texts} crisp 2-5 word callouts evenly across the video (`hook_title`, `chapter_title`, `popup_callout` + `pop`, `spec_callout` + `cutlin`, `stat_metric` + `ding`, `pro_point` + `ding`, `con_warning` + `wrong_soft`, `compare_label`, `quote_highlight`, `price_highlight`, `lower_third` silent, `emphasis_caption`, `cta_badge`), ALWAYS with `sync_keyword` + `end_keyword` and shot-matched `(x_pos, y_pos)`.
+   - `sfx_events`: include {min_texts}-{max_texts} subtle SFX (`pop`, `ding`, `cutlin`, `swish`, `camera_shutter`, `ui_hint`, `wrong_soft`) synced to text/transitions.
 5. `srt_from` / `srt_to` MUST be 1-based integer `#cue` IDs from A-ROLL SPEECH TIMELINE (NEVER milliseconds). Copy the EXACT `file_path` strings shown below.
 
 OUTPUT REQUIREMENT: Return ONLY a single valid JSON object (no commentary) matching this EXACT schema:
@@ -986,7 +1022,7 @@ OUTPUT REQUIREMENT: Return ONLY a single valid JSON object (no commentary) match
         "mute": false,
         "is_asmr": false,
         "volume": 1.0,
-        "transition": null,
+        "transition": "mix | film_blur | pull_in | zoom_switch | fast_swipe | glide_fade | black_fade | null",
         "pre_lut_id": null
       }},
       {{
@@ -1020,7 +1056,7 @@ OUTPUT REQUIREMENT: Return ONLY a single valid JSON object (no commentary) match
     "text_segments": [
       {{
         "text": "2-5 WORD CALLOUT",
-        "archetype": "hook_title | chapter_title | popup_callout | spec_callout | stat_metric | pro_point | con_warning | price_highlight | lower_third | cta_badge",
+        "archetype": "hook_title | chapter_title | popup_callout | spec_callout | stat_metric | pro_point | con_warning | compare_label | quote_highlight | price_highlight | lower_third | emphasis_caption | cta_badge",
         "srt_from": 1,
         "srt_to": 1,
         "sync_keyword": "2-4 start words",
@@ -1029,7 +1065,7 @@ OUTPUT REQUIREMENT: Return ONLY a single valid JSON object (no commentary) match
         "start_ms": 1500,
         "duration_ms": 2500,
         "x_pos": 0.0,
-        "y_pos": 0.61,
+        "y_pos": 0.56,
         "font_size": 15.0,
         "sfx_type": "pop",
         "animate": true
