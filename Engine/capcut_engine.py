@@ -98,7 +98,28 @@ def pre_open_gate(plan: Dict[str, Any], allow_missing_files: bool = False) -> Tu
 
 
 def ensure_capcut_closed_live_mode() -> None:
-    """Process Check: Safely terminate CapCut before touching live project registry."""
+    """Process Check: Safely terminate CapCut before touching live project registry (macOS + Windows)."""
+    if sys.platform.startswith("win"):
+        cflags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+        try:
+            check = subprocess.run(
+                ["tasklist", "/FI", "IMAGENAME eq CapCut.exe", "/NH"],
+                capture_output=True, text=True, check=False, creationflags=cflags,
+            )
+            if "capcut.exe" in (check.stdout or "").lower():
+                log("Process", "CapCut is currently running on Windows. Sending safe close...")
+                subprocess.run(
+                    ["taskkill", "/IM", "CapCut.exe", "/T", "/F"],
+                    capture_output=True, check=False, creationflags=cflags,
+                )
+                time.sleep(1.5)
+                log("Process", "CapCut terminated safely.")
+            else:
+                log("Process", "CapCut is not running. Safe to write.")
+        except Exception as exc:
+            log("Process", f"Skip Windows CapCut process check ({exc}).")
+        return
+
     check = subprocess.run(["pgrep", "-x", "CapCut"], capture_output=True, text=True, check=False)
     if check.returncode == 0 and check.stdout.strip():
         log("Process", "CapCut is currently running. Sending safe quit...")

@@ -556,22 +556,31 @@ def transcribe_in_memory_mlx(
                     _compute_type = next((ct for ct in _preferred if ct in _supported_ct), "default")
 
                     def _init_whisper(local_only: bool) -> Any:
+                        # Try CUDA first if present, then seamlessly fall back to CPU if cublas/cudnn is missing on Windows x64
+                        dev_order = [("cuda", ["int8_float16", "float16", "int8", "float32"]), ("cpu", ["int8", "float32"])] if _use_cuda else [("cpu", ["int8", "float32"])]
                         last_err: Optional[Exception] = None
-                        for ct in (_compute_type, "default", "float32"):
+                        for dev_name, prefs in dev_order:
                             try:
-                                return WhisperModel(
-                                    "large-v3-turbo",
-                                    device=_dev,
-                                    compute_type=ct,
-                                    cpu_threads=w_threads,
-                                    download_root=str(w_dir),
-                                    local_files_only=local_only,
-                                )
-                            except ValueError as ve:
-                                if "compute type" in str(ve).lower():
-                                    last_err = ve
-                                    continue
-                                raise
+                                sup = set(_ct2.get_supported_compute_types(dev_name))
+                            except Exception:
+                                sup = {"float32"}
+                            cands = [c for c in prefs if c in sup] or ["default", "float32"]
+                            for ct in cands:
+                                try:
+                                    return WhisperModel(
+                                        "large-v3-turbo",
+                                        device=dev_name,
+                                        compute_type=ct,
+                                        cpu_threads=w_threads,
+                                        download_root=str(w_dir),
+                                        local_files_only=local_only,
+                                    )
+                                except Exception as e:
+                                    msg = str(e).lower()
+                                    if "compute type" in msg or (dev_name == "cuda" and ("cublas" in msg or "cudnn" in msg or "cuda" in msg)):
+                                        last_err = e
+                                        continue
+                                    raise
                         if last_err is not None:
                             raise last_err
                         raise RuntimeError("Failed to initialize WhisperModel")
