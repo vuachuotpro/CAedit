@@ -172,9 +172,9 @@ if (-not (Test-Path "$DistApp\_internal\webview\lib\WebBrowserInterop.x64.dll"))
     throw "QC failed: WebBrowserInterop.x64.dll missing in $DistApp\_internal (GUI shell broken)"
 }
 if ($IsArm64) {
-    & $PortPy -c "import platform, sys, PIL, numpy, cv2, faster_whisper, ctranslate2, huggingface_hub, psutil; m=platform.machine().upper(); print('[OK] Windows AI Engine verified on', m); assert m == 'ARM64', f'Expected ARM64, got {m}'"
+    & $PortPy -c "import platform, sys, PIL, numpy, cv2, faster_whisper, ctranslate2, huggingface_hub, psutil; m=platform.machine().upper(); print('[OK] Windows AI Engine verified on', m, 'ct2_cpu=', ctranslate2.get_supported_compute_types('cpu')); assert m == 'ARM64', f'Expected ARM64, got {m}'"
 } else {
-    & $PortPy -c "import platform, PIL, numpy, cv2, faster_whisper, ctranslate2, huggingface_hub, psutil; print('[OK] Windows AI Engine verified on', platform.machine())"
+    & $PortPy -c "import platform, PIL, numpy, cv2, faster_whisper, ctranslate2, huggingface_hub, psutil; print('[OK] Windows AI Engine verified on', platform.machine(), 'ct2_cpu=', ctranslate2.get_supported_compute_types('cpu'))"
 }
 if ($LASTEXITCODE -ne 0) { throw "Bundled Python AI Engine QC failed!" }
 & $PortPy "$DistApp\Engine\agent_toolkit.py" inspect-catalog | Select-Object -First 12

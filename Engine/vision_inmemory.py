@@ -245,7 +245,7 @@ def _ensure_win_llama_server_running(force_cpu: bool = False) -> int:
 
     bundled_exe = _find_bundled_win_llama_server()
     if bundled_exe is not None:
-        launch_plan = [("bundled-cpu-x64", 0)]
+        launch_plan = [("bundled-cpu-arm64" if is_arm64_host() else "bundled-cpu-x64", 0)]
     elif is_arm64_host():
         launch_plan = [("cpu-arm64", 0), ("cpu-x64", 0)]
     elif _win_llama_force_cpu:

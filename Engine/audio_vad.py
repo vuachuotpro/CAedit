@@ -539,28 +539,50 @@ def transcribe_in_memory_mlx(
                 global _asr_model_cache
                 if _asr_model_cache is None:
                     import os as _os
+                    import ctranslate2 as _ct2  # type: ignore
                     w_threads = max(4, (_os.cpu_count() or 8) - 2)
+                    # Auto-select supported compute_type (Windows Native ARM64 ctranslate2 only supports float32/default, not int8!)
+                    _use_cuda = False
                     try:
-                        print(f"[Whisper] Loading faster-whisper large-v3-turbo (local cache - offline, cpu_threads={w_threads})...", flush=True)
-                        _asr_model_cache = WhisperModel(
-                            "large-v3-turbo",
-                            device="auto",
-                            compute_type="int8",
-                            cpu_threads=w_threads,
-                            download_root=str(w_dir),
-                            local_files_only=True,
-                        )
+                        _use_cuda = int(_ct2.get_cuda_device_count()) > 0
+                    except Exception:
+                        _use_cuda = False
+                    _dev = "cuda" if _use_cuda else "cpu"
+                    try:
+                        _supported_ct = set(_ct2.get_supported_compute_types(_dev))
+                    except Exception:
+                        _supported_ct = {"float32"}
+                    _preferred = ["int8_float16", "float16", "int8", "float32"] if _use_cuda else ["int8", "float32"]
+                    _compute_type = next((ct for ct in _preferred if ct in _supported_ct), "default")
+
+                    def _init_whisper(local_only: bool) -> Any:
+                        last_err: Optional[Exception] = None
+                        for ct in (_compute_type, "default", "float32"):
+                            try:
+                                return WhisperModel(
+                                    "large-v3-turbo",
+                                    device=_dev,
+                                    compute_type=ct,
+                                    cpu_threads=w_threads,
+                                    download_root=str(w_dir),
+                                    local_files_only=local_only,
+                                )
+                            except ValueError as ve:
+                                if "compute type" in str(ve).lower():
+                                    last_err = ve
+                                    continue
+                                raise
+                        if last_err is not None:
+                            raise last_err
+                        raise RuntimeError("Failed to initialize WhisperModel")
+
+                    try:
+                        print(f"[Whisper] Loading faster-whisper large-v3-turbo (local cache - offline, device={_dev}, compute={_compute_type}, cpu_threads={w_threads})...", flush=True)
+                        _asr_model_cache = _init_whisper(local_only=True)
                     except Exception:
                         print("[PHASE] 1/2 Đang tải model Whisper lần đầu (~1.6 GB)...", flush=True)
-                        print(f"[Whisper] Downloading faster-whisper large-v3-turbo (first-time setup, cpu_threads={w_threads})...", flush=True)
-                        _asr_model_cache = WhisperModel(
-                            "large-v3-turbo",
-                            device="auto",
-                            compute_type="int8",
-                            cpu_threads=w_threads,
-                            download_root=str(w_dir),
-                            local_files_only=False,
-                        )
+                        print(f"[Whisper] Downloading faster-whisper large-v3-turbo (first-time setup, device={_dev}, compute={_compute_type}, cpu_threads={w_threads})...", flush=True)
+                        _asr_model_cache = _init_whisper(local_only=False)
                         print("[PHASE] 1/2 Quét & đánh giá chất lượng cảnh", flush=True)
                 print(f"[Whisper] Transcribing {filename} (lang={whisper_lang or 'auto'}) with word-level timestamps...", flush=True)
                 w_segs, _ = _asr_model_cache.transcribe(  # type: ignore[attr-defined]

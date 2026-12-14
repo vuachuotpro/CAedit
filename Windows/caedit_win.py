@@ -158,8 +158,8 @@ def _win_clipboard_set(text: str) -> bool:
         return False
 
 
-def _normalize_plan_dict(obj: Dict[str, Any]) -> Optional[Dict[str, Any]]:
-    """Normalize minor LLM schema variants into canonical CAedit timeline schema."""
+def _normalize_plan_dict(obj: Dict[str, Any], folder_path: Optional[Path] = None) -> Optional[Dict[str, Any]]:
+    """Normalize minor LLM schema variants into canonical CAedit timeline schema & resolve file_path."""
     tl = obj.get("timeline")
     if isinstance(tl, list):
         tl = {"video_segments": tl, "audio_segments": [], "sfx_events": [], "text_segments": []}
@@ -186,6 +186,43 @@ def _normalize_plan_dict(obj: Dict[str, Any]) -> Optional[Dict[str, Any]]:
                         merged.append(seg)
         if merged:
             tl["video_segments"] = merged
+
+    # Build basename -> full path lookup from current footage folder so abbreviated LLM filenames always resolve
+    name_map: Dict[str, str] = {}
+    if folder_path and folder_path.is_dir():
+        try:
+            for f in folder_path.iterdir():
+                if f.is_file():
+                    name_map[f.name.lower()] = str(f)
+                    name_map[f.stem.lower()] = str(f)
+        except Exception:
+            pass
+
+    path_aliases = (
+        "file_path", "path", "file", "filename", "file_name",
+        "clip", "clip_name", "clip_path", "source", "source_file",
+        "source_path", "video", "video_path", "media", "media_path",
+    )
+    for seg in tl.get("video_segments") or []:
+        if not isinstance(seg, dict):
+            continue
+        fp = ""
+        for alias in path_aliases:
+            val = seg.get(alias)
+            if isinstance(val, str) and val.strip():
+                fp = val.strip()
+                break
+        if fp:
+            p_obj = Path(fp)
+            if not p_obj.is_file() and name_map:
+                base_l = p_obj.name.lower()
+                stem_l = p_obj.stem.lower()
+                if base_l in name_map:
+                    fp = name_map[base_l]
+                elif stem_l in name_map:
+                    fp = name_map[stem_l]
+            seg["file_path"] = fp
+
     if not isinstance(tl.get("text_segments"), list):
         for k in ("text_overlays", "texts"):
             if isinstance(tl.get(k), list):
@@ -199,7 +236,7 @@ def _normalize_plan_dict(obj: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     return obj
 
 
-def _extract_json_object(raw: str) -> Optional[Dict[str, Any]]:
+def _extract_json_object(raw: str, folder_path: Optional[Path] = None) -> Optional[Dict[str, Any]]:
     """Extract valid CAedit Director JSON even when wrapped in markdown fences or surrounding prose."""
     s = (raw or "").strip().lstrip("\ufeff")
     if not s:
@@ -215,7 +252,7 @@ def _extract_json_object(raw: str) -> Optional[Dict[str, Any]]:
         try:
             obj = json.loads(cand)
             if isinstance(obj, dict) and "timeline" in obj:
-                norm = _normalize_plan_dict(obj)
+                norm = _normalize_plan_dict(obj, folder_path=folder_path)
                 if norm is not None:
                     return norm
         except Exception:
@@ -315,6 +352,7 @@ class CAeditBridge:
         self.missing_luts: List[str] = []
         self.show_missing_delog_popup: bool = False
         self.contact_sheets: List[str] = []
+        self.current_folder: Optional[Path] = None
         self._lock = threading.Lock()
         self._window: Any = None
         # Warm up psutil cpu_percent baseline
@@ -596,6 +634,7 @@ class CAeditBridge:
         analysis_file = cache_dir / f"analysis_{mode}.json"
         sheets = sorted(str(s) for s in cache_dir.glob("director_contact_sheet*.jpg")) if cache_dir.is_dir() else []
         self.contact_sheets = sheets
+        self.current_folder = p
         self._sync_log_status_from_file(analysis_file)
         return {
             "ok": True,
@@ -918,7 +957,7 @@ ANALYSIS DATA:
     def export_capcut(self, raw_json: str, theme_pack_id: str) -> Dict[str, Any]:
         if self.is_running:
             return {"ok": False, "error": "Đang có tiến trình chạy."}
-        obj = _extract_json_object(raw_json)
+        obj = _extract_json_object(raw_json, folder_path=self.current_folder)
         if obj is None:
             return {"ok": False, "error": "JSON chưa hợp lệ hoặc thiếu trường 'timeline'."}
 
