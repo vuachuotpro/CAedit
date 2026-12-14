@@ -34,7 +34,7 @@ from layout_engine import (
     sync_overlays_to_speech_words,
 )
 from media_inspector import inspect_media, is_sony_slog3_file
-from capcut_transition_puller import CapCutTextAnimationPuller, CapCutTransitionPuller, heal_local_effect_path
+from capcut_transition_puller import CapCutSfxPuller, CapCutTextAnimationPuller, CapCutTransitionPuller, heal_local_effect_path
 from srt_helper import write_srt_file
 from text_system import build_video_text_palette, resolve_text_design
 from theme_packs import auto_select_theme_pack, get_theme_pack_by_id, resolve_or_pull_font
@@ -476,9 +476,10 @@ def build_capcut_project(
         active_theme_pack=active_theme_pack,
     )
 
-    # Lazy CapCut transition & text animation auto-pullers (index ressdk_db once on first missing effect)
+    # Lazy CapCut transition, text animation & SFX auto-pullers (index ressdk_db once on first missing effect)
     transition_puller = CapCutTransitionPuller(catalog_path=catalog_path, log_fn=log)
     text_anim_puller = CapCutTextAnimationPuller(log_fn=log)
+    sfx_puller = CapCutSfxPuller(catalog_path=catalog_path, log_fn=log)
 
     # Clear all material arrays while preserving every required CapCut schema key
     draft_info = copy.deepcopy(sample_info)
@@ -815,16 +816,24 @@ def build_capcut_project(
                     food_transitions_lib[pulled["name"]] = pulled
                     transition_alias_map[trans_req] = pulled["name"]
                     trans_entry = pulled
-            # Offline / unknown fallback to user's verified curated transitions
+            # Offline / unknown fallback to user's verified curated transitions (only if folder exists locally!)
             if not trans_entry and user_curated_transitions:
-                if trans_req in ("mix", "dissolve", "smooth", "black_fade", "fade_wipe"):
-                    fallback_t = next((t for t in user_curated_transitions if "kết hợp" in t.lower() or "mix" in t.lower()), user_curated_transitions[0])
-                else:
-                    fallback_t = next((t for t in user_curated_transitions if any(k in t.lower() for k in ("swipe", "wipe", "pull"))), user_curated_transitions[0])
-                trans_entry = food_transitions_lib.get(fallback_t)
+                valid_curated = [
+                    t for t in user_curated_transitions
+                    if isinstance((food_transitions_lib.get(t) or {}).get("material"), dict)
+                    and os.path.isdir(str(food_transitions_lib[t]["material"].get("path") or ""))
+                ]
+                if valid_curated:
+                    if trans_req in ("mix", "dissolve", "smooth", "black_fade", "fade_wipe"):
+                        fallback_t = next((t for t in valid_curated if "kết hợp" in t.lower() or "mix" in t.lower()), valid_curated[0])
+                    else:
+                        fallback_t = next((t for t in valid_curated if any(k in t.lower() for k in ("swipe", "wipe", "pull"))), valid_curated[0])
+                    trans_entry = food_transitions_lib.get(fallback_t)
             if trans_entry and isinstance(trans_entry.get("material"), dict):
                 t_obj = copy.deepcopy(trans_entry["material"])
                 t_obj["id"] = _new_uuid()
+                if t_obj.get("path"):
+                    t_obj["path"] = str(t_obj["path"]).replace("\\", "/")
                 draft_info["materials"]["transitions"].append(t_obj)
                 # CapCut v193 binds the transition between Clip A and Clip B onto Clip A (`prev_seg_on_track`)!
                 prev_seg_on_track.setdefault("extra_material_refs", []).append(t_obj["id"])
@@ -2418,26 +2427,49 @@ def build_capcut_project(
                     if alias and alias in k.lower():
                         entry = v
                         break
-            if not entry:
+            known_sfx_eid = ""
+            resolved_sfx_path: Optional[str] = None
+            if entry and isinstance(entry.get("material"), dict):
+                known_sfx_eid = str(entry["material"].get("effect_id") or "").strip()
+                resolved_sfx_path = _resolve_local_sfx_file(entry["material"], alias, real_name)
+
+            if not resolved_sfx_path:
                 # Allow direct custom SFX file drop in Documents/CAedit_Data/Shared_Assets/SFX/<alias>.mp3|.wav
                 custom_fp = local_sfx_by_stem.get(alias)
-                if custom_fp and sfx_dict:
-                    sample_sfx_mat = copy.deepcopy(next(iter(sfx_dict.values()))["material"])
-                    sample_sfx_mat["name"] = Path(custom_fp).stem
-                    sample_sfx_mat["path"] = custom_fp
-                    sample_sfx_mat["effect_id"] = ""
-                    sample_sfx_mat["resource_id"] = ""
-                    sample_sfx_mat["music_id"] = ""
-                    entry = {"material": sample_sfx_mat, "duration_ms": 1200, "default_volume": 0.45}
-                else:
-                    continue
+                if custom_fp:
+                    base_mat = copy.deepcopy(next(iter(sfx_dict.values()))["material"]) if sfx_dict else {
+                        "id": "", "type": "sound", "name": Path(custom_fp).stem, "duration": 1200000,
+                        "path": custom_fp, "app_id": 1775, "source_platform": 0, "check_flag": 1,
+                        "effect_id": "", "resource_id": "", "music_id": "", "category_id": "7313824503480503042",
+                    }
+                    base_mat["name"] = Path(custom_fp).stem
+                    base_mat["path"] = custom_fp
+                    base_mat["effect_id"] = ""
+                    base_mat["resource_id"] = ""
+                    base_mat["music_id"] = ""
+                    entry = {"material": base_mat, "duration_ms": 1200, "default_volume": 0.45}
+                    resolved_sfx_path = custom_fp
 
-            amat = copy.deepcopy(entry["material"])
-            resolved_sfx_path = _resolve_local_sfx_file(amat, alias, real_name)
             if not resolved_sfx_path:
-                # Never write stale cross-machine macOS `/Users/...` SFX paths into Windows CapCut drafts!
+                # Auto-pull real CapCut SFX directly from CapCut CDN via ressdk_db (/lv/v1/get_collection_songs_*)
+                pulled_sfx = sfx_puller.resolve_or_pull(
+                    req_name=alias or real_name,
+                    known_effect_id=known_sfx_eid,
+                )
+                if pulled_sfx is not None and isinstance(pulled_sfx.get("material"), dict):
+                    entry = pulled_sfx
+                    resolved_sfx_path = str(pulled_sfx["material"].get("path") or "")
+                    if alias:
+                        sfx_dict[alias] = pulled_sfx
+                    if real_name:
+                        sfx_dict[real_name] = pulled_sfx
+
+            if not entry or not resolved_sfx_path or not Path(resolved_sfx_path).is_file():
+                # Never write stale cross-machine macOS `/Users/...` SFX paths into CapCut drafts!
                 skipped_missing_sfx += 1
                 continue
+
+            amat = copy.deepcopy(entry["material"])
             amat["path"] = resolved_sfx_path
             amat_id = _new_uuid()
             amat["id"] = amat_id

@@ -143,6 +143,9 @@ def classify_good_and_bad_takes(segments: List[SpeechSegment]) -> List[SpeechSeg
         "video review tiếng việt",
         "giữ chuẩn chính tả",
         "tiếng việt và tên sản",
+        "ghiền mì gõ",
+        "hãy subscribe cho kênh",
+        "đăng ký kênh để không bỏ lỡ",
     )
     for seg in segments:
         norm = _normalize_text(seg.text)
@@ -297,6 +300,7 @@ def _split_words_on_pauses(
         if idx > 0 and cur_words:
             prev_word_raw = cur_words[-1]
             prev_ends_sentence = prev_word_raw.endswith((".", "!", "?"))
+            prev_seg_end = bool(words[idx - 1].get("seg_end"))
             prev_w_dur_ms = (int(cur_wmeta[-1][1]) - int(cur_wmeta[-1][0])) if cur_wmeta else 0
             cur_dur_ms = cur_end - cur_start
             # Always split on real dead air (>= 850ms) or Whisper stretched-pause word (> 1500ms)
@@ -304,7 +308,7 @@ def _split_words_on_pauses(
                 should_split = True
             elif ends_director_cue and gap_ms >= 180:
                 should_split = True
-            elif prev_ends_sentence and len(cur_words) >= 4 and gap_ms >= 80:
+            elif (prev_ends_sentence or prev_seg_end) and len(cur_words) >= 4 and not ends_dangling:
                 should_split = True
             elif cur_dur_ms >= 350 and not is_mid_bigram:
                 if gap_ms >= 520 and len(cur_words) >= 2 and not ends_dangling:
@@ -603,30 +607,31 @@ def transcribe_in_memory_mlx(
                         print(f"[Whisper] Downloading faster-whisper large-v3-turbo (first-time setup, device={_dev}, compute={_compute_type}, cpu_threads={w_threads})...", flush=True)
                         _asr_model_cache = _init_whisper(local_only=False)
                         print("[PHASE] 1/2 Quét & đánh giá chất lượng cảnh", flush=True)
-                # Guide Whisper to keep natural punctuation even when folder slug has no punctuation
-                w_prompt: Optional[str] = None
-                if clean_hint:
-                    w_prompt = f"Xin chào mọi người, hôm nay mình chia sẻ về {clean_hint}."
-                elif sys_prompt:
-                    w_prompt = sys_prompt
+                # Keep initial_prompt strictly to clean folder/topic keywords (never conversational boilerplate
+                # like "Xin chào mọi người..." which triggers Whisper's Vietnamese YouTube subscribe hallucination loop!)
                 print(f"[Whisper] Transcribing {filename} (lang={whisper_lang or 'auto'}) with word-level timestamps...", flush=True)
                 w_segs, _ = _asr_model_cache.transcribe(  # type: ignore[attr-defined]
                     pcm,
                     language=whisper_lang,
-                    initial_prompt=w_prompt,
+                    initial_prompt=clean_hint or sys_prompt or None,
                     word_timestamps=True,
                     vad_filter=True,
+                    vad_parameters={"min_silence_duration_ms": 300},
+                    condition_on_previous_text=False,
+                    hallucination_silence_threshold=1.5,
                 )
                 for seg in w_segs:
                     seg_words = list(getattr(seg, "words", None) or [])
                     if seg_words:
-                        for w in seg_words:
+                        last_wi = len(seg_words) - 1
+                        for wi, w in enumerate(seg_words):
                             wt = str(getattr(w, "word", "") or "").strip()
                             if wt:
                                 words.append({
                                     "word": wt,
                                     "start": float(getattr(w, "start", 0.0)),
                                     "end": float(getattr(w, "end", 0.0)),
+                                    "seg_end": (wi == last_wi),
                                 })
                     else:
                         st_txt = str(getattr(seg, "text", "") or "").strip()
