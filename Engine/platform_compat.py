@@ -512,7 +512,8 @@ _GPU_POLL_TS: float = 0.0
 _GPU_POLL_RUNNING: bool = False
 
 
-def _refresh_nvidia_gpu_async() -> None:
+def _refresh_win_gpu_async(gpu_name: str) -> None:
+    """Non-blocking background GPU % poller for ALL Windows GPUs (NVIDIA, Qualcomm Adreno, Intel, AMD)."""
     global _CACHED_GPU_PCT, _GPU_POLL_TS, _GPU_POLL_RUNNING
     import threading
     import time as _time
@@ -524,15 +525,42 @@ def _refresh_nvidia_gpu_async() -> None:
 
     def _run() -> None:
         global _CACHED_GPU_PCT, _GPU_POLL_RUNNING
+        cflags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
         try:
+            if "nvidia" in (gpu_name or "").lower():
+                try:
+                    out = subprocess.check_output(
+                        ["nvidia-smi", "--query-gpu=utilization.gpu", "--format=csv,noheader,nounits"],
+                        text=True,
+                        timeout=1.5,
+                        creationflags=cflags,
+                    ).strip()
+                    if out:
+                        _CACHED_GPU_PCT = round(min(100.0, max(0.0, float(out.splitlines()[0].strip()))), 1)
+                        return
+                except Exception:
+                    pass
+
+            # Universal Windows 10/11 WDDM GPU counter (works on Qualcomm Adreno, Intel, AMD & NVIDIA)
             out = subprocess.check_output(
-                ["nvidia-smi", "--query-gpu=utilization.gpu", "--format=csv,noheader,nounits"],
+                ["typeperf", r"\GPU Engine(*)\Utilization Percentage", "-sc", "1"],
                 text=True,
-                timeout=1.5,
-                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-            ).strip()
-            if out:
-                _CACHED_GPU_PCT = float(out.splitlines()[0].strip())
+                stderr=subprocess.DEVNULL,
+                timeout=3.5,
+                creationflags=cflags,
+            )
+            data_lines = [ln.strip() for ln in out.splitlines() if ln.strip().startswith('"') and "," in ln]
+            if len(data_lines) >= 2:
+                vals = [p.strip().strip('"') for p in data_lines[-1].split(",")[1:]]
+                total = 0.0
+                for v in vals:
+                    try:
+                        fv = float(v)
+                        if fv > 0:
+                            total += fv
+                    except Exception:
+                        continue
+                _CACHED_GPU_PCT = round(min(100.0, max(0.0, total)), 1)
         except Exception:
             pass
         finally:
@@ -594,8 +622,8 @@ def get_hardware_telemetry() -> dict:
         pass
 
     gpu_pct = None
-    if IS_WIN and "nvidia" in gpu_name.lower():
-        _refresh_nvidia_gpu_async()
+    if IS_WIN:
+        _refresh_win_gpu_async(gpu_name)
         gpu_pct = _CACHED_GPU_PCT
 
     return {
