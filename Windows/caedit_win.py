@@ -158,6 +158,78 @@ def _win_clipboard_set(text: str) -> bool:
         return False
 
 
+def _build_compact_director_context(adata: Dict[str, Any]) -> str:
+    """Build compact 1:1 macOS-style Director Context (1-based #cue A-Roll SRT + Visual B-Roll Storyboard)."""
+    clips = adata.get("clips") or []
+    lines: List[str] = []
+
+    aroll_lines: List[str] = []
+    cue_idx = 1
+    for c in clips:
+        roll = str(c.get("roll_type") or "")
+        ssegs = c.get("speech_segments") or []
+        if roll != "a_roll" and not (roll == "b_roll_with_voice" and ssegs):
+            continue
+        meta = c.get("metadata") or {}
+        fpath = str(c.get("file_path") or meta.get("path") or meta.get("filename") or "")
+        dur_s = float(meta.get("duration_ms") or 0) / 1000.0
+        aroll_lines.append(f"FILE: {fpath} ({dur_s:.1f}s)")
+        for s in ssegs:
+            if str(s.get("take_status") or "KEEP").upper() == "DROP_BAD_TAKE":
+                continue
+            s0 = int(s.get("start_ms") or 0)
+            s1 = int(s.get("end_ms") or 0)
+            txt = str(s.get("text") or "").strip()
+            if txt and s1 > s0:
+                aroll_lines.append(f"#{cue_idx} [{s0}..{s1}] {txt}")
+                cue_idx += 1
+        aroll_lines.append("")
+
+    if aroll_lines:
+        lines.append("=== A-ROLL SPEECH TIMELINE (1-based #cue IDs) ===")
+        lines.extend(aroll_lines)
+
+    broll_lines: List[str] = []
+    for c in clips:
+        roll = str(c.get("roll_type") or "")
+        if roll == "a_roll":
+            continue
+        meta = c.get("metadata") or {}
+        usable = c.get("usable_segment") or {}
+        fpath = str(c.get("file_path") or meta.get("path") or meta.get("filename") or "")
+        dur_ms = int(meta.get("duration_ms") or 0)
+        rec = str(usable.get("recommended_use") or "USABLE")
+        score = int(round(float(usable.get("visual_quality_score") or 80)))
+        bw = usable.get("best_window_ms") or {}
+        bw0 = float(bw.get("in_ms") or 0) / 1000.0
+        bw1 = float(bw.get("out_ms") or dur_ms) / 1000.0
+        broll_lines.append(f"FILE: {fpath} ({dur_ms/1000.0:.1f}s | {rec} q={score} | best {bw0:.1f}-{bw1:.1f}s)")
+        at = usable.get("action_timeline") or []
+        if at:
+            spans: List[List[Any]] = []
+            for idx, item in enumerate(at):
+                t0 = int(item.get("t_ms") or 0)
+                t1 = int(at[idx + 1].get("t_ms") or dur_ms) if idx + 1 < len(at) else dur_ms
+                desc = str(item.get("desc") or "").strip()
+                if not desc:
+                    continue
+                if spans and spans[-1][2] == desc:
+                    spans[-1][1] = max(spans[-1][1], t1)
+                else:
+                    spans.append([t0, max(t0 + 500, t1), desc])
+            for t0, t1, desc in spans:
+                broll_lines.append(f"  {t0/1000.0:.1f}-{t1/1000.0:.1f}s: {desc}")
+        elif usable.get("visual_description"):
+            broll_lines.append(f"  0.0-{dur_ms/1000.0:.1f}s: {usable['visual_description']}")
+        broll_lines.append("")
+
+    if broll_lines:
+        lines.append("=== VISUAL B-ROLL STORYBOARD ===")
+        lines.extend(broll_lines)
+
+    return "\n".join(lines).strip() or json.dumps(adata, ensure_ascii=False)[:60000]
+
+
 def _normalize_plan_dict(obj: Dict[str, Any], folder_path: Optional[Path] = None) -> Optional[Dict[str, Any]]:
     """Normalize minor LLM schema variants into canonical CAedit timeline schema & resolve file_path."""
     tl = obj.get("timeline")
@@ -860,29 +932,43 @@ Hãy đóng vai **Đạo diễn & Tổng biên tập dựng phim chuyên nghiệ
 """
             return {"ok": True, "prompt": prompt}
 
-        context_text = analysis_path.read_text(encoding="utf-8") if analysis_path.is_file() else "{}"
         resolved_pack = "review" if theme_pack_id == "auto" else theme_pack_id
+        aspect_ratio = "9:16"
+        compact_ctx = "(Chưa có dữ liệu phân tích - hãy chạy Phân tích Footage trước)"
+        if analysis_path.is_file():
+            try:
+                adata = json.loads(analysis_path.read_text(encoding="utf-8"))
+                ar = str(adata.get("project_aspect_ratio") or adata.get("aspect_ratio") or "").strip()
+                if ar in ("9:16", "16:9", "1:1", "4:5"):
+                    aspect_ratio = ar
+                compact_ctx = _build_compact_director_context(adata)
+            except Exception:
+                compact_ctx = analysis_path.read_text(encoding="utf-8")[:60000]
+
         prompt = f"""SYSTEM ROLE: CAedit v2.1 - CapCut AutoEdit Director AI (Pure CapCut Native Effects)
-MODE: {MODE_LABELS.get(mode, mode)} ({mode}) | THEME_PACK: {resolved_pack}
+MODE: {MODE_LABELS.get(mode, mode)} ({mode}) | THEME_PACK: {resolved_pack} | ASPECT: {aspect_ratio}
 BRIEF: {brief_text}
 
-RULES:
+RULES (MANDATORY):
 1. Pure CapCut native effects ONLY (NO HyperFrames / motion_overlays).
 2. Fonts ONLY: `iCiel Panton` (`Black`, `Black Italic`, `Light`) and `Oswald` (`Oswald-Bold`, `Oswald-SemiBold`). Avoid boxed/pill backgrounds (`bg_pill: false`) for clean Vietnamese display.
-3. Vary text roles (`hook_title`, `chapter_title`, `popup_callout` + `pop`, `spec_callout` + `cutlin`, `stat_metric` + `ding`, `pro_point` + `ding`, `con_warning` + `wrong_soft`, `price_highlight`, `lower_third`, `cta_badge`).
-4. Keep full spoken sentences & action demos. Always close text on time with `end_keyword`. Keep B-Roll muted (`mute: true`) unless genuine ASMR (`is_asmr: true, volume: 0.42`). Do NOT place visible transitions on A-Roll cuts hidden underneath B-Roll.
-5. `srt_from` / `srt_to` MUST be 1-based integer cue IDs (NEVER milliseconds). Put BOTH A-Roll (`"track": "a_roll"`) and B-Roll (`"track": "b_roll"`) inside `timeline.video_segments` using the EXACT `file_path` strings from ANALYSIS DATA below.
+3. MANDATORY RICH EDIT:
+   - `video_segments`: include BOTH Main A-Roll (`"track": "a_roll"`) AND B-Roll overlays (`"track": "b_roll"`, 2.5-4.5s, `mute: true` unless genuine ASMR) covering key talking points.
+   - `text_segments`: include 5-12 crisp 2-5 word callouts (`hook_title`, `chapter_title`, `popup_callout` + `pop`, `spec_callout` + `cutlin`, `stat_metric` + `ding`, `pro_point` + `ding`, `con_warning` + `wrong_soft`, `price_highlight`, `lower_third`, `cta_badge`), always with `sync_keyword` + `end_keyword`.
+   - `sfx_events`: include 5-12 subtle SFX (`pop`, `ding`, `cutlin`, `swish`, `camera_shutter`, `ui_hint`, `wrong_soft`) synced to text/transitions.
+4. Keep full spoken sentences & action demos. Do NOT place visible transitions on A-Roll cuts hidden underneath B-Roll.
+5. `srt_from` / `srt_to` MUST be 1-based integer `#cue` IDs from A-ROLL SPEECH TIMELINE (NEVER milliseconds). Copy the EXACT `file_path` strings shown below.
 
-OUTPUT REQUIREMENT: Return ONLY a single valid JSON object (no commentary, no markdown prose) matching this EXACT schema:
+OUTPUT REQUIREMENT: Return ONLY a single valid JSON object (no commentary) matching this EXACT schema:
 {{
   "project_name": "{proj_name}",
-  "project_aspect_ratio": "9:16",
+  "project_aspect_ratio": "{aspect_ratio}",
   "theme_pack_id": "{resolved_pack}",
   "mode": "{mode}",
   "timeline": {{
     "video_segments": [
       {{
-        "file_path": "EXACT path from ANALYSIS DATA",
+        "file_path": "EXACT full path from FILE: below",
         "track": "a_roll",
         "srt_from": 1,
         "srt_to": 2,
@@ -901,7 +987,7 @@ OUTPUT REQUIREMENT: Return ONLY a single valid JSON object (no commentary, no ma
         "pre_lut_id": null
       }},
       {{
-        "file_path": "EXACT B-Roll path from ANALYSIS DATA",
+        "file_path": "EXACT full B-Roll path from FILE: below",
         "track": "b_roll",
         "srt_from": 1,
         "sync_keyword": "2-4 spoken words from cue",
@@ -949,8 +1035,8 @@ OUTPUT REQUIREMENT: Return ONLY a single valid JSON object (no commentary, no ma
   }}
 }}
 
-ANALYSIS DATA:
-{context_text[:120000]}
+LOCAL AI CONTEXT DATA:
+{compact_ctx}
 """
         return {"ok": True, "prompt": prompt}
 
