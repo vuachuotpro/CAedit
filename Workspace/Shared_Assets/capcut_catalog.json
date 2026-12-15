@@ -1161,6 +1161,68 @@
         "task_id": "",
         "adjust_params": []
       }
+    },
+    "Flashback Wave": {
+      "name": "Flashback Wave",
+      "alias": "film_blur",
+      "effect_id": "7690744524557110549",
+      "duration_ms": 650,
+      "is_vip": true,
+      "path": "C:/Users/ASUS/AppData/Local/CapCut/User Data/Cache/effect/7690744524557110549/a954f73aef643c1119dd949c1dd5981f",
+      "path_exists": true,
+      "pulled_from_capcut": true,
+      "material": {
+        "id": "7E907B54-9704-494A-BCCF-AC1ADC33A826",
+        "type": "transition",
+        "name": "Flashback Wave",
+        "effect_id": "7690744524557110549",
+        "resource_id": "7690744524557110549",
+        "third_resource_id": "7690744524557110549",
+        "source_platform": 1,
+        "platform": "all",
+        "path": "C:/Users/ASUS/AppData/Local/CapCut/User Data/Cache/effect/7690744524557110549/a954f73aef643c1119dd949c1dd5981f",
+        "duration": 650000,
+        "is_overlap": true,
+        "sub_type": 0,
+        "category_id": "27193",
+        "category_name": "Trending",
+        "request_id": "202612141437362B230A865AED4CE1B8",
+        "is_ai_transition": false,
+        "video_path": "",
+        "task_id": "",
+        "adjust_params": []
+      }
+    },
+    "Right Swipe": {
+      "name": "Right Swipe",
+      "alias": "fast_swipe",
+      "effect_id": "7693867320766237972",
+      "duration_ms": 650,
+      "is_vip": true,
+      "path": "C:/Users/ASUS/AppData/Local/CapCut/User Data/Cache/effect/7693867320766237972/1f7a9fed119221e55f09bba68e5454ff",
+      "path_exists": true,
+      "pulled_from_capcut": true,
+      "material": {
+        "id": "0A5041F2-4B42-4987-B7EF-F041178D7568",
+        "type": "transition",
+        "name": "Right Swipe",
+        "effect_id": "7693867320766237972",
+        "resource_id": "7693867320766237972",
+        "third_resource_id": "7693867320766237972",
+        "source_platform": 1,
+        "platform": "all",
+        "path": "C:/Users/ASUS/AppData/Local/CapCut/User Data/Cache/effect/7693867320766237972/1f7a9fed119221e55f09bba68e5454ff",
+        "duration": 650000,
+        "is_overlap": true,
+        "sub_type": 0,
+        "category_id": "6889",
+        "category_name": "Trending",
+        "request_id": "202612141437367BFA0964410C422BA7",
+        "is_ai_transition": false,
+        "video_path": "",
+        "task_id": "",
+        "adjust_params": []
+      }
     }
   },
   "sfx": {

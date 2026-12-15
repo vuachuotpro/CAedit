@@ -75,6 +75,277 @@ STYLE_FILE_MAP = {
 }
 
 
+def _win_clipboard_get() -> str:
+    """Read UTF-16 text from Windows clipboard natively (works reliably in WebView2 file:// context)."""
+    if IS_WIN:
+        try:
+            import ctypes
+            CF_UNICODETEXT = 13
+            user32 = ctypes.windll.user32
+            kernel32 = ctypes.windll.kernel32
+            user32.GetClipboardData.restype = ctypes.c_void_p
+            kernel32.GlobalLock.argtypes = [ctypes.c_void_p]
+            kernel32.GlobalLock.restype = ctypes.c_void_p
+            kernel32.GlobalUnlock.argtypes = [ctypes.c_void_p]
+            if user32.OpenClipboard(0):
+                try:
+                    handle = user32.GetClipboardData(CF_UNICODETEXT)
+                    if handle:
+                        ptr = kernel32.GlobalLock(handle)
+                        if ptr:
+                            try:
+                                return ctypes.wstring_at(ptr)
+                            finally:
+                                kernel32.GlobalUnlock(handle)
+                finally:
+                    user32.CloseClipboard()
+        except Exception:
+            pass
+    try:
+        out = subprocess.check_output(
+            ["powershell", "-NoProfile", "-Command", "Get-Clipboard -Raw"],
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=3,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+        return out or ""
+    except Exception:
+        return ""
+
+
+def _win_clipboard_set(text: str) -> bool:
+    """Write UTF-16 text to Windows clipboard natively (works reliably in WebView2 file:// context)."""
+    if IS_WIN:
+        try:
+            import ctypes
+            CF_UNICODETEXT = 13
+            GMEM_MOVEABLE = 0x0002
+            user32 = ctypes.windll.user32
+            kernel32 = ctypes.windll.kernel32
+            kernel32.GlobalAlloc.argtypes = [ctypes.c_uint, ctypes.c_size_t]
+            kernel32.GlobalAlloc.restype = ctypes.c_void_p
+            kernel32.GlobalLock.argtypes = [ctypes.c_void_p]
+            kernel32.GlobalLock.restype = ctypes.c_void_p
+            kernel32.GlobalUnlock.argtypes = [ctypes.c_void_p]
+            user32.SetClipboardData.argtypes = [ctypes.c_uint, ctypes.c_void_p]
+            data = (text + "\0").encode("utf-16-le")
+            h_mem = kernel32.GlobalAlloc(GMEM_MOVEABLE, len(data))
+            if h_mem:
+                ptr = kernel32.GlobalLock(h_mem)
+                if ptr:
+                    ctypes.memmove(ptr, data, len(data))
+                    kernel32.GlobalUnlock(h_mem)
+                    if user32.OpenClipboard(0):
+                        try:
+                            user32.EmptyClipboard()
+                            user32.SetClipboardData(CF_UNICODETEXT, h_mem)
+                            return True
+                        finally:
+                            user32.CloseClipboard()
+        except Exception:
+            pass
+    try:
+        p = subprocess.Popen(
+            ["clip"],
+            stdin=subprocess.PIPE,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+        p.communicate(input=text.encode("utf-16-le"), timeout=3)
+        return p.returncode == 0
+    except Exception:
+        return False
+
+
+def _build_compact_director_context(adata: Dict[str, Any]) -> str:
+    """Build compact 1:1 macOS-style Director Context (1-based #cue A-Roll SRT + Visual B-Roll Storyboard)."""
+    clips = adata.get("clips") or []
+    lines: List[str] = []
+
+    ph = adata.get("product_hints") or {}
+    pname = str(ph.get("extracted_product_name") or "").strip()
+    ocr_texts = [str(x).strip() for x in (ph.get("detected_on_screen_text") or []) if str(x).strip()]
+    if pname or ocr_texts:
+        hint_parts = []
+        if pname:
+            hint_parts.append(f"Folder/Topic: {pname}")
+        if ocr_texts:
+            hint_parts.append(f"On-screen text (verify against Contact Sheet): {', '.join(ocr_texts[:6])}")
+        lines.append("=== PROJECT HINTS ===")
+        lines.extend(hint_parts)
+        lines.append("")
+
+    aroll_lines: List[str] = []
+    cue_idx = 1
+    for c in clips:
+        roll = str(c.get("roll_type") or "")
+        ssegs = c.get("speech_segments") or []
+        if roll != "a_roll" and not (roll == "b_roll_with_voice" and ssegs):
+            continue
+        meta = c.get("metadata") or {}
+        fpath = str(c.get("file_path") or meta.get("path") or meta.get("filename") or "")
+        dur_s = float(meta.get("duration_ms") or 0) / 1000.0
+        aroll_lines.append(f"FILE: {fpath} ({dur_s:.1f}s)")
+        for s in ssegs:
+            if str(s.get("take_status") or "KEEP").upper() == "DROP_BAD_TAKE":
+                continue
+            s0 = int(s.get("start_ms") or 0)
+            s1 = int(s.get("end_ms") or 0)
+            txt = str(s.get("text") or "").strip()
+            if txt and s1 > s0:
+                emph = "* " if str(s.get("emphasis_level") or "").lower() == "high" else ""
+                aroll_lines.append(f"#{cue_idx} [{s0}..{s1}] {emph}{txt}")
+                cue_idx += 1
+        aroll_lines.append("")
+
+    if aroll_lines:
+        lines.append("=== A-ROLL SPEECH TIMELINE (1-based #cue IDs, `*` = vocal emphasis) ===")
+        lines.extend(aroll_lines)
+
+    broll_lines: List[str] = []
+    for c in clips:
+        roll = str(c.get("roll_type") or "")
+        if roll == "a_roll":
+            continue
+        meta = c.get("metadata") or {}
+        usable = c.get("usable_segment") or {}
+        fpath = str(c.get("file_path") or meta.get("path") or meta.get("filename") or "")
+        dur_ms = int(meta.get("duration_ms") or 0)
+        rec = str(usable.get("recommended_use") or "USABLE")
+        score = int(round(float(usable.get("visual_quality_score") or 80)))
+        bw = usable.get("best_window_ms") or {}
+        bw0 = float(bw.get("in_ms") or 0) / 1000.0
+        bw1 = float(bw.get("out_ms") or dur_ms) / 1000.0
+        broll_lines.append(f"FILE: {fpath} ({dur_ms/1000.0:.1f}s | {rec} q={score} | best {bw0:.1f}-{bw1:.1f}s)")
+        at = usable.get("action_timeline") or []
+        if at:
+            spans: List[List[Any]] = []
+            for idx, item in enumerate(at):
+                t0 = int(item.get("t_ms") or 0)
+                t1 = int(at[idx + 1].get("t_ms") or dur_ms) if idx + 1 < len(at) else dur_ms
+                desc = str(item.get("desc") or "").strip()
+                if not desc:
+                    continue
+                if spans and spans[-1][2] == desc:
+                    spans[-1][1] = max(spans[-1][1], t1)
+                else:
+                    spans.append([t0, max(t0 + 500, t1), desc])
+            for t0, t1, desc in spans:
+                broll_lines.append(f"  {t0/1000.0:.1f}-{t1/1000.0:.1f}s: {desc}")
+        elif usable.get("visual_description"):
+            broll_lines.append(f"  0.0-{dur_ms/1000.0:.1f}s: {usable['visual_description']}")
+        broll_lines.append("")
+
+    if broll_lines:
+        lines.append("=== VISUAL B-ROLL STORYBOARD ===")
+        lines.extend(broll_lines)
+
+    return "\n".join(lines).strip() or json.dumps(adata, ensure_ascii=False)[:60000]
+
+
+def _normalize_plan_dict(obj: Dict[str, Any], folder_path: Optional[Path] = None) -> Optional[Dict[str, Any]]:
+    """Normalize minor LLM schema variants into canonical CAedit timeline schema & resolve file_path."""
+    tl = obj.get("timeline")
+    if isinstance(tl, list):
+        tl = {"video_segments": tl, "audio_segments": [], "sfx_events": [], "text_segments": []}
+        obj["timeline"] = tl
+    if not isinstance(tl, dict):
+        return None
+    if not isinstance(tl.get("video_segments"), list):
+        merged: List[Dict[str, Any]] = []
+        for k, trk in (
+            ("a_roll_segments", "a_roll"),
+            ("a_roll", "a_roll"),
+            ("b_roll_segments", "b_roll"),
+            ("b_roll", "b_roll"),
+            ("clips", None),
+            ("segments", None),
+        ):
+            arr = tl.get(k)
+            if isinstance(arr, list):
+                for item in arr:
+                    if isinstance(item, dict):
+                        seg = dict(item)
+                        if trk and not seg.get("track"):
+                            seg["track"] = trk
+                        merged.append(seg)
+        if merged:
+            tl["video_segments"] = merged
+
+    # Build basename -> full path lookup from current footage folder so abbreviated LLM filenames always resolve
+    name_map: Dict[str, str] = {}
+    if folder_path and folder_path.is_dir():
+        try:
+            for f in folder_path.iterdir():
+                if f.is_file():
+                    name_map[f.name.lower()] = str(f)
+                    name_map[f.stem.lower()] = str(f)
+        except Exception:
+            pass
+
+    path_aliases = (
+        "file_path", "path", "file", "filename", "file_name",
+        "clip", "clip_name", "clip_path", "source", "source_file",
+        "source_path", "video", "video_path", "media", "media_path",
+    )
+    for seg in tl.get("video_segments") or []:
+        if not isinstance(seg, dict):
+            continue
+        fp = ""
+        for alias in path_aliases:
+            val = seg.get(alias)
+            if isinstance(val, str) and val.strip():
+                fp = val.strip()
+                break
+        if fp:
+            p_obj = Path(fp)
+            if not p_obj.is_file() and name_map:
+                base_l = p_obj.name.lower()
+                stem_l = p_obj.stem.lower()
+                if base_l in name_map:
+                    fp = name_map[base_l]
+                elif stem_l in name_map:
+                    fp = name_map[stem_l]
+            seg["file_path"] = fp
+
+    if not isinstance(tl.get("text_segments"), list):
+        for k in ("text_overlays", "texts"):
+            if isinstance(tl.get(k), list):
+                tl["text_segments"] = tl[k]
+                break
+    if not isinstance(tl.get("sfx_events"), list):
+        for k in ("sound_effects", "sfx"):
+            if isinstance(tl.get(k), list):
+                tl["sfx_events"] = tl[k]
+                break
+    return obj
+
+
+def _extract_json_object(raw: str, folder_path: Optional[Path] = None) -> Optional[Dict[str, Any]]:
+    """Extract valid CAedit Director JSON even when wrapped in markdown fences or surrounding prose."""
+    s = (raw or "").strip().lstrip("\ufeff")
+    if not s:
+        return None
+    m = re.search(r"```(?:json)?\s*(\{[\s\S]*\})\s*```", s, flags=re.IGNORECASE)
+    candidates = [m.group(1)] if m else []
+    first = s.find("{")
+    last = s.rfind("}")
+    if first != -1 and last > first:
+        candidates.append(s[first : last + 1])
+    candidates.append(s)
+    for cand in candidates:
+        try:
+            obj = json.loads(cand)
+            if isinstance(obj, dict) and "timeline" in obj:
+                norm = _normalize_plan_dict(obj, folder_path=folder_path)
+                if norm is not None:
+                    return norm
+        except Exception:
+            continue
+    return None
+
+
 def _show_win_error(title: str, message: str) -> None:
     if IS_WIN:
         try:
@@ -167,6 +438,7 @@ class CAeditBridge:
         self.missing_luts: List[str] = []
         self.show_missing_delog_popup: bool = False
         self.contact_sheets: List[str] = []
+        self.current_folder: Optional[Path] = None
         self._lock = threading.Lock()
         self._window: Any = None
         # Warm up psutil cpu_percent baseline
@@ -237,6 +509,23 @@ class CAeditBridge:
             return sys.executable
         return shutil.which("python") or shutil.which("python3") or "python"
 
+    @staticmethod
+    def _is_pe_arm64(exe_path: str) -> bool:
+        """Read Windows PE header machine type (0xAA64 = ARM64) so we know if python_env is native ARM64."""
+        try:
+            with open(exe_path, "rb") as f:
+                if f.read(2) != b"MZ":
+                    return False
+                f.seek(0x3C)
+                pe_off = int.from_bytes(f.read(4), "little")
+                f.seek(pe_off)
+                if f.read(4) != b"PE\x00\x00":
+                    return False
+                machine = int.from_bytes(f.read(2), "little")
+                return machine == 0xAA64
+        except Exception:
+            return False
+
     def _build_env(self, theme_pack_id: str = "auto") -> Dict[str, str]:
         env = os.environ.copy()
         env["PYTHONUTF8"] = "1"
@@ -253,9 +542,12 @@ class CAeditBridge:
         ffmpeg_dir = APP_ROOT / "bin"
         if ffmpeg_dir.is_dir():
             env["PATH"] = str(ffmpeg_dir) + os.pathsep + env.get("PATH", "")
-        # Safe CPU ISA for Snapdragon ARM64 running x64 emulation (avoids AVX2 crashes in ctranslate2/whisper)
+        # Safe CPU ISA ONLY when running x64 python_env under Snapdragon Prism emulation.
+        # Native ARM64 python_env (PE machine 0xAA64) uses full ARM64 NEON speed!
         if IS_WIN and is_arm64_host():
-            env.setdefault("CT2_FORCE_CPU_ISA", "GENERIC")
+            py_exe = self._python_exe()
+            if not self._is_pe_arm64(py_exe):
+                env.setdefault("CT2_FORCE_CPU_ISA", "GENERIC")
             env.setdefault("CAEDIT_WHISPER_COMPUTE", "int8")
         return env
 
@@ -332,7 +624,10 @@ class CAeditBridge:
         if not root.is_dir():
             return out
         try:
-            dirs = [d for d in root.iterdir() if d.is_dir() and (d / "draft_info.json").is_file()]
+            dirs = [
+                d for d in root.iterdir()
+                if d.is_dir() and ((d / "draft_content.json").is_file() or (d / "draft_info.json").is_file())
+            ]
             dirs.sort(key=lambda p: p.stat().st_mtime, reverse=True)
             for d in dirs[:25]:
                 st = d.stat()
@@ -434,6 +729,7 @@ class CAeditBridge:
         analysis_file = cache_dir / f"analysis_{mode}.json"
         sheets = sorted(str(s) for s in cache_dir.glob("director_contact_sheet*.jpg")) if cache_dir.is_dir() else []
         self.contact_sheets = sheets
+        self.current_folder = p
         self._sync_log_status_from_file(analysis_file)
         return {
             "ok": True,
@@ -447,21 +743,31 @@ class CAeditBridge:
             "show_missing_delog_popup": self.show_missing_delog_popup,
         }
 
+    def read_clipboard(self) -> Dict[str, Any]:
+        txt = _win_clipboard_get()
+        return {"ok": bool(txt), "text": txt}
+
+    def write_clipboard(self, text: str) -> Dict[str, Any]:
+        ok = _win_clipboard_set(str(text or ""))
+        return {"ok": ok}
+
     def reveal_contact_sheets(self) -> Dict[str, Any]:
         if not self.contact_sheets:
             return {"ok": False, "error": "Chưa có ảnh Contact Sheet."}
-        first = Path(self.contact_sheets[0])
+        first = Path(self.contact_sheets[0]).resolve()
         if not first.exists():
             return {"ok": False, "error": "Không tìm thấy ảnh Contact Sheet."}
         try:
             if IS_WIN:
-                subprocess.Popen(["explorer", f"/select,{first}"])
+                norm_path = os.path.normpath(str(first))
+                # Windows explorer requires /select, unquoted and ONLY the path quoted!
+                subprocess.Popen(f'explorer /select,"{norm_path}"')
             elif sys.platform == "darwin":
                 subprocess.Popen(["open", "-R", str(first)])
             else:
                 subprocess.Popen(["xdg-open", str(first.parent)])
-            return {"ok": True}
-        except Exception as exc:
+            return {"ok": True, "path": str(first)}
+        except Exception:
             return self.open_path(str(first.parent))
 
     def open_path(self, target: str) -> Dict[str, Any]:
@@ -519,9 +825,11 @@ class CAeditBridge:
         def _worker() -> None:
             try:
                 creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if IS_WIN else 0
+                export_env = self._build_env(theme_pack_id)
+                export_env["CAEDIT_LIVE_FROM_GUI"] = "1"
                 proc = subprocess.Popen(
                     cmd,
-                    env=self._build_env(theme_pack_id),
+                    env=export_env,
                     stdout=subprocess.PIPE,
                     stderr=subprocess.STDOUT,
                     text=True,
@@ -649,31 +957,148 @@ Hãy đóng vai **Đạo diễn & Tổng biên tập dựng phim chuyên nghiệ
 """
             return {"ok": True, "prompt": prompt}
 
-        context_text = analysis_path.read_text(encoding="utf-8") if analysis_path.is_file() else "{}"
-        prompt = (
-            f"SYSTEM ROLE: CAedit v2.1 — CapCut AutoEdit Director AI (Pure CapCut Native Effects)\n"
-            f"MODE: {MODE_LABELS.get(mode, mode)} ({mode}) | THEME_PACK: {theme_pack_id}\n"
-            f"BRIEF: {brief_text}\n"
-            f"RULES: Chỉ dùng hiệu ứng CapCut thuần (KHÔNG HyperFrames), CHỈ dùng font iCiel Panton & Oswald (hạn chế đóng khung), "
-            f"phối đa dạng text roles (popup_callout + pop, pro_point + ding, con_warning + wrong dịu tai, spec_callout + cutlin), "
-            f"giữ trọn câu nói & cảnh demo, luôn đóng text bằng end_keyword.\n"
-            f"Return ONLY valid JSON matching CAedit schema (`project_name`, `project_aspect_ratio`, `theme_pack_id`, `timeline`).\n\n"
-            f"ANALYSIS DATA:\n{context_text[:120000]}"
-        )
+        mode_to_pack = {
+            "review": "review",
+            "vlog": "vlog",
+            "recap": "recap",
+            "food_silent": "am_thuc",
+        }
+        resolved_pack = mode_to_pack.get(mode, "review") if theme_pack_id == "auto" else theme_pack_id
+        aspect_ratio = "9:16"
+        canvas_w, canvas_h = 1080, 1920
+        est_aroll_sec = 60.0
+        compact_ctx = "(Chưa có dữ liệu phân tích - hãy chạy Phân tích Footage trước)"
+        if analysis_path.is_file():
+            try:
+                adata = json.loads(analysis_path.read_text(encoding="utf-8"))
+                ar = str(adata.get("project_aspect_ratio") or adata.get("aspect_ratio") or "").strip()
+                if ar in ("9:16", "16:9", "1:1", "4:5"):
+                    aspect_ratio = ar
+                cv = adata.get("project_canvas") or {}
+                if isinstance(cv, dict) and cv.get("width") and cv.get("height"):
+                    canvas_w, canvas_h = int(cv["width"]), int(cv["height"])
+                elif aspect_ratio == "16:9":
+                    canvas_w, canvas_h = 1920, 1080
+                aroll_dur_ms = sum(
+                    int((c.get("metadata") or {}).get("duration_ms") or 0)
+                    for c in (adata.get("clips") or [])
+                    if str(c.get("roll_type") or "") == "a_roll"
+                )
+                if aroll_dur_ms > 0:
+                    est_aroll_sec = max(15.0, aroll_dur_ms / 1000.0)
+                compact_ctx = _build_compact_director_context(adata)
+            except Exception:
+                compact_ctx = analysis_path.read_text(encoding="utf-8")[:60000]
+
+        est_min = max(0.5, est_aroll_sec / 60.0)
+        min_texts = max(5, min(14, int(round(est_min * 4.5))))
+        max_texts = max(min_texts + 4, min(22, int(round(est_min * 7.5))))
+
+        prompt = f"""SYSTEM ROLE: CAedit v2.1 - CapCut AutoEdit Director AI (Pure CapCut Native Effects)
+MODE: {MODE_LABELS.get(mode, mode)} ({mode}) | THEME_PACK: {resolved_pack} | CANVAS: {canvas_w}x{canvas_h} ({aspect_ratio})
+BRIEF: {brief_text}
+
+VISUAL CONTACT SHEET & CAPCUT COORDINATES (CRITICAL FOR TEXT PLACEMENT):
+- CapCut normalized coordinates: Y `+0.72` = top safe, `0.0` = center, `-0.72` = bottom safe; X `-0.65` = left third, `0.0` = center, `+0.65` = right third.
+- Inspect the attached `director_contact_sheet*.jpg` (with cyan Y-Ruler `+0.6 / 0.0 / -0.6`) and place EVERY `text_segment` in clean negative space for that specific shot — NEVER cover the Host's face, eyes, hands, or product!
+
+RULES (MANDATORY):
+1. Pure CapCut native effects ONLY (NO HyperFrames / motion_overlays).
+2. Fonts ONLY: `iCiel Panton` (`Black`, `Black Italic`, `Light`) and `Oswald` (`Oswald-Bold`, `Oswald-SemiBold`). Avoid boxed/pill backgrounds (`bg_pill: false`) for clean Vietnamese display.
+3. CLEAN ROUGH CUT: Cut out genuine false starts, aborted intro takes, countdowns (`1 2 3`, `lại`, `quên lại`), stutters, and dead pauses; keep full spoken sentences & action demos through the closing outro. Use `start_phrase` / `end_phrase` (2-4 exact words) when trimming inside a long cue.
+4. MANDATORY RICH EDIT:
+   - `video_segments`: include BOTH Main A-Roll (`"track": "a_roll"`) AND B-Roll overlays (`"track": "b_roll"`, 2.5-4.5s, `mute: true` unless genuine ASMR) covering key talking points. Do NOT place visible transitions on A-Roll cuts hidden underneath B-Roll.
+   - `text_segments`: include {min_texts}-{max_texts} crisp 2-5 word callouts evenly across the video (`hook_title`, `chapter_title`, `popup_callout` + `pop`, `spec_callout` + `cutlin`, `stat_metric` + `ding`, `pro_point` + `ding`, `con_warning` + `wrong_soft`, `compare_label`, `quote_highlight`, `price_highlight`, `lower_third` silent, `emphasis_caption`, `cta_badge`), ALWAYS with `sync_keyword` + `end_keyword` and shot-matched `(x_pos, y_pos)`.
+   - `sfx_events`: include {min_texts}-{max_texts} subtle SFX (`pop`, `ding`, `cutlin`, `swish`, `camera_shutter`, `ui_hint`, `wrong_soft`) synced to text/transitions.
+5. `srt_from` / `srt_to` MUST be 1-based integer `#cue` IDs from A-ROLL SPEECH TIMELINE (NEVER milliseconds). Copy the EXACT `file_path` strings shown below.
+
+OUTPUT REQUIREMENT: Return ONLY a single valid JSON object (no commentary) matching this EXACT schema:
+{{
+  "project_name": "{proj_name}",
+  "project_aspect_ratio": "{aspect_ratio}",
+  "theme_pack_id": "{resolved_pack}",
+  "mode": "{mode}",
+  "timeline": {{
+    "video_segments": [
+      {{
+        "file_path": "EXACT full path from FILE: below",
+        "track": "a_roll",
+        "srt_from": 1,
+        "srt_to": 2,
+        "start_phrase": null,
+        "end_phrase": null,
+        "in_ms": 0,
+        "out_ms": 5000,
+        "timeline_start_ms": 0,
+        "speed": 1.0,
+        "scale": 1.0,
+        "motion_feel": null,
+        "mute": false,
+        "is_asmr": false,
+        "volume": 1.0,
+        "transition": "mix | film_blur | pull_in | zoom_switch | fast_swipe | glide_fade | black_fade | null",
+        "pre_lut_id": null
+      }},
+      {{
+        "file_path": "EXACT full B-Roll path from FILE: below",
+        "track": "b_roll",
+        "srt_from": 1,
+        "sync_keyword": "2-4 spoken words from cue",
+        "in_ms": 1000,
+        "out_ms": 4200,
+        "timeline_start_ms": 1500,
+        "speed": 1.0,
+        "scale": 1.0,
+        "motion_feel": "slow_push_in",
+        "mute": true,
+        "is_asmr": false,
+        "volume": 0.0,
+        "transition": null,
+        "pre_lut_id": null
+      }}
+    ],
+    "audio_segments": [],
+    "sfx_events": [
+      {{
+        "sfx_type": "pop | ding | cutlin | swish | camera_shutter | ui_hint | wrong_soft",
+        "srt_from": 1,
+        "sync_keyword": "2-4 spoken words",
+        "start_ms": 1500,
+        "volume": 0.65
+      }}
+    ],
+    "text_segments": [
+      {{
+        "text": "2-5 WORD CALLOUT",
+        "archetype": "hook_title | chapter_title | popup_callout | spec_callout | stat_metric | pro_point | con_warning | compare_label | quote_highlight | price_highlight | lower_third | emphasis_caption | cta_badge",
+        "srt_from": 1,
+        "srt_to": 1,
+        "sync_keyword": "2-4 start words",
+        "end_keyword": "2-4 end words",
+        "anim_in": "zoom_pop | bounce_in | slam_in | slide_up | wipe_lr | fade_smooth",
+        "start_ms": 1500,
+        "duration_ms": 2500,
+        "x_pos": 0.0,
+        "y_pos": 0.56,
+        "font_size": 15.0,
+        "sfx_type": "pop",
+        "animate": true
+      }}
+    ]
+  }}
+}}
+
+LOCAL AI CONTEXT DATA:
+{compact_ctx}
+"""
         return {"ok": True, "prompt": prompt}
 
     def export_capcut(self, raw_json: str, theme_pack_id: str) -> Dict[str, Any]:
         if self.is_running:
             return {"ok": False, "error": "Đang có tiến trình chạy."}
-        raw = raw_json.strip()
-        m = re.search(r"```(?:json)?\s*(\{[\s\S]*\})\s*```", raw, flags=re.IGNORECASE)
-        candidate = m.group(1) if m else raw
-        try:
-            obj = json.loads(candidate)
-            if "timeline" not in obj:
-                return {"ok": False, "error": "JSON thiếu trường 'timeline'."}
-        except Exception as exc:
-            return {"ok": False, "error": f"JSON chưa hợp lệ: {exc}"}
+        obj = _extract_json_object(raw_json, folder_path=self.current_folder)
+        if obj is None:
+            return {"ok": False, "error": "JSON chưa hợp lệ hoặc thiếu trường 'timeline'."}
 
         tmp_plan = Path(tempfile.gettempdir()) / f"caedit_win_plan_{os.getpid()}.json"
         tmp_plan.write_text(json.dumps(obj, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -698,9 +1123,11 @@ Hãy đóng vai **Đạo diễn & Tổng biên tập dựng phim chuyên nghiệ
         def _worker() -> None:
             try:
                 creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if IS_WIN else 0
+                export_env = self._build_env(theme_pack_id)
+                export_env["CAEDIT_LIVE_FROM_GUI"] = "1"
                 proc = subprocess.Popen(
                     cmd,
-                    env=self._build_env(theme_pack_id),
+                    env=export_env,
                     stdout=subprocess.PIPE,
                     stderr=subprocess.STDOUT,
                     text=True,
@@ -736,7 +1163,7 @@ def main() -> None:
         if not ui_html.is_file() and hasattr(sys, "_MEIPASS"):
             ui_html = Path(sys._MEIPASS) / "Windows" / "ui" / "index.html"  # type: ignore[attr-defined]
         if not ui_html.is_file():
-            _show_win_error("CAedit — Thiếu giao diện", f"Không tìm thấy file giao diện tại:\n{ui_html}")
+            _show_win_error("CAedit - Thiếu giao diện", f"Không tìm thấy file giao diện tại:\n{ui_html}")
             return
         try:
             import webview  # type: ignore
@@ -756,17 +1183,17 @@ def main() -> None:
                 pass
             webview.start(debug=False)
         except Exception as wv_exc:
-            # Never crash silently — log and open browser fallback with clear notice
+            # Never crash silently - log full traceback and report exact error
             crash_log = get_caedit_data_root() / "Cache" / "win_webview_fallback.log"
             crash_log.parent.mkdir(parents=True, exist_ok=True)
             crash_log.write_text(f"{wv_exc}\n{traceback.format_exc()}", encoding="utf-8")
             _show_win_error(
-                "CAedit — Cần Microsoft Edge WebView2",
-                f"Không thể khởi chạy cửa sổ ứng dụng (thiếu WebView2 Runtime).\n"
+                "CAedit - Lỗi khởi chạy giao diện",
+                f"Không thể khởi chạy cửa sổ giao diện ứng dụng.\n"
                 f"Chi tiết: {wv_exc}\n\n"
-                f"Vui lòng cài lại bằng CAedit-Setup.exe hoặc cài Microsoft Edge WebView2 Runtime.",
+                f"Log chi tiết: {crash_log}\n"
+                f"Vui lòng cài lại bằng CAedit Setup hoặc cài Microsoft Edge WebView2 Runtime.",
             )
-            webbrowser.open("https://developer.microsoft.com/en-us/microsoft-edge/webview2/")
     except Exception as exc:
         try:
             crash_log = Path.home() / "Documents" / "CAedit_Data" / "Cache" / "win_crash.log"
@@ -774,7 +1201,7 @@ def main() -> None:
             crash_log.write_text(f"{exc}\n{traceback.format_exc()}", encoding="utf-8")
         except Exception:
             pass
-        _show_win_error("CAedit — Lỗi khởi động", f"Ứng dụng gặp lỗi khi khởi động:\n{exc}\n\nLog chi tiết lưu tại Documents\\CAedit_Data\\Cache\\win_crash.log")
+        _show_win_error("CAedit - Lỗi khởi động", f"Ứng dụng gặp lỗi khi khởi động:\n{exc}\n\nLog chi tiết lưu tại Documents\\CAedit_Data\\Cache\\win_crash.log")
 
 
 if __name__ == "__main__":

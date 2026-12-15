@@ -83,28 +83,17 @@ for sz in 16 32 128 256 512; do
 done
 iconutil -c icns "$ICON_TMP_DIR/AppIcon.iconset" -o "$RES_DIR/AppIcon.icns"
 
-echo "[3/6] Bundling Engine/, Workspace/ (Templates, HyperFrames Library, Style Profiles, LUTs) & Skills..."
+echo "[3/6] Bundling Engine/, Workspace/ (Templates, Style Profiles, Shared Assets) & Skills..."
 rsync -a --exclude='__pycache__' --exclude='*.pyc' --exclude='.DS_Store' "$ROOT_DIR/Engine" "$RES_DIR/"
 mkdir -p "$RES_DIR/Workspace/Shared_Assets" "$RES_DIR/Skills"
 rsync -a --exclude='.DS_Store' "$ROOT_DIR/Workspace/CapCut_Templates" "$RES_DIR/Workspace/"
 rsync -a --exclude='.DS_Store' --exclude='.snapshots' "$ROOT_DIR/Workspace/Style_Profiles" "$RES_DIR/Workspace/"
-if [ -d "$ROOT_DIR/Workspace/HyperFrames_Library" ]; then
-  rsync -a --exclude='.DS_Store' "$ROOT_DIR/Workspace/HyperFrames_Library" "$RES_DIR/Workspace/"
-fi
 if [ -d "$ROOT_DIR/.agents/skills/caedit-director" ]; then
   rsync -a --exclude='.DS_Store' "$ROOT_DIR/.agents/skills/caedit-director" "$RES_DIR/Skills/"
 fi
-if [ -d "$ROOT_DIR/Workspace/Tools/hyperframes" ]; then
-  mkdir -p "$RES_DIR/Workspace/Tools/hyperframes"
-  [ -f "$ROOT_DIR/Workspace/Tools/hyperframes/package.json" ] && cp "$ROOT_DIR/Workspace/Tools/hyperframes/package.json" "$RES_DIR/Workspace/Tools/hyperframes/"
-  [ -f "$ROOT_DIR/Workspace/Tools/hyperframes/package-lock.json" ] && cp "$ROOT_DIR/Workspace/Tools/hyperframes/package-lock.json" "$RES_DIR/Workspace/Tools/hyperframes/"
-fi
-if [ -f "$ROOT_DIR/Workspace/Tools/hyperframes/node_modules/gsap/dist/gsap.min.js" ]; then
-  mkdir -p "$RES_DIR/Workspace/Tools/hyperframes/node_modules/gsap/dist"
-  cp "$ROOT_DIR/Workspace/Tools/hyperframes/node_modules/gsap/dist/gsap.min.js" "$RES_DIR/Workspace/Tools/hyperframes/node_modules/gsap/dist/"
-fi
 [ -d "$ROOT_DIR/Workspace/Shared_Assets/LUTS" ] && rsync -a --exclude='.DS_Store' "$ROOT_DIR/Workspace/Shared_Assets/LUTS" "$RES_DIR/Workspace/Shared_Assets/"
 [ -d "$ROOT_DIR/Workspace/Shared_Assets/BGM" ] && rsync -a --exclude='.DS_Store' "$ROOT_DIR/Workspace/Shared_Assets/BGM" "$RES_DIR/Workspace/Shared_Assets/"
+[ -d "$ROOT_DIR/Workspace/Shared_Assets/Fonts" ] && rsync -a --exclude='.DS_Store' "$ROOT_DIR/Workspace/Shared_Assets/Fonts" "$RES_DIR/Workspace/Shared_Assets/"
 cp "$ROOT_DIR/Workspace/Shared_Assets/capcut_catalog.json" "$RES_DIR/Workspace/Shared_Assets/"
 cp "$ROOT_DIR/Workspace/Shared_Assets/capcut_sfx_library.json" "$RES_DIR/Workspace/Shared_Assets/"
 

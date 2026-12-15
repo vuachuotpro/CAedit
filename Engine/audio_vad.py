@@ -143,6 +143,9 @@ def classify_good_and_bad_takes(segments: List[SpeechSegment]) -> List[SpeechSeg
         "video review tiếng việt",
         "giữ chuẩn chính tả",
         "tiếng việt và tên sản",
+        "ghiền mì gõ",
+        "hãy subscribe cho kênh",
+        "đăng ký kênh để không bỏ lỡ",
     )
     for seg in segments:
         norm = _normalize_text(seg.text)
@@ -295,19 +298,30 @@ def _split_words_on_pauses(
 
         should_split = False
         if idx > 0 and cur_words:
-            # Always split on real dead air (>= 850ms) even after 1 short false-start word (prevents trapping 2–4s silence inside a cue!)
-            if gap_ms >= 850:
+            prev_word_raw = cur_words[-1]
+            prev_ends_sentence = prev_word_raw.endswith((".", "!", "?"))
+            prev_seg_end = bool(words[idx - 1].get("seg_end"))
+            prev_w_dur_ms = (int(cur_wmeta[-1][1]) - int(cur_wmeta[-1][0])) if cur_wmeta else 0
+            cur_dur_ms = cur_end - cur_start
+            # Always split on real dead air (>= 850ms) or Whisper stretched-pause word (> 1500ms)
+            if gap_ms >= 850 or prev_w_dur_ms >= 1500:
                 should_split = True
             elif ends_director_cue and gap_ms >= 180:
                 should_split = True
-            elif (cur_end - cur_start) >= 350 and not is_mid_bigram:
+            elif (prev_ends_sentence or prev_seg_end) and len(cur_words) >= 4 and not ends_dangling:
+                should_split = True
+            elif cur_dur_ms >= 350 and not is_mid_bigram:
                 if gap_ms >= 520 and len(cur_words) >= 2 and not ends_dangling:
                     should_split = True
                 elif gap_ms >= max_pause_ms and len(cur_words) >= 4 and not ends_dangling:
                     should_split = True
-                elif is_clause_opener and len(cur_words) >= 10 and gap_ms >= 220 and not ends_dangling:
+                elif is_clause_opener and len(cur_words) >= 10 and gap_ms >= 180 and not ends_dangling:
                     should_split = True
-                elif len(cur_words) >= 26 and gap_ms >= 240 and not ends_dangling:
+                elif (len(cur_words) >= 20 or cur_dur_ms >= 7500) and gap_ms >= 100 and not ends_dangling:
+                    should_split = True
+                elif (len(cur_words) >= 32 or cur_dur_ms >= 11500) and not ends_dangling:
+                    should_split = True
+                elif len(cur_words) >= 40 or cur_dur_ms >= 14000:
                     should_split = True
 
         if should_split:
@@ -539,29 +553,62 @@ def transcribe_in_memory_mlx(
                 global _asr_model_cache
                 if _asr_model_cache is None:
                     import os as _os
+                    import ctranslate2 as _ct2  # type: ignore
                     w_threads = max(4, (_os.cpu_count() or 8) - 2)
+                    # Auto-select supported compute_type (Windows Native ARM64 ctranslate2 only supports float32/default, not int8!)
+                    _use_cuda = False
                     try:
-                        print(f"[Whisper] Loading faster-whisper large-v3-turbo (local cache - offline, cpu_threads={w_threads})...", flush=True)
-                        _asr_model_cache = WhisperModel(
-                            "large-v3-turbo",
-                            device="auto",
-                            compute_type="int8",
-                            cpu_threads=w_threads,
-                            download_root=str(w_dir),
-                            local_files_only=True,
-                        )
+                        _use_cuda = int(_ct2.get_cuda_device_count()) > 0
+                    except Exception:
+                        _use_cuda = False
+                    _dev = "cuda" if _use_cuda else "cpu"
+                    try:
+                        _supported_ct = set(_ct2.get_supported_compute_types(_dev))
+                    except Exception:
+                        _supported_ct = {"float32"}
+                    _preferred = ["int8_float16", "float16", "int8", "float32"] if _use_cuda else ["int8", "float32"]
+                    _compute_type = next((ct for ct in _preferred if ct in _supported_ct), "default")
+
+                    def _init_whisper(local_only: bool) -> Any:
+                        # Try CUDA first if present, then seamlessly fall back to CPU if cublas/cudnn is missing on Windows x64
+                        dev_order = [("cuda", ["int8_float16", "float16", "int8", "float32"]), ("cpu", ["int8", "float32"])] if _use_cuda else [("cpu", ["int8", "float32"])]
+                        last_err: Optional[Exception] = None
+                        for dev_name, prefs in dev_order:
+                            try:
+                                sup = set(_ct2.get_supported_compute_types(dev_name))
+                            except Exception:
+                                sup = {"float32"}
+                            cands = [c for c in prefs if c in sup] or ["default", "float32"]
+                            for ct in cands:
+                                try:
+                                    return WhisperModel(
+                                        "large-v3-turbo",
+                                        device=dev_name,
+                                        compute_type=ct,
+                                        cpu_threads=w_threads,
+                                        download_root=str(w_dir),
+                                        local_files_only=local_only,
+                                    )
+                                except Exception as e:
+                                    msg = str(e).lower()
+                                    if "compute type" in msg or (dev_name == "cuda" and ("cublas" in msg or "cudnn" in msg or "cuda" in msg)):
+                                        last_err = e
+                                        continue
+                                    raise
+                        if last_err is not None:
+                            raise last_err
+                        raise RuntimeError("Failed to initialize WhisperModel")
+
+                    try:
+                        print(f"[Whisper] Loading faster-whisper large-v3-turbo (local cache - offline, device={_dev}, compute={_compute_type}, cpu_threads={w_threads})...", flush=True)
+                        _asr_model_cache = _init_whisper(local_only=True)
                     except Exception:
                         print("[PHASE] 1/2 Đang tải model Whisper lần đầu (~1.6 GB)...", flush=True)
-                        print(f"[Whisper] Downloading faster-whisper large-v3-turbo (first-time setup, cpu_threads={w_threads})...", flush=True)
-                        _asr_model_cache = WhisperModel(
-                            "large-v3-turbo",
-                            device="auto",
-                            compute_type="int8",
-                            cpu_threads=w_threads,
-                            download_root=str(w_dir),
-                            local_files_only=False,
-                        )
+                        print(f"[Whisper] Downloading faster-whisper large-v3-turbo (first-time setup, device={_dev}, compute={_compute_type}, cpu_threads={w_threads})...", flush=True)
+                        _asr_model_cache = _init_whisper(local_only=False)
                         print("[PHASE] 1/2 Quét & đánh giá chất lượng cảnh", flush=True)
+                # Keep initial_prompt strictly to clean folder/topic keywords (never conversational boilerplate
+                # like "Xin chào mọi người..." which triggers Whisper's Vietnamese YouTube subscribe hallucination loop!)
                 print(f"[Whisper] Transcribing {filename} (lang={whisper_lang or 'auto'}) with word-level timestamps...", flush=True)
                 w_segs, _ = _asr_model_cache.transcribe(  # type: ignore[attr-defined]
                     pcm,
@@ -569,17 +616,22 @@ def transcribe_in_memory_mlx(
                     initial_prompt=clean_hint or sys_prompt or None,
                     word_timestamps=True,
                     vad_filter=True,
+                    vad_parameters={"min_silence_duration_ms": 300},
+                    condition_on_previous_text=False,
+                    hallucination_silence_threshold=1.5,
                 )
                 for seg in w_segs:
                     seg_words = list(getattr(seg, "words", None) or [])
                     if seg_words:
-                        for w in seg_words:
+                        last_wi = len(seg_words) - 1
+                        for wi, w in enumerate(seg_words):
                             wt = str(getattr(w, "word", "") or "").strip()
                             if wt:
                                 words.append({
                                     "word": wt,
                                     "start": float(getattr(w, "start", 0.0)),
                                     "end": float(getattr(w, "end", 0.0)),
+                                    "seg_end": (wi == last_wi),
                                 })
                     else:
                         st_txt = str(getattr(seg, "text", "") or "").strip()

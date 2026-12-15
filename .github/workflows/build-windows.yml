@@ -1,4 +1,4 @@
-name: Build CAedit v2.1 for Windows (1-Click Setup)
+name: Build CAedit v2.1 for Windows (x64 & Native ARM64)
 
 on:
   push:
@@ -10,13 +10,13 @@ permissions:
   contents: write
 
 jobs:
-  build-windows:
+  build-windows-x64:
     runs-on: windows-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Python 3.11
+      - name: Setup Python 3.11 (x64)
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
@@ -32,23 +32,86 @@ jobs:
           }
           echo "version=$v" >> $env:GITHUB_OUTPUT
 
-      - name: Build 1-Click Windows Installer (CAedit-Setup.exe)
+      - name: Build & QC 1-Click Windows Installer (x64)
         shell: pwsh
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          .\scripts\build_windows.ps1 -Version "${{ steps.ver.outputs.version }}"
+          .\scripts\build_windows.ps1 -Version "${{ steps.ver.outputs.version }}" -Arch "x64"
 
-      - name: Upload Windows Setup Artifact
+      - name: Upload x64 GUI Shell Artifact (for Hybrid Native ARM64)
+        uses: actions/upload-artifact@v4
+        with:
+          name: CAedit-gui-x64
+          path: |
+            dist/CAedit-Windows-x64/CAedit.exe
+            dist/CAedit-Windows-x64/_internal
+          retention-days: 1
+
+      - name: Upload Windows Setup Artifact (x64)
         uses: actions/upload-artifact@v4
         with:
           name: CAedit-v${{ steps.ver.outputs.version }}-Windows-Setup
-          path: dist/CAedit-v${{ steps.ver.outputs.version }}-Windows-Setup.exe
+          path: dist/CAedit-v${{ steps.ver.outputs.version }}-Windows-Setup.zip
 
-      - name: Attach to GitHub Release (on tag push)
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: Attach x64 Installer to GitHub Release (main & v* tags)
+        if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: dist/CAedit-v${{ steps.ver.outputs.version }}-Windows-Setup.exe
+          tag_name: v${{ steps.ver.outputs.version }}
+          name: "CAedit v${{ steps.ver.outputs.version }}: AI Auto-Editor for CapCut Desktop"
+          files: dist/CAedit-v${{ steps.ver.outputs.version }}-Windows-Setup.zip
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  build-windows-arm64:
+    needs: [build-windows-x64]
+    runs-on: windows-11-arm
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.12 (ARM64)
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Determine Release Version
+        id: ver
+        shell: pwsh
+        run: |
+          if ("${{ github.ref }}" -like "refs/tags/v*") {
+            $v = "${{ github.ref_name }}".TrimStart("v")
+          } else {
+            $v = "2.1.1"
+          }
+          echo "version=$v" >> $env:GITHUB_OUTPUT
+
+      - name: Download Verified x64 GUI Shell
+        uses: actions/download-artifact@v4
+        with:
+          name: CAedit-gui-x64
+          path: dist/_gui_x64
+
+      - name: Build & QC Hybrid Native ARM64 Installer (x64 GUI + Native ARM64 AI Engine)
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          .\scripts\build_windows.ps1 -Version "${{ steps.ver.outputs.version }}" -Arch "arm64" -PrebuiltGuiDir "dist\_gui_x64"
+
+      - name: Upload Windows Setup Artifact (arm64)
+        uses: actions/upload-artifact@v4
+        with:
+          name: CAedit-v${{ steps.ver.outputs.version }}-Windows-arm64-Setup
+          path: dist/CAedit-v${{ steps.ver.outputs.version }}-Windows-arm64-Setup.zip
+
+      - name: Attach ARM64 Installer to GitHub Release (main & v* tags)
+        if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.ver.outputs.version }}
+          name: "CAedit v${{ steps.ver.outputs.version }}: AI Auto-Editor for CapCut Desktop"
+          files: dist/CAedit-v${{ steps.ver.outputs.version }}-Windows-arm64-Setup.zip
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -8,7 +8,7 @@ description: Đạo diễn & Tổng biên tập dựng video CapCut Pro bằng C
 > **Lưu ý:** HyperFrames đang tạm gỡ để tối ưu và sẽ phát hành lại ở bản sau. Chỉ sử dụng **100% hiệu ứng Text, Transition, LUT DeLog và SFX gốc của CapCut**.
 
 ## 1. Quy trình chuẩn 4 bước
-1. **Khảo sát kho tài nguyên**: chạy `python3 Engine/agent_toolkit.py inspect-catalog` để nắm danh sách 4 Bộ Chủ Đề (`review`, `vlog`, `recap`, `am_thuc`), font tiếng Việt chuẩn, transitions và SFX.
+1. **Khảo sát kho tài nguyên**: chạy `<python> Engine/agent_toolkit.py inspect-catalog` (dùng đúng đường dẫn Python được truyền trong lệnh prompt trên Windows/macOS) để nắm danh sách 4 Bộ Chủ Đề (`review`, `vlog`, `recap`, `am_thuc`), font tiếng Việt chuẩn, transitions và SFX.
 2. **Đọc phân tích & soi khung hình**: đọc `Analysis_Cache/analysis_<mode>.json` + xem ảnh Contact Sheet. Dùng `extract-frame --sec ... --grid` cho các góc quan trọng cần đặt chữ gọn sạch.
 3. **Lập kịch bản `director_plan_<mode>.json`**:
    - Chọn `theme_pack_id`: `review`, `vlog`, `recap`, hoặc `am_thuc`.

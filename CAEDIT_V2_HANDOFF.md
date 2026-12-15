@@ -1,20 +1,20 @@
-# CAedit v2.1.0: Tóm tắt bàn giao & Quy ước dự án (Context Handoff)
+# CAedit v2.1.1: Tóm tắt bàn giao & Quy ước dự án (Context Handoff)
 
 ## 1. Cấu trúc thư mục & GitHub
 - **Source code:** `/Users/macbookpro-dc9x/Documents/Ung dung MacOS/CAedit/` *(tuyệt đối không đụng thư mục anh em `MiniScreenCableTime/`)*
 - **Dữ liệu dùng chung (Mac & Win):** `~/Documents/CAedit_Data/` (`Models.nosync/`, `Theme_Packs/`, `Style_Profiles/`, `Skills/`, `CapCut_Templates/`, `Shared_Assets/LUTS/`, `Shared_Assets/Fonts/`, `Cache/`)
-- **GitHub:** `https://github.com/vuachuotpro/CAedit` (nhánh `main`, đã đồng bộ tới commit `a788fa7`, MIT License)
-- **GitHub Releases (`v2.1.0` đã publish):**
-  - **Tên chuẩn bản Release:** `CAedit v2.1.0: AI Auto-Editor for CapCut Desktop`
-  - **Assets:** `CAedit-v2.1.0-macOS-arm64.dmg` và `CAedit-v2.1.0-Windows-Setup.exe`
-  - **GitHub Actions CI:** `Build CAedit v2.1 for Windows (1-Click Setup)` (PASS trên `a788fa7`)
+- **GitHub:** `https://github.com/vuachuotpro/CAedit` (nhánh `main` v2.1.1, nhánh `test-v2.2` chứa Large Archive Engine cho v2.2, MIT License)
+- **GitHub Releases (`v2.1.1`):**
+  - **Tên chuẩn bản Release:** `CAedit v2.1.1: AI Auto-Editor for CapCut Desktop`
+  - **Assets:** `CAedit-v2.1.1-macOS-arm64.dmg` và `CAedit-v2.1.1-Windows-Setup.exe`
+  - **Tác giả / Publisher:** `ReviewOS`
 - **App macOS đã cài:** `/Applications/CAedit.app` (`codesign --verify --strict` PASS)
-- **Bộ cài macOS DMG cục bộ:** `CAedit/dist/CAedit-v2.1.0-macOS-arm64.dmg` (855 MB)
+- **Bộ cài macOS DMG cục bộ:** `CAedit/dist/CAedit-v2.1.1-macOS-arm64.dmg`
 
 ## 2. Quy tắc bắt buộc khi cập nhật GitHub & Tài liệu
 1. **Không dùng gạch dài (No em-dash / en-dash):** Tuyệt đối không sử dụng ký tự gạch dài (em-dash `U+2014` hoặc en-dash `U+2013`) trong `README.md`, Release notes, mô tả GitHub và tài liệu. Thay bằng dấu gạch ngang ngắn (`-`), dấu hai chấm (`:`), dấu phẩy (`,`) hoặc ngoặc đơn.
 2. **Song ngữ (Anh - Việt):** Toàn bộ `README.md`, Release notes và tài liệu công khai trên GitHub phải viết song ngữ **English** và **Tiếng Việt** đầy đủ (`[English](#english) | [Tiếng Việt](#tiếng-việt)`).
-3. **Chuẩn đặt tên bản Release:** Thống nhất dùng định dạng **`CAedit vX.Y.Z: AI Auto-Editor for CapCut Desktop`** (hiện tại: **`CAedit v2.1.0: AI Auto-Editor for CapCut Desktop`**).
+3. **Chuẩn đặt tên bản Release:** Thống nhất dùng định dạng **`CAedit vX.Y.Z: AI Auto-Editor for CapCut Desktop`** (hiện tại: **`CAedit v2.1.1: AI Auto-Editor for CapCut Desktop`**).
 4. **Giấy phép & Đề xuất model:** MIT License (`Copyright (c) 2026 vuachuotpro`); README hiện đề xuất model **Hydrogen High** (AI Agent) hoặc **Neon Medium** (AI Chat).
 
 ## 3. Trạng thái tính năng v2.1.0 (Đã hoàn tất)

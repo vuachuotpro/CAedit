@@ -245,7 +245,7 @@ def _ensure_win_llama_server_running(force_cpu: bool = False) -> int:
 
     bundled_exe = _find_bundled_win_llama_server()
     if bundled_exe is not None:
-        launch_plan = [("bundled-cpu-x64", 0)]
+        launch_plan = [("bundled-cpu-arm64" if is_arm64_host() else "bundled-cpu-x64", 0)]
     elif is_arm64_host():
         launch_plan = [("cpu-arm64", 0), ("cpu-x64", 0)]
     elif _win_llama_force_cpu:
@@ -266,7 +266,8 @@ def _ensure_win_llama_server_running(force_cpu: bool = False) -> int:
             "--mmproj", str(mmproj_path),
             "--host", "127.0.0.1",
             "--port", str(port),
-            "-c", "2048",
+            "-c", "4096",
+            "--image-min-tokens", "1024",
             "-t", str(n_threads),
             "-ngl", str(ngl),
         ]
@@ -280,7 +281,7 @@ def _ensure_win_llama_server_running(force_cpu: bool = False) -> int:
                 stderr=lf,
                 creationflags=creationflags,
             )
-            deadline = time.monotonic() + 55.0
+            deadline = time.monotonic() + 90.0
             ready = False
             while time.monotonic() < deadline:
                 if proc.poll() is not None:
@@ -340,6 +341,7 @@ def _generate_win_vlm_text(sheet: object, prompt_text: str, max_tokens: int = 26
         "model": "qwen-vl",
         "temperature": 0.1,
         "max_tokens": max_tokens,
+        "chat_template_kwargs": {"enable_thinking": False},
         "messages": [
             {
                 "role": "user",
@@ -363,12 +365,13 @@ def _generate_win_vlm_text(sheet: object, prompt_text: str, max_tokens: int = 26
                     headers={"Content-Type": "application/json"},
                     method="POST",
                 )
-                with urllib.request.urlopen(req, timeout=120) as resp:
+                with urllib.request.urlopen(req, timeout=180) as resp:
                     data = json.loads(resp.read().decode("utf-8"))
                 choices = data.get("choices") or []
                 if not choices:
                     return None
-                return str((choices[0].get("message") or {}).get("content") or "").strip()
+                raw_out = str((choices[0].get("message") or {}).get("content") or "")
+                return re.sub(r"<think>[\s\S]*?</think>\s*", "", raw_out, flags=re.IGNORECASE).strip()
             except Exception as exc:
                 # If Vulkan GPU crashed or timed out during vision inference, restart in CPU mode and retry!
                 if attempt == 0 and _win_llama_ngl > 0:

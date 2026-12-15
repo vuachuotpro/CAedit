@@ -579,7 +579,7 @@ struct PromptBuilder {
             "audio_segments": [],
             "sfx_events": [
               {
-                "sfx_type": "whoosh | snap | camera_shutter | mouse_click | popup | ui_hint | ding | lightbulb | magic_reveal | glitter | cash_register | coin | typing | correct | wrong | punch | explosion | alert | brass_ending",
+                "sfx_type": "pop | ding | cutlin | swish | camera_shutter | mouse_click | ui_hint | wrong | wrong_soft | whoosh | snap | lightbulb | magic_reveal | glitter | cash_register | coin | typing | correct | punch | explosion | alert | brass_ending",
                 "srt_from": 1,
                 "sync_keyword": "từ khóa kích hoạt âm thanh (tùy chọn)",
                 "start_ms": 3900,
@@ -589,7 +589,7 @@ struct PromptBuilder {
             "text_segments": [
               {
                 "text": "INOX 201",
-                "archetype": "hook_title | chapter_title | spec_callout | price_highlight | lower_third | emphasis_caption | cta_badge | food_hook | food_dish_price | food_review_note | food_callout_pill | food_location_card",
+                "archetype": "hook_title | chapter_title | popup_callout | spec_callout | stat_metric | pro_point | con_warning | compare_label | quote_highlight | price_highlight | lower_third | emphasis_caption | cta_badge | food_hook | food_dish_price | food_review_note | food_callout_pill | food_location_card",
                 "text_style_name": "Exact name from LOCKED ROLE BLUEPRINT / LEARNED TEXT STYLES (or null)",
                 "srt_from": 1,
                 "srt_to": 1,
@@ -602,24 +602,9 @@ struct PromptBuilder {
                 "x_pos": 0.0,
                 "y_pos": 0.61,
                 "font_size": 15.0,
-                "sfx_type": "ding",
+                "sfx_type": "pop",
                 "animate": true,
                 "is_placeholder": false
-              }
-            ],
-            "motion_overlays": [
-              {
-                "hf_template": "vv_yt_spec_sidebar | vv_yt_chapter_slate | vv_yt_callout_pointer | vv_yt_ab_audio_meter | vv_yt_vs_compare | vv_yt_benchmark_bars | vv_yt_pro_con_verdict | vv_tt_hook_banner | vv_tt_spec_pill | vv_tt_feature_ring | vv_tt_ab_state_badge | vv_tt_price_verdict",
-                "hf_vars": {
-                  "side": "right",
-                  "eyebrow": "THÔNG SỐ NỔI BẬT",
-                  "title": "Pin & Sạc",
-                  "rows": [{"label": "Dung lượng", "value": "6.000 mAh"}, {"label": "Sạc nhanh", "value": "100W"}]
-                },
-                "srt_from": 1,
-                "sync_keyword": "từ khóa trong thoại",
-                "start_ms": 6000,
-                "duration_ms": 3800
               }
             ]
           }

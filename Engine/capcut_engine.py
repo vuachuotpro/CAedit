@@ -21,6 +21,13 @@ import uuid
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
+_ENGINE_DIR = Path(__file__).resolve().parent
+_BUNDLE_SITE = _ENGINE_DIR.parent / "python_site"
+if _BUNDLE_SITE.is_dir() and str(_BUNDLE_SITE) not in sys.path:
+    sys.path.insert(0, str(_BUNDLE_SITE))
+if str(_ENGINE_DIR) not in sys.path:
+    sys.path.insert(0, str(_ENGINE_DIR))
+
 from layout_engine import (
     apply_3layer_sound_design,
     apply_editor_polish,
@@ -34,7 +41,7 @@ from layout_engine import (
     sync_overlays_to_speech_words,
 )
 from media_inspector import inspect_media, is_sony_slog3_file
-from capcut_transition_puller import CapCutTransitionPuller
+from capcut_transition_puller import CapCutSfxPuller, CapCutTextAnimationPuller, CapCutTransitionPuller, heal_local_effect_path
 from srt_helper import write_srt_file
 from text_system import build_video_text_palette, resolve_text_design
 from theme_packs import auto_select_theme_pack, get_theme_pack_by_id, resolve_or_pull_font
@@ -78,7 +85,7 @@ def pre_open_gate(plan: Dict[str, Any], allow_missing_files: bool = False) -> Tu
         out_ms = seg.get("out_ms", 0)
         if not path_str:
             errors.append(f"video_segments[{idx}]: missing file_path")
-        elif not allow_missing_files and not Path(path_str).exists():
+        elif not allow_missing_files and not Path(path_str).is_file():
             errors.append(f"video_segments[{idx}]: file not found on disk -> {path_str}")
         if out_ms <= in_ms:
             errors.append(f"video_segments[{idx}]: invalid time range (in_ms={in_ms} >= out_ms={out_ms})")
@@ -89,7 +96,7 @@ def pre_open_gate(plan: Dict[str, Any], allow_missing_files: bool = False) -> Tu
         out_ms = seg.get("out_ms", 0)
         if not path_str:
             errors.append(f"audio_segments[{idx}]: missing file_path")
-        elif not allow_missing_files and not Path(path_str).exists():
+        elif not allow_missing_files and not Path(path_str).is_file():
             errors.append(f"audio_segments[{idx}]: file not found on disk -> {path_str}")
         if out_ms <= in_ms:
             errors.append(f"audio_segments[{idx}]: invalid time range (in_ms={in_ms} >= out_ms={out_ms})")
@@ -98,7 +105,28 @@ def pre_open_gate(plan: Dict[str, Any], allow_missing_files: bool = False) -> Tu
 
 
 def ensure_capcut_closed_live_mode() -> None:
-    """Process Check: Safely terminate CapCut before touching live project registry."""
+    """Process Check: Safely terminate CapCut before touching live project registry (macOS + Windows)."""
+    if sys.platform.startswith("win"):
+        cflags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+        try:
+            check = subprocess.run(
+                ["tasklist", "/FI", "IMAGENAME eq CapCut.exe", "/NH"],
+                capture_output=True, text=True, check=False, creationflags=cflags,
+            )
+            if "capcut.exe" in (check.stdout or "").lower():
+                log("Process", "CapCut is currently running on Windows. Sending safe close...")
+                subprocess.run(
+                    ["taskkill", "/IM", "CapCut.exe", "/T", "/F"],
+                    capture_output=True, check=False, creationflags=cflags,
+                )
+                time.sleep(1.5)
+                log("Process", "CapCut terminated safely.")
+            else:
+                log("Process", "CapCut is not running. Safe to write.")
+        except Exception as exc:
+            log("Process", f"Skip Windows CapCut process check ({exc}).")
+        return
+
     check = subprocess.run(["pgrep", "-x", "CapCut"], capture_output=True, text=True, check=False)
     if check.returncode == 0 and check.stdout.strip():
         log("Process", "CapCut is currently running. Sending safe quit...")
@@ -169,17 +197,37 @@ def build_capcut_project(
     text_anim_path = sample_dir / "eros_text_animations.json"
     text_anims = json.loads(text_anim_path.read_text(encoding="utf-8")) if text_anim_path.exists() else {}
     proto_text_in_anim = copy.deepcopy(text_anims.get("in")) if text_anims.get("in") else None
+    if isinstance(proto_text_in_anim, dict):
+        healed_proto_anim = heal_local_effect_path(
+            str(proto_text_in_anim.get("path") or ""),
+            str(proto_text_in_anim.get("resource_id") or ""),
+        )
+        if healed_proto_anim:
+            proto_text_in_anim["path"] = healed_proto_anim
+        else:
+            # Never inject a broken cross-machine macOS `/Users/...` path into Windows CapCut drafts!
+            proto_text_in_anim = None
 
-    # Load harvested native CapCut Tech Text Templates (verified on-disk artistEffect cache from user's real edits!)
+    # Load harvested native CapCut Tech Text Templates (heal cross-machine artistEffect cache paths!)
     tech_tpl_path = sample_dir / "eros_tech_text_templates.json"
     tech_text_templates: Dict[str, Dict[str, Any]] = {}
     if tech_tpl_path.exists():
         try:
+            from platform_compat import get_capcut_cache_root as _get_cc_cache_root
+            local_artist_dir = _get_cc_cache_root() / "artistEffect"
             raw_tpls = json.loads(tech_tpl_path.read_text(encoding="utf-8"))
             for tk, tv in raw_tpls.items():
-                tpath = str((tv.get("text_template") or {}).get("path") or "")
+                tt_meta = tv.get("text_template") or {}
+                tpath = str(tt_meta.get("path") or "")
+                teid = str(tt_meta.get("effect_id") or tt_meta.get("resource_id") or "")
                 if tpath and Path(tpath).exists():
                     tech_text_templates[tk] = tv
+                elif teid and (local_artist_dir / teid).is_dir():
+                    cands = [c for c in sorted((local_artist_dir / teid).iterdir()) if c.is_dir() and not c.name.endswith("_tmp")]
+                    if cands:
+                        tv_healed = copy.deepcopy(tv)
+                        tv_healed["text_template"]["path"] = str(cands[0])
+                        tech_text_templates[tk] = tv_healed
         except Exception:
             tech_text_templates = {}
 
@@ -291,8 +339,13 @@ def build_capcut_project(
                     catalog_transition_ids.setdefault(tname.lower(), t_eid)
                     if alias_k:
                         catalog_transition_ids.setdefault(alias_k, t_eid)
-                if t_path and os.path.isdir(t_path):
-                    food_transitions_lib.setdefault(tname, tentry)
+                healed_tp = heal_local_effect_path(t_path, t_eid)
+                if healed_tp:
+                    healed_entry = copy.deepcopy(tentry)
+                    healed_entry["path"] = healed_tp
+                    if isinstance(healed_entry.get("material"), dict):
+                        healed_entry["material"]["path"] = healed_tp
+                    food_transitions_lib.setdefault(tname, healed_entry)
                     if alias_k:
                         transition_alias_map.setdefault(alias_k, tname)
             for sname, sentry in (cat_data.get("sfx") or {}).items():
@@ -303,12 +356,16 @@ def build_capcut_project(
                         sfx_alias_map.setdefault(salias, sname)
             for ta in (cat_data.get("text_animations") or []):
                 tpath = str(ta.get("path") or "")
+                trid = str(ta.get("resource_id") or "")
                 ttype = str(ta.get("type") or "").lower()
-                if tpath and os.path.exists(tpath) and ta.get("resource_id"):
+                healed_ta = heal_local_effect_path(tpath, trid)
+                if healed_ta and trid:
+                    ta_copy = dict(ta)
+                    ta_copy["path"] = healed_ta
                     if ttype == "in":
-                        catalog_in_anims.append(ta)
+                        catalog_in_anims.append(ta_copy)
                     elif ttype == "out":
-                        catalog_out_anims.append(ta)
+                        catalog_out_anims.append(ta_copy)
             if catalog_in_anims:
                 log("Catalog", f"Loaded {len(catalog_in_anims)} verified CapCut 'in' & {len(catalog_out_anims)} 'out' text animations.")
         except Exception:
@@ -426,8 +483,10 @@ def build_capcut_project(
         active_theme_pack=active_theme_pack,
     )
 
-    # Lazy CapCut transition auto-puller (indexes ressdk_db once on first missing transition)
+    # Lazy CapCut transition, text animation & SFX auto-pullers (index ressdk_db once on first missing effect)
     transition_puller = CapCutTransitionPuller(catalog_path=catalog_path, log_fn=log)
+    text_anim_puller = CapCutTextAnimationPuller(log_fn=log)
+    sfx_puller = CapCutSfxPuller(catalog_path=catalog_path, log_fn=log)
 
     # Clear all material arrays while preserving every required CapCut schema key
     draft_info = copy.deepcopy(sample_info)
@@ -764,16 +823,24 @@ def build_capcut_project(
                     food_transitions_lib[pulled["name"]] = pulled
                     transition_alias_map[trans_req] = pulled["name"]
                     trans_entry = pulled
-            # Offline / unknown fallback to user's verified curated transitions
+            # Offline / unknown fallback to user's verified curated transitions (only if folder exists locally!)
             if not trans_entry and user_curated_transitions:
-                if trans_req in ("mix", "dissolve", "smooth", "black_fade", "fade_wipe"):
-                    fallback_t = next((t for t in user_curated_transitions if "kết hợp" in t.lower() or "mix" in t.lower()), user_curated_transitions[0])
-                else:
-                    fallback_t = next((t for t in user_curated_transitions if any(k in t.lower() for k in ("swipe", "wipe", "pull"))), user_curated_transitions[0])
-                trans_entry = food_transitions_lib.get(fallback_t)
+                valid_curated = [
+                    t for t in user_curated_transitions
+                    if isinstance((food_transitions_lib.get(t) or {}).get("material"), dict)
+                    and os.path.isdir(str(food_transitions_lib[t]["material"].get("path") or ""))
+                ]
+                if valid_curated:
+                    if trans_req in ("mix", "dissolve", "smooth", "black_fade", "fade_wipe"):
+                        fallback_t = next((t for t in valid_curated if "kết hợp" in t.lower() or "mix" in t.lower()), valid_curated[0])
+                    else:
+                        fallback_t = next((t for t in valid_curated if any(k in t.lower() for k in ("swipe", "wipe", "pull"))), valid_curated[0])
+                    trans_entry = food_transitions_lib.get(fallback_t)
             if trans_entry and isinstance(trans_entry.get("material"), dict):
                 t_obj = copy.deepcopy(trans_entry["material"])
                 t_obj["id"] = _new_uuid()
+                if t_obj.get("path"):
+                    t_obj["path"] = str(t_obj["path"]).replace("\\", "/")
                 draft_info["materials"]["transitions"].append(t_obj)
                 # CapCut v193 binds the transition between Clip A and Clip B onto Clip A (`prev_seg_on_track`)!
                 prev_seg_on_track.setdefault("extra_material_refs", []).append(t_obj["id"])
@@ -864,6 +931,8 @@ def build_capcut_project(
         else:
             seg["common_keyframes"] = []
 
+        if seg_spec.get("pre_lut_id"):
+            seg["_caedit_pre_lut_id"] = str(seg_spec.get("pre_lut_id")).strip()
         if seg_spec.get("track", "a_roll") == "b_roll":
             seg["render_index"] = 1
             seg["track_render_index"] = 1
@@ -881,24 +950,69 @@ def build_capcut_project(
     }
     draft_info["duration"] = total_duration_us
 
-    # Build 2-layer Sony S-Log3 Adjust Tracks (Empty Color Grade + LUT 1_SGamut3CineSLog3_To_LC-709.cube)
+    # Build 2-layer DeLog Adjust Tracks (Empty Color Grade + .cube LUT for Sony S-Log3, DJI D-Log M, Apple Log, etc.)
     video_path_by_mat_id: Dict[str, str] = {
         str(v.get("id")): str(v.get("path") or "")
         for v in draft_info.get("materials", {}).get("videos", [])
         if isinstance(v, dict) and v.get("id")
     }
-    slog3_cache: Dict[str, bool] = {}
+    lut_resolve_cache: Dict[Tuple[str, str], str] = {}
 
-    def _is_seg_sony_slog3(seg_obj: Dict[str, Any]) -> bool:
+    def _find_local_cube_for_profile(profile_hint: str) -> str:
+        from platform_compat import get_luts_dir as _get_luts_dir
+        hint = (profile_hint or "").strip()
+        if not hint:
+            return ""
+        # Direct path to an existing .cube file
+        hp = Path(hint)
+        if hp.is_file() and hp.suffix.lower() == ".cube":
+            return str(hp)
+        luts_dirs = [_get_luts_dir(), sample_dir.parent.parent / "Shared_Assets" / "LUTS"]
+        low = hint.lower().replace("-", "_").replace(" ", "_")
+        candidates: List[str] = []
+        if hint.lower().endswith(".cube"):
+            candidates.append(hint)
+        if "slog" in low or "sony" in low:
+            candidates.extend(["1_SGamut3CineSLog3_To_LC-709.cube", "Sony_SLog3_to_Rec709.cube"])
+        elif "dlog" in low or "d_log" in low or "dji" in low:
+            candidates.extend(["DJI_DLogM_to_Rec709.cube", "DJI_D-Log_M_to_Rec709.cube"])
+        elif "apple" in low:
+            candidates.extend(["Apple_Log_to_Rec709.cube", "AppleLog_to_Rec709.cube"])
+        else:
+            candidates.append(hint.replace(" ", "_") + ".cube")
+        for ldir in luts_dirs:
+            if not ldir.is_dir():
+                continue
+            for cname in candidates:
+                cand_c = ldir / cname
+                if cand_c.is_file():
+                    return str(cand_c)
+            # Fuzzy fallback by token match inside LUTS dir
+            tokens = [t for t in re.split(r"[^a-z0-9]+", low) if len(t) >= 3]
+            if tokens:
+                for f in sorted(ldir.glob("*.cube")):
+                    fn = f.name.lower()
+                    if any(t in fn for t in tokens):
+                        return str(f)
+        return ""
+
+    def _resolve_seg_lut_cube(seg_obj: Dict[str, Any]) -> str:
+        pre_lut = str(seg_obj.pop("_caedit_pre_lut_id", "") or "").strip()
         vpath = video_path_by_mat_id.get(str(seg_obj.get("material_id") or ""), "")
-        if not vpath:
-            return False
-        if vpath not in slog3_cache:
-            slog3_cache[vpath] = is_sony_slog3_file(Path(vpath))
-        return slog3_cache[vpath]
+        cache_key = (vpath, pre_lut)
+        if cache_key in lut_resolve_cache:
+            return lut_resolve_cache[cache_key]
+        cube = ""
+        if pre_lut:
+            cube = _find_local_cube_for_profile(pre_lut)
+        if not cube and vpath and Path(vpath).is_file():
+            if is_sony_slog3_file(Path(vpath)):
+                cube = _find_local_cube_for_profile("sony_slog3")
+        lut_resolve_cache[cache_key] = cube
+        return cube
 
     def _build_slog3_adjust_track_pair(
-        spans_us: List[Tuple[int, int]],
+        spans_us: List[Tuple[int, int, str]],
         base_track_render_idx: int,
     ) -> Tuple[Optional[Dict[str, Any]], Optional[Dict[str, Any]]]:
         proto_path = sample_dir / "eros_slog3_adjust_proto.json"
@@ -932,7 +1046,7 @@ def build_capcut_project(
         lut_track["id"] = _new_uuid()
         lut_track["segments"] = []
 
-        for start_us, dur_us in spans_us:
+        for start_us, dur_us, resolved_cube in spans_us:
             if dur_us <= 0:
                 continue
             # Layer 1 (Bottom): Empty Color Grade Adjust Layer (user grades manually later)
@@ -960,13 +1074,37 @@ def build_capcut_project(
             g_seg["common_keyframes"] = []
             grade_track["segments"].append(g_seg)
 
-            # Layer 2 (Top): Sony S-Log3 -> LC-709 LUT Adjust Layer (val=1.0)
+            # Layer 2 (Top): DeLog -> Rec.709 LUT Adjust Layer (val=1.0)
+            # Heal hardcoded `/Users/macbookpro-dc9x/...` LUT path to REAL local `.cube` on this Mac/Windows PC!
             l_ph = copy.deepcopy(ph_tpl)
             l_ph["id"] = _new_uuid()
             mats["placeholders"].append(l_ph)
 
             l_eff = copy.deepcopy(lut_eff_tpl)
             l_eff["id"] = _new_uuid()
+            local_cube = resolved_cube or _find_local_cube_for_profile("sony_slog3")
+            if local_cube and Path(local_cube).is_file():
+                l_eff["name"] = Path(local_cube).name
+                local_cube = str(local_cube).replace("\\", "/")
+            healed_lut_eff = heal_local_effect_path(
+                str(l_eff.get("path") or ""),
+                str(l_eff.get("effect_id") or l_eff.get("resource_id") or ""),
+            )
+            if healed_lut_eff:
+                healed_lut_eff = str(healed_lut_eff).replace("\\", "/")
+            if local_cube:
+                l_eff["path"] = f"{local_cube};{healed_lut_eff}" if healed_lut_eff else local_cube
+            elif healed_lut_eff:
+                l_eff["path"] = healed_lut_eff
+            else:
+                raw_lp = str(l_eff.get("path") or "")
+                first_part = raw_lp.split(";")[0].strip()
+                if not (first_part and Path(first_part).is_file()):
+                    l_eff["path"] = ""
+            if healed_lut_eff and (Path(healed_lut_eff) / "lumi_hub_path").exists():
+                l_eff["lumi_hub_path"] = str(Path(healed_lut_eff) / "lumi_hub_path").replace("\\", "/")
+            elif not (l_eff.get("lumi_hub_path") and Path(str(l_eff["lumi_hub_path"])).exists()):
+                l_eff["lumi_hub_path"] = ""
             mats["effects"].append(l_eff)
 
             l_refs: List[str] = [l_eff["id"]]
@@ -1001,26 +1139,30 @@ def build_capcut_project(
         draft_info["tracks"].append(aroll_track)
         next_track_render_idx += 1
 
-        aroll_log_flags = [_is_seg_sony_slog3(seg) for seg in aroll_track["segments"]]
-        if any(aroll_log_flags):
-            if all(aroll_log_flags) and total_duration_us > 0:
-                aroll_spans = [(0, int(total_duration_us))]
+        aroll_luts = [_resolve_seg_lut_cube(seg) for seg in aroll_track["segments"]]
+        if any(aroll_luts):
+            if all(aroll_luts) and len(set(aroll_luts)) == 1 and total_duration_us > 0:
+                aroll_spans = [(0, int(total_duration_us), aroll_luts[0])]
             else:
-                raw_spans: List[Tuple[int, int]] = []
-                for seg, is_log in zip(aroll_track["segments"], aroll_log_flags):
-                    if not is_log:
+                raw_spans: List[Tuple[int, int, str]] = []
+                for seg, seg_cube in zip(aroll_track["segments"], aroll_luts):
+                    if not seg_cube:
                         continue
                     tr = seg.get("target_timerange") or {}
                     s_us = int(tr.get("start", 0))
                     d_us = int(tr.get("duration", 0))
                     if d_us <= 0:
                         continue
-                    if raw_spans and s_us <= (raw_spans[-1][0] + raw_spans[-1][1] + 50_000):
-                        prev_s, prev_d = raw_spans[-1]
+                    if (
+                        raw_spans
+                        and raw_spans[-1][2] == seg_cube
+                        and s_us <= (raw_spans[-1][0] + raw_spans[-1][1] + 50_000)
+                    ):
+                        prev_s, prev_d, prev_c = raw_spans[-1]
                         new_end = max(prev_s + prev_d, s_us + d_us)
-                        raw_spans[-1] = (prev_s, new_end - prev_s)
+                        raw_spans[-1] = (prev_s, new_end - prev_s, prev_c)
                     else:
-                        raw_spans.append((s_us, d_us))
+                        raw_spans.append((s_us, d_us, seg_cube))
                 aroll_spans = raw_spans
 
             g_trk, l_trk = _build_slog3_adjust_track_pair(aroll_spans, next_track_render_idx)
@@ -1029,7 +1171,7 @@ def build_capcut_project(
                 draft_info["tracks"].append(l_trk)
                 next_track_render_idx += 2
                 slog3_aroll_spans_count = len(aroll_spans)
-                log("SLOG3", f"Added 2-layer Sony S-Log3 Adjust (Empty Grade + LUT) for A-Roll ({slog3_aroll_spans_count} span(s)).")
+                log("DELOG", f"Added 2-layer DeLog Adjust (Empty Grade + LUT) for A-Roll ({slog3_aroll_spans_count} span(s)).")
 
     if broll_track["segments"]:
         for seg in broll_track["segments"]:
@@ -1037,15 +1179,16 @@ def build_capcut_project(
         draft_info["tracks"].append(broll_track)
         next_track_render_idx += 1
 
-        broll_spans: List[Tuple[int, int]] = []
+        broll_spans: List[Tuple[int, int, str]] = []
         for seg in broll_track["segments"]:
-            if not _is_seg_sony_slog3(seg):
+            seg_cube = _resolve_seg_lut_cube(seg)
+            if not seg_cube:
                 continue
             tr = seg.get("target_timerange") or {}
             s_us = int(tr.get("start", 0))
             d_us = int(tr.get("duration", 0))
             if d_us > 0:
-                broll_spans.append((s_us, d_us))
+                broll_spans.append((s_us, d_us, seg_cube))
 
         if broll_spans:
             bg_trk, bl_trk = _build_slog3_adjust_track_pair(broll_spans, next_track_render_idx)
@@ -1054,7 +1197,7 @@ def build_capcut_project(
                 draft_info["tracks"].append(bl_trk)
                 next_track_render_idx += 2
                 slog3_broll_clips_count = len(broll_spans)
-                log("SLOG3", f"Added 2-layer Sony S-Log3 Adjust (Empty Grade + LUT) for {slog3_broll_clips_count} B-Roll clip(s).")
+                log("DELOG", f"Added 2-layer DeLog Adjust (Empty Grade + LUT) for {slog3_broll_clips_count} B-Roll clip(s).")
 
     # HyperFrames motion overlays are temporarily disabled (pure native CapCut effects only)
     motion_clips_count = 0
@@ -1221,7 +1364,13 @@ def build_capcut_project(
     archetype_presets = {
         "hook_title": {"style_key": "callout", "size": 15.0, "scale": 1.0, "default_y": 0.60, "default_sfx": "magic_reveal"},
         "chapter_title": {"style_key": "callout", "size": 14.5, "scale": 1.0, "default_y": 0.64, "default_sfx": "popup"},
+        "popup_callout": {"style_key": "callout", "size": 13.8, "scale": 1.0, "default_y": 0.48, "default_sfx": "pop"},
         "spec_callout": {"style_key": "callout", "size": 13.5, "scale": 1.0, "default_y": -0.62, "default_sfx": "ui_hint"},
+        "stat_metric": {"style_key": "callout", "size": 16.5, "scale": 1.0, "default_y": 0.52, "default_sfx": "ding"},
+        "pro_point": {"style_key": "callout", "size": 13.2, "scale": 1.0, "default_y": 0.44, "default_sfx": "ding"},
+        "con_warning": {"style_key": "callout", "size": 13.2, "scale": 1.0, "default_y": 0.44, "default_sfx": "wrong_soft"},
+        "compare_label": {"style_key": "callout", "size": 13.8, "scale": 1.0, "default_y": 0.60, "default_sfx": "swish"},
+        "quote_highlight": {"style_key": "caption", "size": 13.0, "scale": 1.0, "default_y": -0.48, "default_sfx": "ui_hint"},
         "price_highlight": {"style_key": "callout", "size": 15.0, "scale": 1.0, "default_y": 0.56, "default_sfx": "ding"},
         "lower_third": {"style_key": "caption", "size": 12.0, "scale": 1.0, "default_y": -0.68, "default_sfx": None},
         "emphasis_caption": {"style_key": "caption", "size": 13.0, "scale": 1.0, "default_y": -0.60, "default_sfx": "lightbulb"},
@@ -1513,6 +1662,10 @@ def build_capcut_project(
                         cand_fid = str(proto_oswald_caption.get("font_resource_id") or "")
                         if cand_fp and Path(cand_fp).is_file():
                             oswald_fpath, oswald_fid = cand_fp, cand_fid
+                    if not oswald_fpath:
+                        pulled_oswald = resolve_or_pull_font("Oswald-Bold", log_fn=log)
+                        if pulled_oswald is not None:
+                            oswald_fpath, oswald_fid, _ = pulled_oswald
                     if not oswald_fpath:
                         from platform_compat import get_capcut_cache_effect_dir
                         fallback_oswald = get_capcut_cache_effect_dir() / "7182504807289065985/0a5333de6f4d592cb2d2390d68b31efb/Oswald-Bold.ttf"
@@ -1891,7 +2044,12 @@ def build_capcut_project(
                     tmat["has_shadow"] = False
                 if l_style.get("effectStyle") and l_style["effectStyle"].get("cache_verified"):
                     eff_clean = {k: v for k, v in l_style["effectStyle"].items() if k != "cache_verified"}
-                    styles[0]["effectStyle"] = eff_clean
+                    healed_es = heal_local_effect_path(str(eff_clean.get("path") or ""), str(eff_clean.get("id") or ""))
+                    if healed_es:
+                        eff_clean["path"] = healed_es
+                        styles[0]["effectStyle"] = eff_clean
+                    else:
+                        styles[0].pop("effectStyle", None)
                 else:
                     styles[0].pop("effectStyle", None)
                 if l_style.get("font") and l_style["font"].get("cache_verified"):
@@ -1987,7 +2145,15 @@ def build_capcut_project(
                         if atype in ("in", "out") and atype not in curated_native_anims and ap and os.path.exists(ap):
                             curated_native_anims[atype] = na
 
-                raw_learned_anims = [a for a in (learned_arch.get("animations", []) if learned_arch else []) if a and a.get("cache_verified")]
+                raw_learned_anims = []
+                for a in (learned_arch.get("animations", []) if learned_arch else []):
+                    if not (a and a.get("cache_verified")):
+                        continue
+                    healed_la = heal_local_effect_path(str(a.get("path") or ""), str(a.get("resource_id") or ""))
+                    if healed_la:
+                        a_copy = dict(a)
+                        a_copy["path"] = healed_la
+                        raw_learned_anims.append(a_copy)
                 dedup_by_type: Dict[str, Dict[str, Any]] = dict(curated_native_anims)
                 if not dedup_by_type:
                     for la in raw_learned_anims:
@@ -2031,7 +2197,7 @@ def build_capcut_project(
                             "material_type": "sticker",
                             "name": str(chosen_out.get("name") or "Fade Out"),
                             "panel": "",
-                            "path": str(chosen_out["path"]),
+                            "path": str(chosen_out["path"]).replace("\\", "/"),
                             "platform": "all",
                             "request_id": "",
                             "resource_id": str(chosen_out["resource_id"]),
@@ -2042,7 +2208,7 @@ def build_capcut_project(
                     anim_container["animations"] = built_anims
                     draft_info["materials"]["material_animations"].append(anim_container)
                     tseg["extra_material_refs"].append(anim_id)
-                elif catalog_in_anims or proto_text_in_anim is not None:
+                elif catalog_in_anims or proto_text_in_anim is not None or text_anim_puller is not None:
                     # Honor explicit / role-locked `anim_in` across 9 decoded semantic CapCut effects!
                     # Never randomly pick undecoded numeric-only animations (zero blind editing).
                     def _pick_catalog_in(arch_name: str, seq_idx: int, req_anim: str = "") -> Optional[Dict[str, Any]]:
@@ -2089,12 +2255,14 @@ def build_capcut_project(
                         return named_pref[0]
 
                     chosen_in = _pick_catalog_in(arch, idx_t, req_anim_in)
+                    if chosen_in is None and text_anim_puller is not None:
+                        chosen_in = text_anim_puller.resolve_or_pull(req_anim_in or "zoom_pop", anim_type="in")
                     anim_container = copy.deepcopy(proto_anim)
                     anim_id = _new_uuid()
                     anim_container["id"] = anim_id
                     built_anims = []
 
-                    if chosen_in is not None:
+                    if chosen_in is not None and chosen_in.get("path") and os.path.exists(str(chosen_in["path"])):
                         in_item = copy.deepcopy(proto_text_in_anim) if proto_text_in_anim else {
                             "category_id": "in",
                             "category_name": "In",
@@ -2118,19 +2286,21 @@ def build_capcut_project(
                         in_item["type"] = "in"
                         in_item["name"] = str(chosen_in.get("name") or "")
                         in_item["resource_id"] = str(chosen_in["resource_id"])
-                        in_item["path"] = str(chosen_in["path"])
+                        in_item["path"] = str(chosen_in["path"]).replace("\\", "/")
                         in_item["start"] = 0
                         in_item["duration"] = min(500_000, max(280_000, int(t_dur_us * 0.35)))
                         built_anims.append(in_item)
-                    elif proto_text_in_anim is not None:
+                    elif proto_text_in_anim is not None and os.path.exists(str(proto_text_in_anim.get("path") or "")):
                         anim_item = copy.deepcopy(proto_text_in_anim)
                         anim_item["start"] = 0
                         anim_item["duration"] = min(400_000, max(250_000, t_dur_us // 3))
                         built_anims.append(anim_item)
 
                     # Pair with smooth verified CapCut 'Fade Out' when clip >= 1.5s so text exits gracefully
-                    if catalog_out_anims and t_dur_us >= 1_500_000:
-                        chosen_out = catalog_out_anims[0]
+                    chosen_out = catalog_out_anims[0] if catalog_out_anims else (
+                        text_anim_puller.resolve_or_pull("fade_out", anim_type="out") if text_anim_puller is not None else None
+                    )
+                    if chosen_out is not None and chosen_out.get("path") and os.path.exists(str(chosen_out["path"])) and t_dur_us >= 1_500_000:
                         out_dur = min(350_000, max(220_000, int(t_dur_us * 0.22)))
                         out_item = {
                             "category_id": "out",
@@ -2140,7 +2310,7 @@ def build_capcut_project(
                             "material_type": "sticker",
                             "name": str(chosen_out.get("name") or "Fade Out"),
                             "panel": "",
-                            "path": str(chosen_out["path"]),
+                            "path": str(chosen_out["path"]).replace("\\", "/"),
                             "platform": "all",
                             "request_id": "",
                             "resource_id": str(chosen_out["resource_id"]),
@@ -2207,6 +2377,7 @@ def build_capcut_project(
             if detected_mode != "food_silent" and vid_sec >= 180 and (avg_spacing > 75 or max_gap_s > 150):
                 log("WARN", f"Text density sparse ({len(sorted_ts)} texts / {vid_sec/60:.1f}m, max text-free gap={max_gap_s:.0f}s) -> Re-copy prompt with new Text Blueprint for balanced chapter coverage!")
 
+    polish_stats["transitions_kept"] = len(draft_info["materials"].get("transitions", []))
     qc_line = build_qc_summary(
         text_count=len(draft_info["materials"]["texts"]),
         wrapped_count=wrapped_count,
@@ -2249,8 +2420,46 @@ def build_capcut_project(
             return [sp["id"], ph["id"], sc["id"], vc["id"]]
 
         # 1. Native CapCut SFX events (lightbulb, ding, magic_reveal, alert, snap)
+        from platform_compat import get_caedit_data_root, get_capcut_cache_root
+        local_music_dir = get_capcut_cache_root() / "music"
+        sfx_custom_dirs = [
+            get_caedit_data_root() / "Shared_Assets" / "SFX",
+            sample_dir.parent.parent / "Shared_Assets" / "SFX",
+        ]
+        # Index local CapCut music cache & custom Shared_Assets/SFX once (fast, zero macOS dead paths!)
+        local_sfx_by_name: Dict[str, str] = {}
+        local_sfx_by_stem: Dict[str, str] = {}
+        for scan_dir in [local_music_dir] + sfx_custom_dirs:
+            if scan_dir.is_dir():
+                for af in scan_dir.rglob("*"):
+                    if af.is_file() and af.suffix.lower() in (".mp3", ".wav", ".m4a", ".aac", ".ogg"):
+                        local_sfx_by_name.setdefault(af.name.lower(), str(af))
+                        norm_st = re.sub(r"[^a-z0-9]+", "_", af.stem.lower()).strip("_")
+                        if norm_st:
+                            local_sfx_by_stem.setdefault(norm_st, str(af))
+
+        def _resolve_local_sfx_file(amat_obj: Dict[str, Any], sfx_alias: str, rname: str) -> Optional[str]:
+            raw_p = str(amat_obj.get("path") or "").strip()
+            if raw_p and Path(raw_p).is_file():
+                return raw_p
+            if raw_p:
+                bname = Path(raw_p.replace("\\", "/")).name.lower()
+                if bname in local_sfx_by_name:
+                    return local_sfx_by_name[bname]
+            for cid in (amat_obj.get("effect_id"), amat_obj.get("music_id"), amat_obj.get("resource_id")):
+                cs = str(cid or "").strip().lower()
+                if cs:
+                    for fn, fp in local_sfx_by_name.items():
+                        if cs in fn:
+                            return fp
+            for cand_k in (sfx_alias, re.sub(r"[^a-z0-9]+", "_", rname.lower()).strip("_")):
+                if cand_k and cand_k in local_sfx_by_stem:
+                    return local_sfx_by_stem[cand_k]
+            return None
+
         sfx_dict = sfx_lib_data.get("sfx", {})
         seen_sfx_keys = set()
+        skipped_missing_sfx = 0
         for ev in coupled_sfx_events:
             alias = str(ev.get("sfx_type", "")).lower().strip()
             raw_t = ev.get("start_ms")
@@ -2272,10 +2481,50 @@ def build_capcut_project(
                     if alias and alias in k.lower():
                         entry = v
                         break
-            if not entry:
+            known_sfx_eid = ""
+            resolved_sfx_path: Optional[str] = None
+            if entry and isinstance(entry.get("material"), dict):
+                known_sfx_eid = str(entry["material"].get("effect_id") or "").strip()
+                resolved_sfx_path = _resolve_local_sfx_file(entry["material"], alias, real_name)
+
+            if not resolved_sfx_path:
+                # Allow direct custom SFX file drop in Documents/CAedit_Data/Shared_Assets/SFX/<alias>.mp3|.wav
+                custom_fp = local_sfx_by_stem.get(alias)
+                if custom_fp:
+                    base_mat = copy.deepcopy(next(iter(sfx_dict.values()))["material"]) if sfx_dict else {
+                        "id": "", "type": "sound", "name": Path(custom_fp).stem, "duration": 1200000,
+                        "path": custom_fp, "app_id": 1775, "source_platform": 0, "check_flag": 1,
+                        "effect_id": "", "resource_id": "", "music_id": "", "category_id": "7313824503480503042",
+                    }
+                    base_mat["name"] = Path(custom_fp).stem
+                    base_mat["path"] = custom_fp
+                    base_mat["effect_id"] = ""
+                    base_mat["resource_id"] = ""
+                    base_mat["music_id"] = ""
+                    entry = {"material": base_mat, "duration_ms": 1200, "default_volume": 0.45}
+                    resolved_sfx_path = custom_fp
+
+            if not resolved_sfx_path:
+                # Auto-pull real CapCut SFX directly from CapCut CDN via ressdk_db (/lv/v1/get_collection_songs_*)
+                pulled_sfx = sfx_puller.resolve_or_pull(
+                    req_name=alias or real_name,
+                    known_effect_id=known_sfx_eid,
+                )
+                if pulled_sfx is not None and isinstance(pulled_sfx.get("material"), dict):
+                    entry = pulled_sfx
+                    resolved_sfx_path = str(pulled_sfx["material"].get("path") or "")
+                    if alias:
+                        sfx_dict[alias] = pulled_sfx
+                    if real_name:
+                        sfx_dict[real_name] = pulled_sfx
+
+            if not entry or not resolved_sfx_path or not Path(resolved_sfx_path).is_file():
+                # Never write stale cross-machine macOS `/Users/...` SFX paths into CapCut drafts!
+                skipped_missing_sfx += 1
                 continue
 
             amat = copy.deepcopy(entry["material"])
+            amat["path"] = resolved_sfx_path
             amat_id = _new_uuid()
             amat["id"] = amat_id
             draft_info["materials"]["audios"].append(amat)
@@ -2294,6 +2543,12 @@ def build_capcut_project(
             aseg["extra_material_refs"] = _attach_audio_extras()
             aseg["track_render_index"] = 3
             _place_audio_segment(aseg)
+        if skipped_missing_sfx > 0:
+            log(
+                "WARN",
+                f"Đã bỏ qua {skipped_missing_sfx} SFX chưa có file cục bộ trên máy (tránh lỗi Media Lost trong CapCut). "
+                f"Bạn có thể thả file .mp3/.wav (pop.mp3, ding.mp3, swish.mp3, wrong_soft.mp3...) vào {get_caedit_data_root() / 'Shared_Assets' / 'SFX'}!",
+            )
 
         # 2. Auto BGM Library (Opt-In): if user placed music tracks in Workspace/Shared_Assets/BGM/
         #    and plan has no explicit audio_segments, auto-pick a mood-matched BGM track with smooth
@@ -2491,10 +2746,13 @@ def build_capcut_project(
             })
             log("VideoFX", f"Applied {len(vfx_track_segs)} learned CapCut Video Effect(s) from Asset Library.")
 
-    # Write main CapCut JSON files
+    # Write main CapCut JSON files (both draft_info.json for macOS/v5+ and draft_content.json for CapCut Windows!)
     info_json_str = json.dumps(draft_info, ensure_ascii=False)
     (project_dir / "draft_info.json").write_text(info_json_str, encoding="utf-8")
     (project_dir / "draft_info.json.bak").write_text(info_json_str, encoding="utf-8")
+    if sys.platform.startswith("win"):
+        (project_dir / "draft_content.json").write_text(info_json_str, encoding="utf-8")
+        (project_dir / "draft_content.json.bak").write_text(info_json_str, encoding="utf-8")
     (project_dir / "template-2.tmp").write_text(info_json_str, encoding="utf-8")
     (project_dir / "draft_meta_info.json").write_text(json.dumps(draft_meta, ensure_ascii=False), encoding="utf-8")
 
@@ -2506,10 +2764,11 @@ def build_capcut_project(
     except Exception:
         pass
 
-    # Write draft_settings (required by CapCut macOS v193)
+    # Write draft_settings (platform-aware: windows vs mac)
+    platform_tag = "windows" if sys.platform.startswith("win") else "mac"
     draft_settings_text = (
         "[General]\n"
-        "cloud_last_modify_platform=mac\n"
+        f"cloud_last_modify_platform={platform_tag}\n"
         f"draft_create_time={now_sec}\n"
         f"draft_last_edit_time={now_sec}\n"
         "real_edit_keys=1\n"
@@ -2606,6 +2865,8 @@ def build_capcut_project(
     # Write timeline-scoped draft_info.json & companions inside Timelines/<timeline_id>/
     (timeline_sub / "draft_info.json").write_text(info_json_str, encoding="utf-8")
     (timeline_sub / "draft_info.json.bak").write_text(info_json_str, encoding="utf-8")
+    if sys.platform.startswith("win"):
+        (timeline_sub / "draft_content.json").write_text(info_json_str, encoding="utf-8")
     (timeline_sub / "template-2.tmp").write_text(info_json_str, encoding="utf-8")
     for fname in ("attachment_editing.json", "attachment_pc_common.json", "draft.extra"):
         src = sample_dir / fname
@@ -2674,7 +2935,7 @@ def update_root_meta_info(output_root: Path, project_dir: Path, draft_meta: Dict
         "draft_is_invisible": False,
         "draft_is_pippit_draft": False,
         "draft_is_web_article_video": False,
-        "draft_json_file": str((project_dir / "draft_info.json").resolve()),
+        "draft_json_file": str((project_dir / ("draft_content.json" if sys.platform.startswith("win") else "draft_info.json")).resolve()),
         "draft_name": draft_meta["draft_name"],
         "draft_new_version": "",
         "draft_root_path": str(output_root.resolve()),
@@ -2742,30 +3003,34 @@ def main() -> None:
 
     from agent_live import emit_agent_live
     proj_lbl = str(plan.get("project_name") or "CAedit_Project")
-    emit_agent_live(
-        "export",
-        4,
-        f"AI Agent đang xuất dự án CapCut: {proj_lbl}",
-        "Biên dịch timeline · S-Log3 · Text · Motion Overlays",
-        progress=0.80,
-        project_name=proj_lbl,
-        plan_path=str(Path(args.plan).resolve()),
-    )
+    from_gui = os.environ.get("CAEDIT_LIVE_FROM_GUI", "") == "1"
+    if args.live:
+        emit_agent_live(
+            "export",
+            4,
+            f"AI Agent đang xuất dự án CapCut: {proj_lbl}",
+            "Biên dịch timeline · DeLog · Text · Hiệu ứng CapCut",
+            progress=0.80,
+            project_name=proj_lbl,
+            plan_path=str(Path(args.plan).resolve()),
+        )
 
     project_dir, draft_meta = build_capcut_project(plan, sample_dir, output_root)
     log("Engine", f"Wrote native CapCut v193 draft_info.json & draft_meta_info.json -> {project_dir}")
 
     update_root_meta_info(output_root, project_dir, draft_meta)
     log("DONE", f"CapCut project ready at: {project_dir}")
-    emit_agent_live(
-        "export",
-        4,
-        f"Đã ghi xong dự án CapCut: {draft_meta.get('draft_name', proj_lbl)}",
-        "Đang chuyển sang bước hậu kiểm QC tự động...",
-        progress=0.90,
-        project_name=str(draft_meta.get("draft_name") or proj_lbl),
-        plan_path=str(Path(args.plan).resolve()),
-    )
+    if args.live:
+        emit_agent_live(
+            "export",
+            4,
+            f"Đã ghi xong dự án CapCut: {draft_meta.get('draft_name', proj_lbl)}",
+            "Đã xuất xong sang CapCut Desktop!" if from_gui else "Đang chuyển sang bước hậu kiểm QC tự động...",
+            progress=1.0 if from_gui else 0.90,
+            active=not from_gui,
+            project_name=str(draft_meta.get("draft_name") or proj_lbl),
+            plan_path=str(Path(args.plan).resolve()),
+        )
 
 
 if __name__ == "__main__":

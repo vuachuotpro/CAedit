@@ -56,10 +56,11 @@ def get_system_ram_gb() -> float:
 def select_default_vlm_repo() -> str:
     """
     Auto-tier local VLM quantization by system RAM (overrideable via `CAEDIT_VLM_MODEL`):
-      - macOS >= 32 GB RAM: Qwen3.5-9B-MLX-8bit (~10 GB)
-      - macOS 16-24 GB RAM: Qwen3.5-9B-MLX-4bit (~5.5 GB)
-      - Windows >= 32 GB RAM: ggml-org/Qwen2.5-VL-7B-Instruct-GGUF (Q4_K_M ~4.7 GB)
-      - Windows 16-24 GB RAM: ggml-org/Qwen2.5-VL-3B-Instruct-GGUF (Q4_K_M ~1.9 GB)
+      - macOS >= 32 GB RAM: mlx-community/Qwen3.5-9B-MLX-8bit (~10 GB)
+      - macOS 16-24 GB RAM: mlx-community/Qwen3.5-9B-MLX-4bit (~5.5 GB)
+      - Windows >= 32 GB RAM: unsloth/Qwen3.5-9B-GGUF (Q8_0 ~9.7 GB incl. mmproj)
+      - Windows 22-31 GB RAM: unsloth/Qwen3.5-9B-GGUF (Q6_K ~7.8 GB incl. mmproj)
+      - Windows < 22 GB RAM:  unsloth/Qwen3.5-9B-GGUF (Q4_K_M ~6.15 GB incl. mmproj)
     """
     env_override = os.environ.get("CAEDIT_VLM_MODEL", "").strip()
     if env_override:
@@ -71,11 +72,11 @@ def select_default_vlm_repo() -> str:
             if ram_gb >= 32.0
             else "mlx-community/Qwen3.5-9B-MLX-4bit"
         )
-    return (
-        "ggml-org/Qwen2.5-VL-7B-Instruct-GGUF"
-        if ram_gb >= 32.0
-        else "ggml-org/Qwen2.5-VL-3B-Instruct-GGUF"
-    )
+    if ram_gb >= 32.0:
+        return "unsloth/Qwen3.5-9B-GGUF (Q8_0)"
+    if ram_gb >= 22.0:
+        return "unsloth/Qwen3.5-9B-GGUF (Q6_K)"
+    return "unsloth/Qwen3.5-9B-GGUF (Q4_K_M)"
 
 
 def select_windows_vlm_gguf_spec() -> tuple[str, str, str]:
@@ -83,14 +84,20 @@ def select_windows_vlm_gguf_spec() -> tuple[str, str, str]:
     ram_gb = get_system_ram_gb()
     if ram_gb >= 32.0:
         return (
-            "ggml-org/Qwen2.5-VL-7B-Instruct-GGUF",
-            "Qwen2.5-VL-7B-Instruct-Q4_K_M.gguf",
-            "mmproj-Qwen2.5-VL-7B-Instruct-Q8_0.gguf",
+            "unsloth/Qwen3.5-9B-GGUF",
+            "Qwen3.5-9B-Q8_0.gguf",
+            "mmproj-F16.gguf",
+        )
+    if ram_gb >= 22.0:
+        return (
+            "unsloth/Qwen3.5-9B-GGUF",
+            "Qwen3.5-9B-Q6_K.gguf",
+            "mmproj-F16.gguf",
         )
     return (
-        "ggml-org/Qwen2.5-VL-3B-Instruct-GGUF",
-        "Qwen2.5-VL-3B-Instruct-Q4_K_M.gguf",
-        "mmproj-Qwen2.5-VL-3B-Instruct-Q8_0.gguf",
+        "unsloth/Qwen3.5-9B-GGUF",
+        "Qwen3.5-9B-Q4_K_M.gguf",
+        "mmproj-F16.gguf",
     )
 
 
@@ -351,7 +358,7 @@ def get_capcut_backups_dir() -> Path:
 def bootstrap_caedit_data_dir(bundle_root: Optional[Path] = None) -> Path:
     """
     Create ~/Documents/CAedit_Data/ structure and seed/sync editable resources
-    (HyperFrames_Library, Style_Profiles, Skills, Theme_Packs, Shared_Assets, CapCut_Templates)
+    (Style_Profiles, Skills, Theme_Packs, Shared_Assets, CapCut_Templates)
     from the app bundle or repo workspace without overwriting user customizations.
     """
     src_root = bundle_root or Path(__file__).resolve().parent.parent
@@ -392,13 +399,24 @@ def bootstrap_caedit_data_dir(bundle_root: Optional[Path] = None) -> Path:
     _copy_missing_tree(src_root / "Workspace" / "CapCut_Templates", data_root / "CapCut_Templates")
     _copy_missing_tree(src_root / "Workspace" / "Shared_Assets", data_root / "Shared_Assets")
 
-    # Seed AI Agent skill into Documents/CAedit_Data/Skills/caedit-director/
+    # Seed/sync system-managed AI Agent skill into Documents/CAedit_Data/Skills/caedit-director/
+    # Always refresh SKILL.md when the bundled version changes (e.g. v2.0.2 -> v2.1.1 Pure CapCut).
     for skill_cand in (
         src_root / ".agents" / "skills" / "caedit-director",
         src_root / "Skills" / "caedit-director",
     ):
         if skill_cand.is_dir():
-            _copy_missing_tree(skill_cand, get_skills_dir() / "caedit-director")
+            dst_skill_dir = get_skills_dir() / "caedit-director"
+            _copy_missing_tree(skill_cand, dst_skill_dir)
+            src_md = skill_cand / "SKILL.md"
+            dst_md = dst_skill_dir / "SKILL.md"
+            if src_md.is_file():
+                try:
+                    if not dst_md.is_file() or src_md.read_bytes() != dst_md.read_bytes():
+                        dst_md.parent.mkdir(parents=True, exist_ok=True)
+                        shutil.copy2(src_md, dst_md)
+                except OSError:
+                    pass
             break
 
     # Migrate legacy Application Support user assets/theme packs if present (non-destructive)
@@ -512,7 +530,8 @@ _GPU_POLL_TS: float = 0.0
 _GPU_POLL_RUNNING: bool = False
 
 
-def _refresh_nvidia_gpu_async() -> None:
+def _refresh_win_gpu_async(gpu_name: str) -> None:
+    """Non-blocking background GPU % poller for ALL Windows GPUs (NVIDIA, Qualcomm Adreno, Intel, AMD)."""
     global _CACHED_GPU_PCT, _GPU_POLL_TS, _GPU_POLL_RUNNING
     import threading
     import time as _time
@@ -524,15 +543,42 @@ def _refresh_nvidia_gpu_async() -> None:
 
     def _run() -> None:
         global _CACHED_GPU_PCT, _GPU_POLL_RUNNING
+        cflags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
         try:
+            if "nvidia" in (gpu_name or "").lower():
+                try:
+                    out = subprocess.check_output(
+                        ["nvidia-smi", "--query-gpu=utilization.gpu", "--format=csv,noheader,nounits"],
+                        text=True,
+                        timeout=1.5,
+                        creationflags=cflags,
+                    ).strip()
+                    if out:
+                        _CACHED_GPU_PCT = round(min(100.0, max(0.0, float(out.splitlines()[0].strip()))), 1)
+                        return
+                except Exception:
+                    pass
+
+            # Universal Windows 10/11 WDDM GPU counter (works on Qualcomm Adreno, Intel, AMD & NVIDIA)
             out = subprocess.check_output(
-                ["nvidia-smi", "--query-gpu=utilization.gpu", "--format=csv,noheader,nounits"],
+                ["typeperf", r"\GPU Engine(*)\Utilization Percentage", "-sc", "1"],
                 text=True,
-                timeout=1.5,
-                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-            ).strip()
-            if out:
-                _CACHED_GPU_PCT = float(out.splitlines()[0].strip())
+                stderr=subprocess.DEVNULL,
+                timeout=3.5,
+                creationflags=cflags,
+            )
+            data_lines = [ln.strip() for ln in out.splitlines() if ln.strip().startswith('"') and "," in ln]
+            if len(data_lines) >= 2:
+                vals = [p.strip().strip('"') for p in data_lines[-1].split(",")[1:]]
+                total = 0.0
+                for v in vals:
+                    try:
+                        fv = float(v)
+                        if fv > 0:
+                            total += fv
+                    except Exception:
+                        continue
+                _CACHED_GPU_PCT = round(min(100.0, max(0.0, total)), 1)
         except Exception:
             pass
         finally:
@@ -594,8 +640,8 @@ def get_hardware_telemetry() -> dict:
         pass
 
     gpu_pct = None
-    if IS_WIN and "nvidia" in gpu_name.lower():
-        _refresh_nvidia_gpu_async()
+    if IS_WIN:
+        _refresh_win_gpu_async(gpu_name)
         gpu_pct = _CACHED_GPU_PCT
 
     return {
