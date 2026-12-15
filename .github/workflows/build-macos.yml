@@ -69,7 +69,7 @@ jobs:
           PY_BIN="$RES_DIR/python_runtime/bin/python3"
           "$PY_BIN" -m pip install --upgrade pip
           "$PY_BIN" -m pip install --no-cache-dir --target "$RES_DIR/python_site" \
-            mlx-vlm mlx-audio huggingface-hub Pillow numpy opencv-python-headless scipy soundfile psutil
+            mlx-vlm mlx-audio huggingface-hub Pillow numpy opencv-python-headless scipy soundfile librosa psutil
 
       - name: Generate AppIcon, Bundle Engine, Workspace, Skills & Static FFmpeg
         run: |
@@ -158,7 +158,7 @@ jobs:
           find "$APP_BUNDLE" -name "__pycache__" -type d -exec rm -rf {} + 2>/dev/null || true
           find "$APP_BUNDLE" -name "*.pyc" -o -name ".DS_Store" -delete 2>/dev/null || true
 
-          codesign --force --sign - "$RES_DIR/bin/ffmpeg" "$RES_DIR/bin/ffprobe"
+          codesign --force --sign - "$RES_DIR/python_runtime/bin/python3" "$RES_DIR/bin/ffmpeg" "$RES_DIR/bin/ffprobe"
           find "$RES_DIR/python_runtime/lib" -type f \( -name "*.so" -o -name "*.dylib" \) -exec codesign --force --sign - {} + >/dev/null 2>&1 || true
           find "$RES_DIR/python_site" -type f \( -name "*.so" -o -name "*.dylib" \) -exec codesign --force --sign - {} + >/dev/null 2>&1 || true
           codesign --force --sign - "$APP_BUNDLE"
