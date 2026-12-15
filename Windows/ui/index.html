@@ -1089,6 +1089,13 @@
         document.getElementById('stageLbl').textContent = st.current_stage || '';
         const pct = st.progress_total > 0 ? Math.min(100, Math.round((st.progress_current / st.progress_total) * 100)) : 18;
         document.getElementById('barFill').style.width = pct + '%';
+      } else if (st.agent_live && st.agent_live.active) {
+        const pct = Math.max(2, Math.min(100, Math.round((Number(st.agent_live.progress) || 0) * 100)));
+        pBox.classList.add('show');
+        document.getElementById('phaseLbl').textContent = st.agent_live.title || 'AI Agent đang thực thi...';
+        document.getElementById('ratioLbl').textContent = `${pct}%`;
+        document.getElementById('stageLbl').textContent = st.agent_live.detail || '';
+        document.getElementById('barFill').style.width = pct + '%';
       } else {
         pBox.classList.remove('show');
       }

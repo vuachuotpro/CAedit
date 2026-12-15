@@ -735,6 +735,13 @@ def run_archive_pipeline(
         else:
             print(f"[{tag}] {msg}", flush=True)
 
+    def _emit_live(stage: str, step_idx: int, title: str, detail: str = "", progress: float = 0.0) -> None:
+        try:
+            from agent_live import emit_agent_live
+            emit_agent_live(stage, step_idx, title, detail, progress=progress, active=True)
+        except Exception:
+            pass
+
     total_files = sum(len(v) for v in groups.values())
     total_folders = len(groups)
     cache_root = output_context_path.parent
@@ -746,6 +753,13 @@ def run_archive_pipeline(
         "ARCHIVE",
         f"Large Archive Mode enabled: {total_files} files across {total_folders} folders "
         f"(RAM-safe batch={batch_size}, workers={workers}, per-clip Resume)",
+    )
+    _emit_live(
+        "archive_init",
+        1,
+        f"Khởi động Archive Engine ({total_folders} thư mục · {total_files} tệp)",
+        f"batch={batch_size} · workers={workers}",
+        progress=0.03,
     )
 
     detected_log_profiles: Set[str] = set()
@@ -772,6 +786,13 @@ def run_archive_pipeline(
         _log("PHASE", f"1/2 Nhận diện Voiceover / A-Roll ({len(vo_candidates)} tệp)")
         for idx, (fkey, fp) in enumerate(vo_candidates, start=1):
             _log("PROGRESS", f"{idx}/{len(vo_candidates)} {fp.name}")
+            _emit_live(
+                "archive_vo",
+                1,
+                f"Pass 1/3: Nhận diện VO / A-Roll ({idx}/{len(vo_candidates)})",
+                fp.name,
+                progress=0.04 + 0.11 * (idx / max(1, len(vo_candidates))),
+            )
             try:
                 meta = inspect_media(fp, luts_dir=luts_dir)
                 if meta.color_space == "LOG" and meta.log_profile:
@@ -868,11 +889,25 @@ def run_archive_pipeline(
                     sheets = [Path(s) for s in (cached.get("contact_sheets") or []) if Path(s).is_file()]
                     folder_summaries.append(_summarize_folder_index(f_slug, fkey, cached["clips"], sheets, idx_file))
                     _log("PROGRESS", f"{f_idx}/{total_folders} [CACHE] {fkey} ({len(cached['clips'])} clips)")
+                    _emit_live(
+                        "archive_index",
+                        2,
+                        f"Pass 2/3: Thư mục {f_idx}/{total_folders} [CACHE]",
+                        f"{fkey} ({len(cached['clips'])} clips)",
+                        progress=0.16 + 0.70 * (f_idx / max(1, total_folders)),
+                    )
                     continue
             except Exception:
                 pass
 
         _log("PROGRESS", f"{f_idx}/{total_folders} {fkey} ({len(video_files)} clips)")
+        _emit_live(
+            "archive_index",
+            2,
+            f"Pass 2/3: Phân tích thư mục {f_idx}/{total_folders}",
+            f"{fkey} ({len(video_files)} clips)",
+            progress=0.16 + 0.70 * ((f_idx - 1) / max(1, total_folders)),
+        )
         folder_clips: List[Dict[str, Any]] = []
 
         # Per-clip Crash-Resume checkpoint: reload already-analyzed clips inside an interrupted folder!
@@ -1070,6 +1105,13 @@ def run_archive_pipeline(
     )
 
     # Build local two-level Multilingual Vector Index (`vector_index.npz` + `vector_meta.json`)
+    _emit_live(
+        "archive_vector",
+        2,
+        "Pass 3/3: Đang tạo chỉ mục Vector đa ngôn ngữ",
+        f"{len(folder_summaries)} thư mục sự kiện",
+        progress=0.90,
+    )
     vec_backend = "none"
     try:
         from vector_store import build_archive_vector_index
@@ -1081,6 +1123,14 @@ def run_archive_pipeline(
             output_context_path.write_text(json.dumps(context_payload, indent=2, ensure_ascii=False), encoding="utf-8")
     except Exception as exc:
         _log("WARN", f"Vector index build skipped: {exc}")
+
+    _emit_live(
+        "archive_ready",
+        2,
+        f"Hoàn tất lập chỉ mục Archive ({len(folder_summaries)} thư mục)",
+        f"{len(vo_chapters)} chương VO · Vector: {vec_backend}",
+        progress=1.0,
+    )
 
     _log(
         "DONE",

@@ -567,6 +567,13 @@ def cmd_archive_chapters(args: argparse.Namespace) -> None:
         print(json.dumps({"ok": False, "error": f"Analysis file not found: {analysis_path}"}, ensure_ascii=False))
         sys.exit(1)
     data = json.loads(analysis_path.read_text(encoding="utf-8"))
+    emit_agent_live(
+        "archive_chapters",
+        2,
+        "AI Agent đang đọc danh sách Chương VO",
+        f"{len(data.get('vo_chapters') or [])} chương · {len(data.get('folder_summaries') or [])} thư mục",
+        progress=0.25,
+    )
     out = {
         "ok": True,
         "archive_mode": bool(data.get("archive_mode")),
@@ -599,6 +606,13 @@ def cmd_search_archive(args: argparse.Namespace) -> None:
         folder_filter=folders or None,
         top_k=max(5, int(args.top)),
     )
+    emit_agent_live(
+        "search_archive",
+        2,
+        "AI Agent đang lọc B-Roll từ kho Archive",
+        f"'{(args.query or '')[:42]}' -> {res.get('matched_count', 0)} clip",
+        progress=0.40,
+    )
     print(json.dumps(res, ensure_ascii=False, indent=2))
 
 
@@ -611,6 +625,15 @@ def cmd_export_chapter_bundle(args: argparse.Namespace) -> None:
         top_k=max(5, int(args.top)),
         extra_folders=folders or None,
     )
+    sheets = res.get("relevant_contact_sheets") or []
+    emit_agent_live(
+        "chapter_bundle",
+        3,
+        f"AI Agent đang đóng gói chương {args.chapter}",
+        f"{res.get('candidate_clip_count', 0)} clip ứng viên",
+        progress=0.60,
+        preview_image=str(sheets[0]) if sheets else "",
+    )
     print(json.dumps(res, ensure_ascii=False, indent=2))
 
 
@@ -622,6 +645,13 @@ def cmd_archive_overview(args: argparse.Namespace) -> None:
         sys.exit(1)
     data = json.loads(analysis_path.read_text(encoding="utf-8"))
     vec_ready = (analysis_path.parent / "vector_index.npz").is_file()
+    emit_agent_live(
+        "archive_overview",
+        2,
+        "AI Agent đang đọc tổng quan kho & lập đề xuất tổng",
+        f"{len(data.get('vo_chapters') or [])} chương VO · {len(data.get('folder_summaries') or [])} thư mục sự kiện",
+        progress=0.22,
+    )
     out = {
         "ok": True,
         "archive_mode": bool(data.get("archive_mode")),
@@ -660,12 +690,28 @@ def cmd_vector_search(args: argparse.Namespace) -> None:
     """Level 1 Progressive Drill-Down: true multilingual semantic vector search over folders & clips."""
     from vector_store import vector_search_archive
     folders = [x.strip() for x in (args.folders or "").split(",") if x.strip()]
+    emit_agent_live(
+        "vector_search",
+        2,
+        "AI Agent đang tìm kiếm Vector đa ngôn ngữ",
+        f"Query: '{(args.query or '')[:46]}'",
+        progress=0.36,
+    )
     res = vector_search_archive(
         analysis_path=Path(args.analysis),
         query=args.query or "",
         level=args.level,
         folder_filter=folders or None,
         top_k=max(3, int(args.top)),
+    )
+    sheets = res.get("contact_sheets") or []
+    emit_agent_live(
+        "vector_search",
+        2,
+        "AI Agent tìm Vector hoàn tất",
+        f"'{(args.query or '')[:36]}' -> {res.get('matched_clip_count', len(res.get('matched_folders') or []))} kết quả",
+        progress=0.42,
+        preview_image=str(sheets[0]) if sheets else "",
     )
     print(json.dumps(res, ensure_ascii=False, indent=2))
 
@@ -678,6 +724,15 @@ def cmd_inspect_folder_detail(args: argparse.Namespace) -> None:
         folder_query=args.folder,
         limit=max(5, int(args.limit)),
     )
+    sheets = res.get("contact_sheets") or []
+    emit_agent_live(
+        "folder_detail",
+        3,
+        f"AI Agent đang soi thư mục: {res.get('folder_name') or args.folder}",
+        f"{res.get('returned_clips', 0)}/{res.get('total_clips_in_folder', 0)} clips",
+        progress=0.52,
+        preview_image=str(sheets[0]) if sheets else "",
+    )
     print(json.dumps(res, ensure_ascii=False, indent=2))
 
 
@@ -688,7 +743,31 @@ def cmd_merge_plans(args: argparse.Namespace) -> None:
         out_path=Path(args.out),
         project_name=args.project_name or "",
     )
+    emit_agent_live(
+        "merge_plans",
+        4,
+        f"AI Agent đã gộp {res.get('chapters_merged', len(args.plans))} chương thành Master Plan",
+        f"{res.get('total_duration_sec', 0)}s · {res.get('a_roll_count', 0)} A-Roll · {res.get('b_roll_count', 0)} B-Roll",
+        progress=0.78,
+        project_name=args.project_name or "",
+        plan_path=str(args.out),
+    )
     print(json.dumps(res, ensure_ascii=False, indent=2))
+
+
+def cmd_agent_status(args: argparse.Namespace) -> None:
+    """Explicit lightweight status heartbeat so AI Agent can report chapter/planning progress live to CAedit UI."""
+    emit_agent_live(
+        args.stage,
+        int(args.step),
+        args.title,
+        args.detail or "",
+        active=(not bool(args.done)),
+        progress=float(args.progress),
+        project_name=args.project_name or "",
+        plan_path=args.plan_path or "",
+    )
+    print(json.dumps({"ok": True, "stage": args.stage, "progress": float(args.progress)}, ensure_ascii=False))
 
 
 def main() -> None:
@@ -743,6 +822,16 @@ def main() -> None:
     p_mp.add_argument("--out", required=True)
     p_mp.add_argument("--project-name", default="")
 
+    p_st = sub.add_parser("agent-status", help="Push live chapter/planning progress & log heartbeat to CAedit HUD")
+    p_st.add_argument("--stage", default="planning")
+    p_st.add_argument("--step", type=int, default=3)
+    p_st.add_argument("--progress", type=float, default=0.5)
+    p_st.add_argument("--title", required=True)
+    p_st.add_argument("--detail", default="")
+    p_st.add_argument("--project-name", default="")
+    p_st.add_argument("--plan-path", default="")
+    p_st.add_argument("--done", action="store_true")
+
     p_hf = sub.add_parser("render-hyperframe", help="Compile HyperFrames HTML -> transparent ProRes 4444 .mov + visual QC composite PNG")
     p_hf.add_argument("--html", required=True, help="HyperFrames composition folder or .html file")
     p_hf.add_argument("--out", required=True, help="Output transparent ProRes 4444 .mov path")
@@ -794,6 +883,8 @@ def main() -> None:
         cmd_export_chapter_bundle(args)
     elif args.cmd == "merge-plans":
         cmd_merge_plans(args)
+    elif args.cmd == "agent-status":
+        cmd_agent_status(args)
     elif args.cmd == "render-hyperframe":
         cmd_render_hyperframe(args)
     elif args.cmd == "list-templates":

@@ -30,3 +30,9 @@ Khi `analysis_<mode>.json` có `"archive_mode": true`, **KHÔNG** đọc toàn b
 4. **Dựng từng chương & Gộp Master Plan**: lập kịch bản chuẩn `video_segments` cho từng chương (`plan_ch_01.json`, `plan_ch_02.json`...), sau đó gộp thành 1 kịch bản tổng duy nhất bằng:
    `<python> Engine/agent_toolkit.py merge-plans --plans plan_ch_01.json plan_ch_02.json ... --out master_plan.json --project-name "<Tên dự án>"`
 5. **Xuất CapCut & QC**: xuất `master_plan.json` sang CapCut (`capcut_engine.py`, tự áp đúng DeLog `.cube` theo từng clip) và chạy `qc-draft` như bình thường.
+
+## 3. Đồng bộ Thanh Tiến Trình & Log Trực Tiếp lên CAedit UI (Bắt buộc)
+- Mọi lệnh CLI (`pipeline.py`, `archive-overview`, `vector-search`, `inspect-folder-detail`, `export-chapter-bundle`, `merge-plans`, `capcut_engine.py`, `qc-draft`) đều **tự động** cập nhật `~/Documents/CAedit_Data/Cache/agent_live.json` để thanh tiến trình và Log trên CAedit nhảy theo thời gian thực.
+- Khi AI Agent chuyển sang bước lập kế hoạch dài hoặc bắt đầu dựng từng chương (`ch_01..ch_N`), hãy gọi thêm lệnh siêu nhẹ `agent-status` để người dùng luôn thấy chính xác Agent đang dựng đến chương nào:
+  `<python> Engine/agent_toolkit.py agent-status --stage planning --step 3 --progress 0.65 --title "Đang dựng Chương 3/8: Đà Lạt" --detail "Đang ghép 18 clip B-Roll + chữ"`
+- Khi đã hoàn tất toàn bộ và pass `qc-draft`, gọi `agent-status --stage done --step 5 --progress 1.0 --title "Hoàn tất dự án CapCut" --done` để đóng trạng thái chạy.

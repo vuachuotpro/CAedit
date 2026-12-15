@@ -61,7 +61,7 @@ def emit_agent_live(
         ev_line = f"{title}" + (f" · {detail}" if detail else "")
         if not events or events[-1].get("text") != ev_line:
             events.append({"time": ts_str, "stage": stage, "text": ev_line})
-        events = events[-6:]
+        events = events[-24:]
 
         payload: Dict[str, Any] = {
             "active": bool(active),

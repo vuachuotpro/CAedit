@@ -440,6 +440,7 @@ class CAeditBridge:
         self.show_missing_delog_popup: bool = False
         self.contact_sheets: List[str] = []
         self.current_folder: Optional[Path] = None
+        self._seen_agent_events: set[str] = set()
         self._lock = threading.Lock()
         self._window: Any = None
         # Warm up psutil cpu_percent baseline
@@ -652,6 +653,16 @@ class CAeditBridge:
                 age = time.time() - float(data.get("updated_at") or 0)
                 if age < (900 if data.get("active") else 420):
                     live_obj = data
+                    for ev in (data.get("recent_events") or []):
+                        t_s = str(ev.get("time") or "")
+                        stg = str(ev.get("stage") or "")
+                        txt = str(ev.get("text") or "")
+                        ekey = f"{t_s}|{stg}|{txt}"
+                        if txt and ekey not in self._seen_agent_events:
+                            self._seen_agent_events.add(ekey)
+                            self._append_log(f"[AGENT {t_s}] {txt}")
+                    if len(self._seen_agent_events) > 200:
+                        self._seen_agent_events.clear()
         except Exception:
             live_obj = None
 

@@ -109,6 +109,7 @@ final class AppViewModel: ObservableObject {
     private var agentLiveTimer: Timer?
     private var lastAgentLiveMtime: Date?
     private var lastLoadedAgentPlanPath: String = ""
+    private var seenAgentLiveEventKeys: Set<String> = []
 
     let minRequiredStorageGB: Double = 50.0
 
@@ -172,6 +173,25 @@ final class AppViewModel: ObservableObject {
         let age = Date().timeIntervalSince1970 - decoded.updated_at
         guard age < 900 else { return }
         agentLive = decoded
+        // Mirror every new AI Agent action directly into CAedit's Console Log & Progress Bar
+        if let events = decoded.recent_events {
+            for ev in events {
+                let key = "\(ev.time)|\(ev.stage)|\(ev.text)"
+                if !seenAgentLiveEventKeys.contains(key) {
+                    seenAgentLiveEventKeys.insert(key)
+                    appendLog("[AGENT \(ev.time)] \(ev.text)")
+                }
+            }
+            if seenAgentLiveEventKeys.count > 200 {
+                seenAgentLiveEventKeys.removeAll()
+            }
+        }
+        if !isRunning {
+            currentPhaseLabel = decoded.title
+            currentStageText = decoded.detail
+            progressTotal = 100
+            progressCurrent = max(0, min(100, Int((decoded.progress * 100.0).rounded())))
+        }
         // Auto-load exported Agent director plan into CAedit so Timeline Draft unlocks automatically!
         if let pPath = decoded.plan_path, !pPath.isEmpty, pPath != lastLoadedAgentPlanPath,
            fm.fileExists(atPath: pPath),
