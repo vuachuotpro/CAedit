@@ -1,4 +1,4 @@
-name: Build CAedit v2.1 for macOS (Apple Silicon DMG)
+name: Build CAedit v2.2 for macOS (Apple Silicon DMG)
 
 on:
   push:
@@ -22,6 +22,8 @@ jobs:
           if [[ "${{ github.ref }}" == refs/tags/v* ]]; then
             v="${{ github.ref_name }}"
             v="${v#v}"
+          elif [[ "${{ github.ref_name }}" == "test-v2.2" ]]; then
+            v="2.2.0"
           else
             v="2.1.1"
           fi
@@ -174,7 +176,7 @@ jobs:
             exit 1
           fi
           PYTHONHOME="$RES_DIR/python_runtime" PYTHONPATH="$RES_DIR/python_site:$RES_DIR/Engine" PYTHONNOUSERSITE=1 \
-            "$RES_DIR/python_runtime/bin/python3" -c "import mlx_vlm, mlx_audio, cv2, PIL, numpy, scipy, soundfile, psutil, huggingface_hub; print('[OK] macOS AI Engine verified!')"
+            "$RES_DIR/python_runtime/bin/python3" -c "import mlx_vlm, mlx_audio, cv2, PIL, numpy, scipy, soundfile, psutil, huggingface_hub, archive_indexer, vector_store; print('[OK] macOS AI Engine + v2.2 Archive/Vector verified!')"
           PYTHONHOME="$RES_DIR/python_runtime" PYTHONPATH="$RES_DIR/python_site:$RES_DIR/Engine" PYTHONNOUSERSITE=1 \
             "$RES_DIR/python_runtime/bin/python3" "$RES_DIR/Engine/agent_toolkit.py" inspect-catalog | head -n 12
           chmod +x scripts/build_macos_dmg.sh

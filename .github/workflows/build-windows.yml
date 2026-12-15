@@ -1,4 +1,4 @@
-name: Build CAedit v2.1 for Windows (x64 & Native ARM64)
+name: Build CAedit v2.2 for Windows (x64 & Native ARM64)
 
 on:
   push:
@@ -27,6 +27,8 @@ jobs:
         run: |
           if ("${{ github.ref }}" -like "refs/tags/v*") {
             $v = "${{ github.ref_name }}".TrimStart("v")
+          } elseif ("${{ github.ref_name }}" -eq "test-v2.2") {
+            $v = "2.2.0"
           } else {
             $v = "2.1.1"
           }
@@ -82,6 +84,8 @@ jobs:
         run: |
           if ("${{ github.ref }}" -like "refs/tags/v*") {
             $v = "${{ github.ref_name }}".TrimStart("v")
+          } elseif ("${{ github.ref_name }}" -eq "test-v2.2") {
+            $v = "2.2.0"
           } else {
             $v = "2.1.1"
           }
