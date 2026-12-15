@@ -53,50 +53,96 @@ def get_system_ram_gb() -> float:
     return 16.0
 
 
-def select_default_vlm_repo() -> str:
+def get_vlm_hardware_recommendation() -> dict:
     """
-    Auto-tier local VLM quantization by system RAM (overrideable via `CAEDIT_VLM_MODEL`):
-      - macOS >= 32 GB RAM: mlx-community/Qwen3.5-9B-MLX-8bit (~10 GB)
-      - macOS 16-24 GB RAM: mlx-community/Qwen3.5-9B-MLX-4bit (~5.5 GB)
-      - Windows >= 32 GB RAM: unsloth/Qwen3.5-9B-GGUF (Q8_0 ~9.7 GB incl. mmproj)
-      - Windows 22-31 GB RAM: unsloth/Qwen3.5-9B-GGUF (Q6_K ~7.8 GB incl. mmproj)
-      - Windows < 22 GB RAM:  unsloth/Qwen3.5-9B-GGUF (Q4_K_M ~6.15 GB incl. mmproj)
+    Detect hardware tier and recommend VLM model for v2.2 Large Archive Engine:
+      - Default everywhere (especially 16GB RAM / CPU-only): Qwen3-VL-4B (Q4_K_M / 4bit)
+      - High-spec machines (RAM >= 32 GB): suggest optional upgrade to Qwen3.5-9B
+    """
+    ram_gb = get_system_ram_gb()
+    active_tier = os.environ.get("CAEDIT_VLM_TIER", "4b").strip().lower()
+    if active_tier not in ("4b", "9b"):
+        active_tier = "4b"
+    can_upgrade_9b = ram_gb >= 32.0
+    if IS_MAC:
+        model_4b = "mlx-community/Qwen3-VL-4B-Instruct-8bit" if ram_gb >= 32.0 else "mlx-community/Qwen3-VL-4B-Instruct-4bit"
+        model_9b = "mlx-community/Qwen3.5-9B-MLX-8bit" if ram_gb >= 32.0 else "mlx-community/Qwen3.5-9B-MLX-4bit"
+    else:
+        model_4b = "unsloth/Qwen3-VL-4B-Instruct-GGUF (Q4_K_M)"
+        model_9b = "unsloth/Qwen3.5-9B-GGUF (Q8_0)" if ram_gb >= 32.0 else "unsloth/Qwen3.5-9B-GGUF (Q4_K_M)"
+    return {
+        "ram_gb": round(ram_gb, 1),
+        "active_tier": active_tier,
+        "default_tier": "4b",
+        "can_upgrade_9b": can_upgrade_9b,
+        "model_4b": model_4b,
+        "model_9b": model_9b,
+        "upgrade_hint": (
+            f"Phát hiện máy RAM {ram_gb:.0f}GB — có thể nâng lên Qwen3.5-9B để nhận diện chi tiết hơn (mặc định đang dùng Qwen3-VL-4B tối ưu tốc độ)."
+            if can_upgrade_9b
+            else f"Máy RAM {ram_gb:.0f}GB — tối ưu mặc định Qwen3-VL-4B Q4_K_M (an toàn cho CPU-only & 16GB RAM)."
+        ),
+    }
+
+
+def select_default_vlm_repo(tier: Optional[str] = None) -> str:
+    """
+    Auto-select local VLM model (overrideable via `CAEDIT_VLM_MODEL` or `CAEDIT_VLM_TIER=4b|9b`):
+      - Default (`4b`): Qwen3-VL-4B-Instruct (Q4_K_M on Windows ~2.5GB, 4bit/8bit MLX on macOS)
+      - High-spec opt-in (`9b`): Qwen3.5-9B (Q8_0/Q6_K/Q4_K_M on Windows, 8bit/4bit MLX on macOS)
     """
     env_override = os.environ.get("CAEDIT_VLM_MODEL", "").strip()
     if env_override:
         return env_override
+    chosen = (tier or os.environ.get("CAEDIT_VLM_TIER", "4b")).strip().lower()
     ram_gb = get_system_ram_gb()
+    if chosen == "9b":
+        if IS_MAC:
+            return (
+                "mlx-community/Qwen3.5-9B-MLX-8bit"
+                if ram_gb >= 32.0
+                else "mlx-community/Qwen3.5-9B-MLX-4bit"
+            )
+        if ram_gb >= 32.0:
+            return "unsloth/Qwen3.5-9B-GGUF (Q8_0)"
+        if ram_gb >= 22.0:
+            return "unsloth/Qwen3.5-9B-GGUF (Q6_K)"
+        return "unsloth/Qwen3.5-9B-GGUF (Q4_K_M)"
+    # Default: Qwen3-VL-4B (CPU-only & 16GB RAM friendly)
     if IS_MAC:
         return (
-            "mlx-community/Qwen3.5-9B-MLX-8bit"
+            "mlx-community/Qwen3-VL-4B-Instruct-8bit"
             if ram_gb >= 32.0
-            else "mlx-community/Qwen3.5-9B-MLX-4bit"
+            else "mlx-community/Qwen3-VL-4B-Instruct-4bit"
         )
-    if ram_gb >= 32.0:
-        return "unsloth/Qwen3.5-9B-GGUF (Q8_0)"
-    if ram_gb >= 22.0:
-        return "unsloth/Qwen3.5-9B-GGUF (Q6_K)"
-    return "unsloth/Qwen3.5-9B-GGUF (Q4_K_M)"
+    return "unsloth/Qwen3-VL-4B-Instruct-GGUF (Q4_K_M)"
 
 
-def select_windows_vlm_gguf_spec() -> tuple[str, str, str]:
-    """Return (hf_repo, model_gguf_filename, mmproj_gguf_filename) tiered by Windows RAM."""
-    ram_gb = get_system_ram_gb()
-    if ram_gb >= 32.0:
+def select_windows_vlm_gguf_spec(tier: Optional[str] = None) -> tuple[str, str, str]:
+    """Return (hf_repo, model_gguf_filename, mmproj_gguf_filename) for Windows llama-server."""
+    chosen = (tier or os.environ.get("CAEDIT_VLM_TIER", "4b")).strip().lower()
+    if chosen == "9b":
+        ram_gb = get_system_ram_gb()
+        if ram_gb >= 32.0:
+            return (
+                "unsloth/Qwen3.5-9B-GGUF",
+                "Qwen3.5-9B-Q8_0.gguf",
+                "mmproj-F16.gguf",
+            )
+        if ram_gb >= 22.0:
+            return (
+                "unsloth/Qwen3.5-9B-GGUF",
+                "Qwen3.5-9B-Q6_K.gguf",
+                "mmproj-F16.gguf",
+            )
         return (
             "unsloth/Qwen3.5-9B-GGUF",
-            "Qwen3.5-9B-Q8_0.gguf",
-            "mmproj-F16.gguf",
-        )
-    if ram_gb >= 22.0:
-        return (
-            "unsloth/Qwen3.5-9B-GGUF",
-            "Qwen3.5-9B-Q6_K.gguf",
+            "Qwen3.5-9B-Q4_K_M.gguf",
             "mmproj-F16.gguf",
         )
     return (
-        "unsloth/Qwen3.5-9B-GGUF",
-        "Qwen3.5-9B-Q4_K_M.gguf",
+        "unsloth/Qwen3-VL-4B-Instruct-GGUF",
+        "Qwen3-VL-4B-Instruct-Q4_K_M.gguf",
         "mmproj-F16.gguf",
     )
 

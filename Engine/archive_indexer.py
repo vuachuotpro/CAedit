@@ -89,15 +89,85 @@ def should_use_archive_mode(source_dir: Path, files: List[Path]) -> Tuple[bool, 
     return use_archive, groups
 
 
+def _file_fingerprint(fp: Path) -> List[Any]:
+    try:
+        st = fp.stat()
+        return [fp.name, int(st.st_size), int(st.st_mtime)]
+    except OSError:
+        return [fp.name, 0, 0]
+
+
 def _folder_fingerprint(folder_files: List[Path]) -> List[List[Any]]:
-    fp_list = []
-    for f in sorted(folder_files, key=lambda p: p.name.lower()):
-        try:
-            st = f.stat()
-            fp_list.append([f.name, int(st.st_size), int(st.st_mtime)])
-        except OSError:
-            fp_list.append([f.name, 0, 0])
-    return fp_list
+    return [_file_fingerprint(f) for f in sorted(folder_files, key=lambda p: p.name.lower())]
+
+
+def _compute_archive_ram_budget() -> Tuple[int, int]:
+    """
+    Return (batch_size, workers) scaled safely to host RAM so 16GB / CPU-only machines
+    never overflow memory during 950GB archive indexing.
+    """
+    from platform_compat import get_system_ram_gb
+    ram_gb = get_system_ram_gb()
+    cpu_n = os.cpu_count() or 4
+    if ram_gb <= 18.0:
+        return 4, 2
+    if ram_gb <= 28.0:
+        return 8, min(4, max(2, cpu_n // 2))
+    return 16, (min(4, max(2, cpu_n // 2)) if sys.platform == "win32" else min(6, max(4, cpu_n)))
+
+
+def _resolve_brief_vo_targets(custom_brief: str, groups: Dict[str, List[Path]]) -> List[Tuple[str, Path]]:
+    """
+    Parse explicit VO / A-Roll filenames mentioned in `custom_brief` (e.g. 'VO: Recap_2026.wav'
+    or 'A-Roll: C0015.MP4') and match them deterministically against the archive tree.
+    When matched, Pass 1 transcribes ONLY these designated files so event audio/music never confuses the spine.
+    """
+    brief = (custom_brief or "").strip()
+    if not brief:
+        return []
+
+    # Collect explicit filename tokens with known media extensions or quoted/labeled targets
+    all_exts = sorted(VIDEO_EXTENSIONS | AUDIO_EXTENSIONS)
+    ext_pat = "|".join(re.escape(e.lstrip(".")) for e in all_exts)
+    explicit_names: List[str] = []
+    for m in re.finditer(rf'["\']?([^\s"\'<>|,;()\[\]]+\.(?:{ext_pat}))["\']?', brief, flags=re.IGNORECASE):
+        token = m.group(1).replace("\\", "/").strip()
+        if token:
+            explicit_names.append(token.lower())
+
+    if not explicit_names:
+        return []
+
+    matched: List[Tuple[str, Path]] = []
+    seen_paths: Set[str] = set()
+    for fkey, flist in groups.items():
+        for fp in flist:
+            fname_low = fp.name.lower()
+            rel_low = f"{fkey}/{fp.name}".replace("\\", "/").lower()
+            for target in explicit_names:
+                t_base = target.rsplit("/", 1)[-1]
+                if fname_low == t_base or rel_low.endswith(target):
+                    resolved = str(fp.resolve())
+                    if resolved not in seen_paths:
+                        seen_paths.add(resolved)
+                        matched.append((fkey, fp))
+                    break
+    return matched
+
+
+def _extract_folder_date(folder_key: str) -> str:
+    """Infer YYYY-MM-DD or YYYY-MM date hint from event folder names (e.g. '2026-03_Dalat', '20260315_Event', 'T03_Tet')."""
+    s = str(folder_key or "")
+    m_ymd = re.search(r"(20\d{2})[-_.]?([01]\d)[-_.]?([0-3]\d)", s)
+    if m_ymd:
+        return f"{m_ymd.group(1)}-{m_ymd.group(2)}-{m_ymd.group(3)}"
+    m_ym = re.search(r"(20\d{2})[-_.]?([01]\d)(?!\d)", s)
+    if m_ym:
+        return f"{m_ym.group(1)}-{m_ym.group(2)}"
+    m_thang = re.search(r"(?:thang|t)\s*0?([1-9]|1[0-2])\b", _ascii_norm(s))
+    if m_thang:
+        return f"month-{int(m_thang.group(1)):02d}"
+    return ""
 
 
 def _is_voiceover_candidate(fp: Path, folder_key: str) -> bool:
@@ -207,6 +277,11 @@ def _summarize_folder_index(
     index_path: Path,
 ) -> Dict[str, Any]:
     dates = sorted({str((c.get("metadata") or {}).get("creation_time") or "")[:10] for c in clips if (c.get("metadata") or {}).get("creation_time")})
+    log_profiles = sorted({
+        str((c.get("metadata") or {}).get("log_profile") or "")
+        for c in clips
+        if (c.get("metadata") or {}).get("color_space") == "LOG" and (c.get("metadata") or {}).get("log_profile")
+    })
     ocrs: List[str] = []
     descs: List[str] = []
     tags: Set[str] = set()
@@ -222,11 +297,15 @@ def _summarize_folder_index(
         if d and d not in ("Visual B-Roll clip", "A-Roll Host clip", "Visual B-roll segment") and len(descs) < 6:
             descs.append(d[:140])
 
+    inferred_date = _extract_folder_date(folder_key)
+    date_range = f"{dates[0]}..{dates[-1]}" if len(dates) >= 2 else (dates[0] if dates else inferred_date)
     return {
         "folder_id": folder_id,
         "folder_name": folder_key,
+        "folder_date": inferred_date,
         "clip_count": len(clips),
-        "date_range": f"{dates[0]}..{dates[-1]}" if len(dates) >= 2 else (dates[0] if dates else ""),
+        "date_range": date_range,
+        "log_profiles": log_profiles,
         "ocr_texts": ocrs[:12],
         "tags": sorted(tags)[:10],
         "sample_descriptions": descs,
@@ -577,9 +656,12 @@ def run_archive_pipeline(
     folders_cache_root = cache_root / "folders"
     folders_cache_root.mkdir(parents=True, exist_ok=True)
 
-    _log("ARCHIVE", f"Large Archive Mode enabled: {total_files} files across {total_folders} folders (Zero-RAM-Overflow + Resume)")
-    cpu_n = os.cpu_count() or 6
-    workers = min(4, max(2, cpu_n // 2)) if sys.platform == "win32" else min(6, max(4, cpu_n))
+    batch_size, workers = _compute_archive_ram_budget()
+    _log(
+        "ARCHIVE",
+        f"Large Archive Mode enabled: {total_files} files across {total_folders} folders "
+        f"(RAM-safe batch={batch_size}, workers={workers}, per-clip Resume)",
+    )
 
     detected_log_profiles: Set[str] = set()
     missing_luts: Set[str] = set()
@@ -589,12 +671,17 @@ def run_archive_pipeline(
     portrait_count = 0
     landscape_count = 0
 
-    # --- PASS 1: Voiceover / Audio / Explicit A-Roll (keep ASR loaded once) ---
-    vo_candidates: List[Tuple[str, Path]] = []
-    for fkey, flist in groups.items():
-        for fp in flist:
-            if _is_voiceover_candidate(fp, fkey):
-                vo_candidates.append((fkey, fp))
+    # --- PASS 1: Voiceover / Audio / Explicit A-Roll (Brief-designated first, else heuristic fallback) ---
+    brief_vo = _resolve_brief_vo_targets(custom_brief, groups)
+    if brief_vo:
+        vo_candidates = brief_vo
+        _log("ARCHIVE", f"Brief-designated VO/A-Roll locked ({len(vo_candidates)}): {', '.join(fp.name for _, fp in vo_candidates)}")
+    else:
+        vo_candidates = []
+        for fkey, flist in groups.items():
+            for fp in flist:
+                if _is_voiceover_candidate(fp, fkey):
+                    vo_candidates.append((fkey, fp))
 
     if vo_candidates and mode != "food_silent":
         _log("PHASE", f"1/2 Nhận diện Voiceover / A-Roll ({len(vo_candidates)} tệp)")
@@ -703,9 +790,47 @@ def run_archive_pipeline(
         _log("PROGRESS", f"{f_idx}/{total_folders} {fkey} ({len(video_files)} clips)")
         folder_clips: List[Dict[str, Any]] = []
 
-        # Process folder in small RAM-bounded batches (max 24 clips in RAM at once)
-        for b_start in range(0, len(video_files), MAX_RAM_BATCH_SIZE):
-            batch_files = video_files[b_start : b_start + MAX_RAM_BATCH_SIZE]
+        # Per-clip Crash-Resume checkpoint: reload already-analyzed clips inside an interrupted folder!
+        progress_file = f_dir / "folder_progress.jsonl"
+        resumed_by_fp: Dict[Tuple[str, int, int], Dict[str, Any]] = {}
+        if progress_file.is_file():
+            try:
+                for line in progress_file.read_text(encoding="utf-8").splitlines():
+                    line = line.strip()
+                    if not line:
+                        continue
+                    rec = json.loads(line)
+                    rfp = rec.get("fp")
+                    rclip = rec.get("clip")
+                    if isinstance(rfp, list) and len(rfp) == 3 and isinstance(rclip, dict):
+                        resumed_by_fp[(str(rfp[0]), int(rfp[1]), int(rfp[2]))] = rclip
+            except Exception:
+                resumed_by_fp = {}
+
+        pending_files: List[Path] = []
+        for vf in video_files:
+            key_fp = tuple(_file_fingerprint(vf))
+            cached_clip = resumed_by_fp.get(key_fp)  # type: ignore[arg-type]
+            if cached_clip is not None:
+                folder_clips.append(cached_clip)
+                m = cached_clip.get("metadata") or {}
+                if m.get("orientation") == "portrait":
+                    portrait_count += 1
+                else:
+                    landscape_count += 1
+                if m.get("color_space") == "LOG" and m.get("log_profile"):
+                    detected_log_profiles.add(str(m["log_profile"]))
+                    if m.get("lut_missing"):
+                        missing_luts.add(str(m["log_profile"]))
+            else:
+                pending_files.append(vf)
+
+        if resumed_by_fp and pending_files:
+            _log("ARCHIVE", f"Resumed {fkey}: {len(folder_clips)}/{len(video_files)} clips from checkpoint, {len(pending_files)} remaining")
+
+        # Process remaining clips in RAM-bounded batches (4 clips on 16GB/CPU-only, up to 16 on 32GB+)
+        for b_start in range(0, len(pending_files), batch_size):
+            batch_files = pending_files[b_start : b_start + batch_size]
 
             def _prep_broll(fp: Path) -> Optional[Dict[str, Any]]:
                 meta = inspect_media(fp, luts_dir=luts_dir)
@@ -718,7 +843,7 @@ def run_archive_pipeline(
                     orig_height=meta.height,
                 )
                 asmr_peaks = detect_asmr_peaks(meta.path, meta.duration_ms) if meta.has_audio else []
-                return {"meta": meta, "prep": prep, "asmr_peaks": asmr_peaks}
+                return {"fp_path": fp, "meta": meta, "prep": prep, "asmr_peaks": asmr_peaks}
 
             batch_preps: List[Dict[str, Any]] = []
             with ThreadPoolExecutor(max_workers=workers) as ex:
@@ -731,26 +856,33 @@ def run_archive_pipeline(
                     except Exception as exc:
                         _log("WARN", f"Skipped clip in {fkey}: {exc}")
 
-            # Run Local VLM sequentially on prepared batch, releasing contact sheets immediately
-            for it in batch_preps:
-                meta = it["meta"]
-                usable = run_vlm_on_prepared_clip(it["prep"], culinary_mode=(mode == "food_silent"))
-                if meta.orientation == "portrait":
-                    portrait_count += 1
-                else:
-                    landscape_count += 1
-                if meta.color_space == "LOG" and meta.log_profile:
-                    detected_log_profiles.add(meta.log_profile)
-                    if meta.lut_missing:
-                        missing_luts.add(meta.log_profile)
-                folder_clips.append({
-                    "metadata": meta.to_dict(),
-                    "event_folder": fkey,
-                    "roll_type": "ambient_roll" if meta.has_audio else "b_roll_mute",
-                    "speech_segments": [],
-                    "asmr_peaks_ms": it["asmr_peaks"],
-                    "usable_segment": usable.to_dict(),
-                })
+            # Run Local VLM sequentially on prepared batch, releasing each clip's frames & checkpointing immediately
+            with progress_file.open("a", encoding="utf-8") as prog_fh:
+                for it in batch_preps:
+                    meta = it["meta"]
+                    usable = run_vlm_on_prepared_clip(it["prep"], culinary_mode=(mode == "food_silent"))
+                    # Free PIL contact sheets / decoded frames immediately after VLM finishes this clip
+                    if isinstance(it.get("prep"), dict):
+                        it["prep"].clear()
+                    if meta.orientation == "portrait":
+                        portrait_count += 1
+                    else:
+                        landscape_count += 1
+                    if meta.color_space == "LOG" and meta.log_profile:
+                        detected_log_profiles.add(meta.log_profile)
+                        if meta.lut_missing:
+                            missing_luts.add(meta.log_profile)
+                    clip_entry = {
+                        "metadata": meta.to_dict(),
+                        "event_folder": fkey,
+                        "roll_type": "ambient_roll" if meta.has_audio else "b_roll_mute",
+                        "speech_segments": [],
+                        "asmr_peaks_ms": it["asmr_peaks"],
+                        "usable_segment": usable.to_dict(),
+                    }
+                    folder_clips.append(clip_entry)
+                    prog_fh.write(json.dumps({"fp": _file_fingerprint(it["fp_path"]), "clip": clip_entry}, ensure_ascii=False) + "\n")
+                    prog_fh.flush()
             batch_preps.clear()
             gc.collect()
 
@@ -778,6 +910,10 @@ def run_archive_pipeline(
             "clips": folder_clips,
         }
         idx_file.write_text(json.dumps(idx_payload, indent=2, ensure_ascii=False), encoding="utf-8")
+        try:
+            progress_file.unlink(missing_ok=True)
+        except OSError:
+            pass
         folder_summaries.append(_summarize_folder_index(f_slug, fkey, folder_clips, sheet_paths, idx_file))
         folder_clips.clear()
         gc.collect()

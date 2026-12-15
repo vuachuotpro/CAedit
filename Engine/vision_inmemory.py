@@ -174,18 +174,27 @@ def _ensure_win_llama_server_bin(variant: str = "cpu-x64") -> Optional[Path]:
 
 
 def _ensure_win_vlm_gguf() -> Optional[Tuple[Path, Path]]:
-    """Offline-First resolver/downloader for Windows RAM-tiered Qwen2.5-VL GGUF + mmproj."""
+    """Offline-First resolver/downloader for Windows VLM GGUF + mmproj (isolated per repo to prevent mmproj collisions)."""
     from platform_compat import get_models_dir, select_windows_vlm_gguf_spec
     from huggingface_hub import hf_hub_download  # type: ignore
 
     repo_id, model_file, mmproj_file = select_windows_vlm_gguf_spec()
-    vlm_dir = get_models_dir() / "vlm"
+    repo_slug = repo_id.split("/")[-1]
+    base_vlm_dir = get_models_dir() / "vlm"
+    vlm_dir = base_vlm_dir / repo_slug
     vlm_dir.mkdir(parents=True, exist_ok=True)
 
     m_local = vlm_dir / model_file
     p_local = vlm_dir / mmproj_file
     if m_local.is_file() and p_local.is_file():
         return m_local, p_local
+
+    # Legacy fallback for already-downloaded Qwen3.5-9B files stored directly in Models.nosync/vlm/
+    if "Qwen3.5-9B" in repo_slug:
+        leg_m = base_vlm_dir / model_file
+        leg_p = base_vlm_dir / mmproj_file
+        if leg_m.is_file() and leg_p.is_file():
+            return leg_m, leg_p
 
     # Try HF local cache first (0 network requests), else download once
     try:
