@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CAedit v2.1.1: AI Auto-Editor for CapCut Desktop</title>
+  <title>CAedit Pro v1.0.0: AI Large-Archive Editor for CapCut Desktop</title>
   <style>
     :root {
       --bg: #0F1013;
@@ -394,10 +394,10 @@
 </head>
 <body>
   <header>
-    <div class="brand" id="brandTooltip" title="CAedit v2.1.1">
+    <div class="brand" id="brandTooltip" title="CAedit Pro v1.0.0">
       <span class="status-dot" id="statusDot"></span>
-      <span class="brand-title">CAedit</span>
-      <span class="ver-badge" id="verBadge">v2.1.1</span>
+      <span class="brand-title">CAedit Pro</span>
+      <span class="ver-badge" id="verBadge">v1.0.0</span>
     </div>
 
     <div class="tabs">
@@ -507,7 +507,7 @@
               <span class="log-latest" id="latestLogLine">Sẵn sàng xử lý</span>
               <span class="log-toggle-lbl" id="logToggleLbl">Log &#9652;</span>
             </div>
-            <div id="consoleBox" class="console">Starting CAedit v2.1.1...</div>
+            <div id="consoleBox" class="console">Starting CAedit Pro v1.0.0...</div>
           </div>
 
           <!-- BOTTOM ACTION ROW -->
@@ -1004,7 +1004,7 @@
       if (!window.pywebview || !window.pywebview.api) return;
       const s = await window.pywebview.api.get_initial_state();
       applyLanguage(s.language || 'en');
-      document.getElementById('verBadge').textContent = 'v' + (s.version || '2.1.1');
+      document.getElementById('verBadge').textContent = 'v' + (s.version || '1.0.0');
       state.dataRoot = s.data_root || '';
       state.capcutRoot = s.capcut_drafts_root || '';
       updateTelemetry(s.telemetry);

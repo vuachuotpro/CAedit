@@ -177,8 +177,9 @@ if ($IsArm64) {
     & $PortPy -c "import platform, PIL, numpy, cv2, faster_whisper, ctranslate2, huggingface_hub, psutil, archive_indexer, vector_store; print('[OK] Windows AI Engine + v2.2 Archive/Vector verified on', platform.machine(), 'ct2_cpu=', ctranslate2.get_supported_compute_types('cpu'))"
 }
 if ($LASTEXITCODE -ne 0) { throw "Bundled Python AI Engine QC failed!" }
-& $PortPy "$DistApp\Engine\agent_toolkit.py" inspect-catalog | Select-Object -First 12
+$CatalogOut = & $PortPy "$DistApp\Engine\agent_toolkit.py" inspect-catalog
 if ($LASTEXITCODE -ne 0) { throw "agent_toolkit inspect-catalog QC failed!" }
+$CatalogOut | Select-Object -First 12
 $LlamaHelp = & "$LlamaDir\llama-server.exe" --help 2>&1 | Out-String
 if ($LASTEXITCODE -ne 0) { throw "Bundled llama-server.exe ($Arch) failed to run (exit $LASTEXITCODE)!" }
 if ($LlamaHelp -notmatch "--mmproj") { throw "Bundled llama-server.exe ($Arch) does not support --mmproj!" }
@@ -188,6 +189,7 @@ Write-Host "[OK] Bundled llama-server.exe ($Arch) verified on real Windows (--mm
 $Iscc = @(
     "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
     "${env:ProgramFiles}\Inno Setup 6\ISCC.exe",
+    "${env:LOCALAPPDATA}\Programs\Inno Setup 6\ISCC.exe",
     (Get-Command iscc.exe -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source)
 ) | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
 
@@ -201,6 +203,7 @@ if (-not $Iscc) {
     $Iscc = @(
         "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
         "${env:ProgramFiles}\Inno Setup 6\ISCC.exe",
+        "${env:LOCALAPPDATA}\Programs\Inno Setup 6\ISCC.exe",
         (Get-Command iscc.exe -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source)
     ) | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
 }

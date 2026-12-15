@@ -451,7 +451,7 @@ class CAeditBridge:
             pass
         hw = get_hardware_telemetry()
         self._append_log(
-            f"[SYS] CAedit v{APP_VERSION} · {hw['cpu_name']} ({hw['arch_label']}) · GPU: {hw['gpu_name']} · RAM {hw['ram_total_gb']}GB"
+            f"[SYS] CAedit Pro v{APP_VERSION} · {hw['cpu_name']} ({hw['arch_label']}) · GPU: {hw['gpu_name']} · RAM {hw['ram_total_gb']}GB"
         )
         self._append_log(f"[SYS] Data dir: {self.data_root}")
 
@@ -841,7 +841,7 @@ class CAeditBridge:
         def _worker() -> None:
             try:
                 creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if IS_WIN else 0
-                export_env = self._build_env(theme_pack_id, vlm_tier=vlm_tier)
+                export_env = self._build_env(theme_pack_id)
                 export_env["CAEDIT_LIVE_FROM_GUI"] = "1"
                 proc = subprocess.Popen(
                     cmd,
@@ -882,7 +882,10 @@ class CAeditBridge:
                 rc = proc.wait()
                 if rc == 0:
                     self._sync_log_status_from_file(out_json)
-                    self.contact_sheets = sorted(str(s) for s in cache_dir.glob("director_contact_sheet*.jpg")) if cache_dir.is_dir() else []
+                    sheets = sorted(str(s) for s in cache_dir.glob("director_contact_sheet*.jpg")) if cache_dir.is_dir() else []
+                    if not sheets and (cache_dir / "folders").is_dir():
+                        sheets = sorted(str(s) for s in (cache_dir / "folders").glob("*/contact_sheet*.jpg"))
+                    self.contact_sheets = sheets
                     self.current_phase = "Phân tích hoàn tất"
                     self._append_log("[OK] Phân tích hoàn tất!")
                 else:
@@ -1158,7 +1161,7 @@ LOCAL AI CONTEXT DATA:
         def _worker() -> None:
             try:
                 creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if IS_WIN else 0
-                export_env = self._build_env(theme_pack_id, vlm_tier=vlm_tier)
+                export_env = self._build_env(theme_pack_id)
                 export_env["CAEDIT_LIVE_FROM_GUI"] = "1"
                 proc = subprocess.Popen(
                     cmd,
