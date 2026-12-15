@@ -288,8 +288,8 @@ def build_capcut_project(
         "quiz_correct": "Quiz correct answer (Ping Pong)",
         "wrong": "Wrong Answer",
         "quiz_wrong": "Wrong Answer",
-        "wrong_soft": "Boooo (wrong answer, wrong)(1040571)",
-        "boo": "Boooo (wrong answer, wrong)(1040571)",
+        "wrong_soft": "UI Prompt",
+        "boo": "UI Prompt",
         "punch": "Damage hitting punch",
         "explosion": "Explosion",
         "brass_ending": "A happy brass ending(1366692)",
@@ -2530,7 +2530,11 @@ def build_capcut_project(
             draft_info["materials"]["audios"].append(amat)
 
             dur_us = int(amat.get("duration", entry.get("duration_ms", 1500) * 1000))
-            start_us = max(0, t_start_ms * 1000)
+            # Center transition SFX geometrically on t_cut (half before cut, half after cut); keep text SFX at exact start_ms
+            if ev.get("_center_on_cut"):
+                start_us = max(0, t_start_ms * 1000 - dur_us // 2)
+            else:
+                start_us = max(0, t_start_ms * 1000)
             vol = max(0.05, min(1.0, float(ev.get("volume", entry.get("default_volume", 0.45)))))
 
             aseg = copy.deepcopy(proto_audio_seg)
