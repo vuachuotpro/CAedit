@@ -1,8 +1,8 @@
-name: Build CAedit v2.2 for macOS (Apple Silicon DMG)
+name: Build CAedit Pro v1.0.0 for macOS (Apple Silicon DMG)
 
 on:
   push:
-    branches: ["main", "test-*"]
+    branches: ["main", "test-*", "caedit-pro*"]
     tags: ["v*"]
   workflow_dispatch:
 
@@ -22,10 +22,8 @@ jobs:
           if [[ "${{ github.ref }}" == refs/tags/v* ]]; then
             v="${{ github.ref_name }}"
             v="${v#v}"
-          elif [[ "${{ github.ref_name }}" == "test-v2.2" ]]; then
-            v="2.2.0"
           else
-            v="2.1.1"
+            v="1.0.0"
           fi
           echo "version=$v" >> "$GITHUB_OUTPUT"
 
@@ -38,7 +36,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          APP_BUNDLE="dist/CAedit.app"
+          APP_BUNDLE="dist/CAedit Pro.app"
           RES_DIR="$APP_BUNDLE/Contents/Resources"
           rm -rf "$APP_BUNDLE"
           mkdir -p "$APP_BUNDLE/Contents/MacOS" "$RES_DIR/bin" "$RES_DIR/python_runtime" "$RES_DIR/python_site"
@@ -76,7 +74,7 @@ jobs:
       - name: Generate AppIcon, Bundle Engine, Workspace, Skills & Static FFmpeg
         run: |
           set -euo pipefail
-          APP_BUNDLE="dist/CAedit.app"
+          APP_BUNDLE="dist/CAedit Pro.app"
           RES_DIR="$APP_BUNDLE/Contents/Resources"
           PY_BIN="$RES_DIR/python_runtime/bin/python3"
           ICON_TMP=".build/icon_tmp"
@@ -142,11 +140,11 @@ jobs:
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
           <plist version="1.0">
           <dict>
-              <key>CFBundleDisplayName</key><string>CAedit</string>
+              <key>CFBundleDisplayName</key><string>CAedit Pro</string>
               <key>CFBundleExecutable</key><string>CapcutAutoEdit</string>
               <key>CFBundleIconFile</key><string>AppIcon</string>
-              <key>CFBundleIdentifier</key><string>com.eros.caedit</string>
-              <key>CFBundleName</key><string>CAedit</string>
+              <key>CFBundleIdentifier</key><string>com.eros.caedit.pro</string>
+              <key>CFBundleName</key><string>CAedit Pro</string>
               <key>CFBundlePackageType</key><string>APPL</string>
               <key>CFBundleShortVersionString</key><string>${{ steps.ver.outputs.version }}</string>
               <key>CFBundleVersion</key><string>4</string>
@@ -170,7 +168,7 @@ jobs:
       - name: QC Bundled macOS AI Engine & Package DMG with Install Guide
         run: |
           set -euo pipefail
-          RES_DIR="$(pwd)/dist/CAedit.app/Contents/Resources"
+          RES_DIR="$(pwd)/dist/CAedit Pro.app/Contents/Resources"
           if [ -d "$RES_DIR/Workspace/Tools/hyperframes" ] || [ -d "$RES_DIR/Workspace/HyperFrames_Library" ]; then
             echo "[ERROR] HyperFrames folder must not be bundled!" >&2
             exit 1
@@ -185,15 +183,15 @@ jobs:
       - name: Upload macOS DMG Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: CAedit-v${{ steps.ver.outputs.version }}-macOS-arm64
-          path: dist/CAedit-v${{ steps.ver.outputs.version }}-macOS-arm64.dmg
+          name: CAedit-Pro-v${{ steps.ver.outputs.version }}-macOS-arm64
+          path: dist/CAedit-Pro-v${{ steps.ver.outputs.version }}-macOS-arm64.dmg
 
       - name: Attach macOS DMG to GitHub Release (main & v* tags)
         if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ steps.ver.outputs.version }}
-          name: "CAedit v${{ steps.ver.outputs.version }}: AI Auto-Editor for CapCut Desktop"
-          files: dist/CAedit-v${{ steps.ver.outputs.version }}-macOS-arm64.dmg
+          name: "CAedit Pro v${{ steps.ver.outputs.version }}: AI Auto-Editor for CapCut Desktop"
+          files: dist/CAedit-Pro-v${{ steps.ver.outputs.version }}-macOS-arm64.dmg
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

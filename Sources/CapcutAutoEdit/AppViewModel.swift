@@ -71,7 +71,7 @@ final class AppViewModel: ObservableObject {
     @Published var customBriefPrompt: String = ""
     @Published var freeSpaceGB: Double = StorageChecker.freeDiskSpaceGB()
     @Published var consoleLogs: [String] = [
-        "[SYS] CAedit v2.2 (Private Archive · AI Agent) · ~/Documents/CAedit_Data"
+        "[SYS] CAedit Pro v1.0.0 (Large Archive · AI Agent) · ~/Documents/CAedit_Data"
     ]
     @Published var agentLive: AgentLiveStatus? = nil
     @Published var agentLiveDismissedAt: Double = 0

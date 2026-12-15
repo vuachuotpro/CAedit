@@ -1,8 +1,8 @@
-name: Build CAedit v2.2 for Windows (x64 & Native ARM64)
+name: Build CAedit Pro v1.0.0 for Windows (x64 & Native ARM64)
 
 on:
   push:
-    branches: ["main", "test-*"]
+    branches: ["main", "test-*", "caedit-pro*"]
     tags: ["v*"]
   workflow_dispatch:
 
@@ -27,10 +27,8 @@ jobs:
         run: |
           if ("${{ github.ref }}" -like "refs/tags/v*") {
             $v = "${{ github.ref_name }}".TrimStart("v")
-          } elseif ("${{ github.ref_name }}" -eq "test-v2.2") {
-            $v = "2.2.0"
           } else {
-            $v = "2.1.1"
+            $v = "1.0.0"
           }
           echo "version=$v" >> $env:GITHUB_OUTPUT
 
@@ -53,16 +51,16 @@ jobs:
       - name: Upload Windows Setup Artifact (x64)
         uses: actions/upload-artifact@v4
         with:
-          name: CAedit-v${{ steps.ver.outputs.version }}-Windows-Setup
-          path: dist/CAedit-v${{ steps.ver.outputs.version }}-Windows-Setup.zip
+          name: CAedit-Pro-v${{ steps.ver.outputs.version }}-Windows-Setup
+          path: dist/CAedit-Pro-v${{ steps.ver.outputs.version }}-Windows-Setup.zip
 
       - name: Attach x64 Installer to GitHub Release (main & v* tags)
         if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ steps.ver.outputs.version }}
-          name: "CAedit v${{ steps.ver.outputs.version }}: AI Auto-Editor for CapCut Desktop"
-          files: dist/CAedit-v${{ steps.ver.outputs.version }}-Windows-Setup.zip
+          name: "CAedit Pro v${{ steps.ver.outputs.version }}: AI Auto-Editor for CapCut Desktop"
+          files: dist/CAedit-Pro-v${{ steps.ver.outputs.version }}-Windows-Setup.zip
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
@@ -84,10 +82,8 @@ jobs:
         run: |
           if ("${{ github.ref }}" -like "refs/tags/v*") {
             $v = "${{ github.ref_name }}".TrimStart("v")
-          } elseif ("${{ github.ref_name }}" -eq "test-v2.2") {
-            $v = "2.2.0"
           } else {
-            $v = "2.1.1"
+            $v = "1.0.0"
           }
           echo "version=$v" >> $env:GITHUB_OUTPUT
 
@@ -107,15 +103,15 @@ jobs:
       - name: Upload Windows Setup Artifact (arm64)
         uses: actions/upload-artifact@v4
         with:
-          name: CAedit-v${{ steps.ver.outputs.version }}-Windows-arm64-Setup
-          path: dist/CAedit-v${{ steps.ver.outputs.version }}-Windows-arm64-Setup.zip
+          name: CAedit-Pro-v${{ steps.ver.outputs.version }}-Windows-arm64-Setup
+          path: dist/CAedit-Pro-v${{ steps.ver.outputs.version }}-Windows-arm64-Setup.zip
 
       - name: Attach ARM64 Installer to GitHub Release (main & v* tags)
         if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ steps.ver.outputs.version }}
-          name: "CAedit v${{ steps.ver.outputs.version }}: AI Auto-Editor for CapCut Desktop"
-          files: dist/CAedit-v${{ steps.ver.outputs.version }}-Windows-arm64-Setup.zip
+          name: "CAedit Pro v${{ steps.ver.outputs.version }}: AI Auto-Editor for CapCut Desktop"
+          files: dist/CAedit-Pro-v${{ steps.ver.outputs.version }}-Windows-arm64-Setup.zip
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

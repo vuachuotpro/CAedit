@@ -1,63 +1,53 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-VERSION="${1:-2.1.1}"
+VERSION="${1:-1.0.0}"
 VERSION="${VERSION#v}"
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-APP_BUNDLE="$ROOT_DIR/dist/CAedit.app"
-DMG_PATH="$ROOT_DIR/dist/CAedit-v${VERSION}-macOS-arm64.dmg"
+APP_BUNDLE="$ROOT_DIR/dist/CAedit Pro.app"
+DMG_PATH="$ROOT_DIR/dist/CAedit-Pro-v${VERSION}-macOS-arm64.dmg"
 
 if [ ! -d "$APP_BUNDLE" ]; then
-  echo "[ERROR] Missing $APP_BUNDLE. Build CAedit.app first." >&2
+  echo "[ERROR] Missing $APP_BUNDLE. Build CAedit Pro.app first." >&2
   exit 1
 fi
 
 TMP_DMG_DIR="$(mktemp -d)"
 trap 'rm -rf "$TMP_DMG_DIR"' EXIT
 
-cp -R "$APP_BUNDLE" "$TMP_DMG_DIR/CAedit.app"
+cp -R "$APP_BUNDLE" "$TMP_DMG_DIR/CAedit Pro.app"
 ln -s /Applications "$TMP_DMG_DIR/Applications"
 
 cat > "$TMP_DMG_DIR/HUONG_DAN_CAI_DAT - INSTALL_GUIDE.txt" <<EOF
 ================================================================================
-CAedit v${VERSION}: AI Auto-Editor for CapCut Desktop (macOS Apple Silicon)
-Publisher: ReviewOS | https://github.com/vuachuotpro/CAedit
+CAedit Pro v${VERSION}: AI Large-Archive Auto-Editor for CapCut Desktop (macOS)
+Publisher: ReviewOS | Side-by-side compatible with CAedit v2.1
 ================================================================================
 
 [TIENG VIET] HUONG DAN CAI DAT NHANH
 --------------------------------------------------------------------------------
-1. Keo tha CAedit.app vao thu muc Applications ben canh.
-2. Neu macOS bao "CAedit is damaged and can't be opened" (Gatekeeper chan app
-   chua ky Apple Developer ID):
+1. Keo tha "CAedit Pro.app" vao thu muc Applications ben canh (chay song song
+   hoan toan voi CAedit.app v2.1, khong ghi de!).
+2. Neu macOS bao "CAedit Pro is damaged and can't be opened":
    Mo Terminal va dan dung lenh sau roi bam Enter:
 
-   xattr -cr /Applications/CAedit.app
+   xattr -cr "/Applications/CAedit Pro.app"
 
-3. Mo CAedit tu Applications:
-   - App da tich hop san Python AI, MLX, FFmpeg va toan bo bo chu de.
+3. Mo CAedit Pro tu Applications:
    - Du lieu dung chung (Models, Theme Packs, LUTs, Skills) nam tai:
-     ~/Documents/CAedit_Data
-   - Lan chay dau tien app se tu dong tai model AI (Qwen3-ASR & Qwen3.5-9B)
-     ve ~/Documents/CAedit_Data/Models.nosync (chay offline hoan toan ve sau).
+     ~/Documents/CAedit_Data (dung chung model voi CAedit v2.1, khong tai lai).
 
 [ENGLISH] QUICK INSTALL GUIDE
 --------------------------------------------------------------------------------
-1. Drag and drop CAedit.app into the Applications folder.
-2. If macOS shows "CAedit is damaged and can't be opened" (Gatekeeper warning
-   for open-source ad-hoc signed builds):
+1. Drag and drop "CAedit Pro.app" into Applications (installs side-by-side with
+   CAedit.app v2.1 without overwriting it).
+2. If macOS shows a Gatekeeper warning:
    Open Terminal and run:
 
-   xattr -cr /Applications/CAedit.app
-
-3. Launch CAedit from Applications:
-   - All-in-One bundle includes Python AI runtime, MLX, FFmpeg, and Theme Packs.
-   - Shared editable data (Models, Theme Packs, LUTs, Skills) lives in:
-     ~/Documents/CAedit_Data
-   - First analysis automatically downloads local AI models once, then runs
-     100% offline.
+   xattr -cr "/Applications/CAedit Pro.app"
 ================================================================================
 EOF
 
 rm -f "$DMG_PATH"
-hdiutil create -volname "CAedit v${VERSION}" -srcfolder "$TMP_DMG_DIR" -ov -format UDZO "$DMG_PATH"
+hdiutil create -volname "CAedit Pro v${VERSION}" -srcfolder "$TMP_DMG_DIR" -ov -format UDZO "$DMG_PATH"
 echo "[OK] Built macOS DMG with Install Guide -> $DMG_PATH ($(du -sh "$DMG_PATH" | awk '{print $1}'))"

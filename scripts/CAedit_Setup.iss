@@ -2,7 +2,7 @@
 ; Auto-installs: CAedit app + embedded Python AI + FFmpeg + llama-server.exe + Oswald & iCiel Panton fonts + WebView2 & VC++ Runtime
 
 #ifndef AppVersion
-  #define AppVersion "2.1.1"
+  #define AppVersion "1.0.0"
 #endif
 
 #ifndef AppArch
@@ -10,23 +10,23 @@
 #endif
 
 #if AppArch == "arm64"
-  #define OutputName "CAedit-v" + AppVersion + "-Windows-arm64-Setup"
+  #define OutputName "CAedit-Pro-v" + AppVersion + "-Windows-arm64-Setup"
   #define ArchAllow "arm64"
   #define Arch64Mode "arm64"
 #else
-  #define OutputName "CAedit-v" + AppVersion + "-Windows-Setup"
+  #define OutputName "CAedit-Pro-v" + AppVersion + "-Windows-Setup"
   #define ArchAllow "x64compatible"
   #define Arch64Mode "x64compatible"
 #endif
 
 [Setup]
-AppId={{8E9D5B2C-4F7A-4D13-9C81-CAED17002100}
-AppName=CAedit
+AppId={{7A4E9C1B-2D8F-4B65-A310-CAED17009901}
+AppName=CAedit Pro
 AppVersion={#AppVersion}
 AppPublisher=ReviewOS
 AppPublisherURL=https://github.com/vuachuotpro/CAedit
-DefaultDirName={localappdata}\CAedit
-DefaultGroupName=CAedit
+DefaultDirName={localappdata}\CAedit Pro
+DefaultGroupName=CAedit Pro
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
@@ -35,7 +35,7 @@ OutputBaseFilename={#OutputName}
 SetupIconFile=..\Windows\CAedit.ico
 Uninstallable=yes
 CreateUninstallRegKey=yes
-UninstallDisplayName=CAedit {#AppVersion} ({#AppArch})
+UninstallDisplayName=CAedit Pro {#AppVersion} ({#AppArch})
 UninstallDisplayIcon={app}\CAedit.exe
 Compression=lzma2/fast
 SolidCompression=yes
@@ -47,7 +47,7 @@ ArchitecturesInstallIn64BitMode={#Arch64Mode}
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
-Name: "desktopicon"; Description: "Create a Desktop shortcut for CAedit"; GroupDescription: "Additional icons:"; Flags: checkedonce
+Name: "desktopicon"; Description: "Create a Desktop shortcut for CAedit Pro"; GroupDescription: "Additional icons:"; Flags: checkedonce
 
 [Files]
 ; Full All-in-One CAedit app bundle (CAedit.exe, _internal, python_env, bin/ffmpeg, bin/llama, Engine, Workspace, Windows/ui, redist)
@@ -61,9 +61,9 @@ Source: "..\Workspace\Shared_Assets\Fonts\icielpanton-light.otf"; DestDir: "{use
 Source: "..\Workspace\Shared_Assets\Fonts\icielpanton-lightitalic.otf"; DestDir: "{userfonts}"; FontInstall: "iCiel Panton Light Italic"; Flags: onlyifdoesntexist uninsneveruninstall
 
 [Icons]
-Name: "{group}\CAedit"; Filename: "{app}\CAedit.exe"; IconFilename: "{app}\CAedit.exe"
-Name: "{group}\Uninstall CAedit"; Filename: "{uninstallexe}"
-Name: "{autodesktop}\CAedit"; Filename: "{app}\CAedit.exe"; IconFilename: "{app}\CAedit.exe"; Tasks: desktopicon
+Name: "{group}\CAedit Pro"; Filename: "{app}\CAedit.exe"; IconFilename: "{app}\CAedit.exe"
+Name: "{group}\Uninstall CAedit Pro"; Filename: "{uninstallexe}"
+Name: "{autodesktop}\CAedit Pro"; Filename: "{app}\CAedit.exe"; IconFilename: "{app}\CAedit.exe"; Tasks: desktopicon
 
 [UninstallDelete]
 Type: filesandordirs; Name: "{app}\python_env"
@@ -85,7 +85,7 @@ Filename: "{app}\redist\vc_redist.x64.exe"; Parameters: "/install /quiet /norest
 Filename: "{app}\redist\vc_redist.arm64.exe"; Parameters: "/install /quiet /norestart"; StatusMsg: "Checking & installing Visual C++ Runtime (ARM64)..."; Flags: runhidden waituntilterminated skipifdoesntexist; Check: NeedsVCRedistArm64
 #endif
 ; Launch CAedit right after install
-Filename: "{app}\CAedit.exe"; Description: "Launch CAedit now"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\CAedit.exe"; Description: "Launch CAedit Pro now"; Flags: nowait postinstall skipifsilent
 
 [Code]
 function NeedsWebView2(): Boolean;

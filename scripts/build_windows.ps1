@@ -1,7 +1,7 @@
 # Build All-in-One Windows 1-Click Installer (x64 or Native ARM64)
 # Bundles: CAedit.exe (with CAedit.ico) + Embedded Python + AI libs + FFmpeg + llama-server.exe + Oswald & iCiel Panton + WebView2/VC++ bootstrappers
 param(
-    [string]$Version = "2.1.1",
+    [string]$Version = "1.0.0",
     [ValidateSet("x64", "arm64")]
     [string]$Arch = "x64",
     [string]$PrebuiltGuiDir = ""
@@ -212,7 +212,7 @@ if (-not $Iscc) {
 if ($LASTEXITCODE -ne 0) { throw "Inno Setup compilation failed with exit code $LASTEXITCODE" }
 
 Remove-Item -Recurse -Force $BuildTmp
-$SetupBase = if ($IsArm64) { "CAedit-v$VerClean-Windows-arm64-Setup" } else { "CAedit-v$VerClean-Windows-Setup" }
+$SetupBase = if ($IsArm64) { "CAedit-Pro-v$VerClean-Windows-arm64-Setup" } else { "CAedit-Pro-v$VerClean-Windows-Setup" }
 $SetupExe = Join-Path $Root "dist\$SetupBase.exe"
 $SetupZip = Join-Path $Root "dist\$SetupBase.zip"
 if (Test-Path $SetupZip) { Remove-Item -Force $SetupZip }

@@ -1160,7 +1160,7 @@ struct ContentView: View {
                         .frame(width: 28, height: 28)
                         .background(Circle().fill(Color.white))
                     VStack(alignment: .leading, spacing: 1) {
-                        Text("AI Agent · Large Archive v2.2")
+                        Text("CAedit Pro v1.0.0 · AI Agent")
                             .font(.system(size: 12.5, weight: .bold))
                             .foregroundColor(.white)
                         Text(vm.t("Đào sâu Vector phân tầng · Tối ưu Token & 16GB RAM", "Hierarchical Vector Drill-Down · Token & 16GB RAM Safe"))

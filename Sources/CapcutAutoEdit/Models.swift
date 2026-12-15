@@ -709,7 +709,7 @@ struct PromptBuilder {
         """ : ""
 
         return """
-        # CAedit v2.2 × Antigravity — LỆNH ĐIỀU PHỐI DỰNG VIDEO TỰ ĐỘNG (A → Z)
+        # CAedit Pro v1.0.0 × Antigravity — LỆNH ĐIỀU PHỐI DỰNG VIDEO TỰ ĐỘNG (A → Z)
 
         Hãy đóng vai **Đạo diễn & Tổng biên tập dựng phim chuyên nghiệp**, sử dụng trực tiếp bộ công cụ `CAedit` có sẵn trên máy để phân tích sâu, lên kịch bản dựng hoàn chỉnh (không cụt câu, không ảo giác), xuất thẳng ra dự án **CapCut Pro** và tự kiểm chứng chất lượng (QC) trước khi bàn giao.
 

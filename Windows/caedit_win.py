@@ -26,7 +26,7 @@ import traceback
 from typing import Any, Dict, List, Optional
 import webbrowser
 
-APP_VERSION = "2.2.0-private"
+APP_VERSION = "1.0.0"
 IS_WIN = sys.platform == "win32"
 
 
@@ -960,7 +960,7 @@ class CAeditBridge:
                 if theme_pack_id == "auto"
                 else f"Chủ kênh chọn sẵn Bộ Chủ Đề: `{theme_pack_id}`."
             )
-            prompt = f"""# CAedit v2.2 (Private Archive) × AI Agent — LỆNH ĐIỀU PHỐI DỰNG VIDEO TỰ ĐỘNG (PURE CAPCUT)
+            prompt = f"""# CAedit Pro v1.0.0 × AI Agent — LỆNH ĐIỀU PHỐI DỰNG VIDEO TỰ ĐỘNG (PURE CAPCUT)
 
 Hãy đóng vai **Đạo diễn & Tổng biên tập dựng phim chuyên nghiệp**, sử dụng trực tiếp bộ công cụ `CAedit` trên máy để dựng hoàn chỉnh bằng **100% hiệu ứng CapCut thuần** (không dùng HyperFrames) và xuất thẳng ra **CapCut Pro**.
 
@@ -1203,7 +1203,7 @@ def main() -> None:
         try:
             import webview  # type: ignore
             win = webview.create_window(
-                f"CAedit v{APP_VERSION}: AI Auto-Editor for CapCut Desktop",
+                f"CAedit Pro v{APP_VERSION}: AI Large-Archive Editor for CapCut Desktop",
                 url=ui_html.as_uri(),
                 js_api=bridge,
                 width=1160,
