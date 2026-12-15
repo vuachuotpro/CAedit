@@ -389,7 +389,13 @@ final class AppViewModel: ObservableObject {
     }
 
     var jsonEditorPlaceholder: String {
-        t(
+        if directorTarget == .aiAgent {
+            return t(
+                "AI Agent sẽ tự động xuất thẳng sang CapCut. (Hoặc dán JSON thủ công vào đây nếu cần)",
+                "AI Agent exports directly to CapCut automatically. (Or paste a manual JSON script here)"
+            )
+        }
+        return t(
             "Bấm 'Copy Yêu Cầu Đạo Diễn' -> gửi AI -> dán kịch bản JSON vào đây.",
             "Click 'Copy Director Prompt' -> send to AI -> paste JSON script here."
         )
@@ -1128,6 +1134,7 @@ final class AppViewModel: ObservableObject {
         env["CAEDIT_MOTION_CACHE_DIR"] = writableMotionCacheURL.path
         env["CAEDIT_STYLE_PROFILES_DIR"] = writableStyleProfilesURL.path
         env["CAEDIT_THEME_PACK_ID"] = selectedThemePackId
+        env["CAEDIT_LIVE_FROM_GUI"] = "1"
 
         // Inject bundled static ffmpeg/ffprobe & relocated Python runtime when running standalone CAedit.app
         if let resURL = Bundle.main.resourceURL {

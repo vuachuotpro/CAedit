@@ -118,7 +118,7 @@
     .tab-panel { display: none; flex: 1; min-height: 0; }
     .tab-panel.active { display: flex; flex-direction: column; }
 
-    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; flex: 1; min-height: 0; }
+    .grid-2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; flex: 1; min-height: 0; }
     .glass-card {
       background: linear-gradient(180deg, var(--card-top) 0%, transparent 45%), var(--card);
       border: 1px solid rgba(255, 255, 255, 0.18);
@@ -127,7 +127,9 @@
       display: flex;
       flex-direction: column;
       gap: 10px;
+      min-width: 0;
       min-height: 0;
+      overflow-x: hidden;
       overflow-y: auto;
     }
 
@@ -667,6 +669,7 @@
         sheetOne: 'Mở ảnh Contact Sheet (kéo vào AI Chat)',
         sheetMany: 'Mở {n} ảnh Contact Sheet (kéo vào AI Chat)',
         pasteHint: "Bấm 'Copy Yêu Cầu Đạo Diễn' -> gửi AI -> dán kịch bản JSON vào đây.",
+        pasteHintAgent: "AI Agent sẽ tự động xuất thẳng sang CapCut. (Hoặc dán JSON thủ công vào đây nếu cần)",
         pasteClip: 'Dán từ Clipboard', editJson: 'Nhập tay',
         stAroll: 'Cảnh chính', stBroll: 'B-Roll phủ', stText: 'Chữ & Hiệu ứng', stSfx: 'Âm thanh SFX',
         pasteNew: 'Dán bản mới', viewJson: 'Xem JSON', backSummary: 'Xem tóm tắt', pasteJson: 'Dán JSON',
@@ -697,6 +700,7 @@
         sheetOne: 'Open Contact Sheet (drop into AI Chat)',
         sheetMany: 'Open {n} Contact Sheets (drop into AI Chat)',
         pasteHint: "Click 'Copy Director Prompt' -> send to AI -> paste JSON script here.",
+        pasteHintAgent: "AI Agent exports directly to CapCut automatically. (Or paste a manual JSON script here)",
         pasteClip: 'Paste from Clipboard', editJson: 'Edit JSON',
         stAroll: 'Main Clips', stBroll: 'B-Roll', stText: 'Text & FX', stSfx: 'SFX Audio',
         pasteNew: 'Paste New', viewJson: 'View JSON', backSummary: 'Summary', pasteJson: 'Paste JSON',
@@ -777,6 +781,7 @@
       copyBtn.textContent = state.target === 'ai_agent' ? tr('copyAgent') : tr('copyChat');
       copyBtn.classList.toggle('ready-agent', state.target === 'ai_agent' && state.hasAnalyzed);
       copyBtn.classList.toggle('ready-chat', state.target === 'ai_chat' && state.hasAnalyzed);
+      document.getElementById('pasteHint').textContent = state.target === 'ai_agent' ? tr('pasteHintAgent') : tr('pasteHint');
 
       const sheetBtn = document.getElementById('contactSheetBtn');
       const sc = (state.contactSheets || []).length;

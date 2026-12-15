@@ -78,7 +78,7 @@ def pre_open_gate(plan: Dict[str, Any], allow_missing_files: bool = False) -> Tu
         out_ms = seg.get("out_ms", 0)
         if not path_str:
             errors.append(f"video_segments[{idx}]: missing file_path")
-        elif not allow_missing_files and not Path(path_str).exists():
+        elif not allow_missing_files and not Path(path_str).is_file():
             errors.append(f"video_segments[{idx}]: file not found on disk -> {path_str}")
         if out_ms <= in_ms:
             errors.append(f"video_segments[{idx}]: invalid time range (in_ms={in_ms} >= out_ms={out_ms})")
@@ -89,7 +89,7 @@ def pre_open_gate(plan: Dict[str, Any], allow_missing_files: bool = False) -> Tu
         out_ms = seg.get("out_ms", 0)
         if not path_str:
             errors.append(f"audio_segments[{idx}]: missing file_path")
-        elif not allow_missing_files and not Path(path_str).exists():
+        elif not allow_missing_files and not Path(path_str).is_file():
             errors.append(f"audio_segments[{idx}]: file not found on disk -> {path_str}")
         if out_ms <= in_ms:
             errors.append(f"audio_segments[{idx}]: invalid time range (in_ms={in_ms} >= out_ms={out_ms})")
@@ -924,6 +924,8 @@ def build_capcut_project(
         else:
             seg["common_keyframes"] = []
 
+        if seg_spec.get("pre_lut_id"):
+            seg["_caedit_pre_lut_id"] = str(seg_spec.get("pre_lut_id")).strip()
         if seg_spec.get("track", "a_roll") == "b_roll":
             seg["render_index"] = 1
             seg["track_render_index"] = 1
@@ -941,24 +943,69 @@ def build_capcut_project(
     }
     draft_info["duration"] = total_duration_us
 
-    # Build 2-layer Sony S-Log3 Adjust Tracks (Empty Color Grade + LUT 1_SGamut3CineSLog3_To_LC-709.cube)
+    # Build 2-layer DeLog Adjust Tracks (Empty Color Grade + .cube LUT for Sony S-Log3, DJI D-Log M, Apple Log, etc.)
     video_path_by_mat_id: Dict[str, str] = {
         str(v.get("id")): str(v.get("path") or "")
         for v in draft_info.get("materials", {}).get("videos", [])
         if isinstance(v, dict) and v.get("id")
     }
-    slog3_cache: Dict[str, bool] = {}
+    lut_resolve_cache: Dict[Tuple[str, str], str] = {}
 
-    def _is_seg_sony_slog3(seg_obj: Dict[str, Any]) -> bool:
+    def _find_local_cube_for_profile(profile_hint: str) -> str:
+        from platform_compat import get_luts_dir as _get_luts_dir
+        hint = (profile_hint or "").strip()
+        if not hint:
+            return ""
+        # Direct path to an existing .cube file
+        hp = Path(hint)
+        if hp.is_file() and hp.suffix.lower() == ".cube":
+            return str(hp)
+        luts_dirs = [_get_luts_dir(), sample_dir.parent.parent / "Shared_Assets" / "LUTS"]
+        low = hint.lower().replace("-", "_").replace(" ", "_")
+        candidates: List[str] = []
+        if hint.lower().endswith(".cube"):
+            candidates.append(hint)
+        if "slog" in low or "sony" in low:
+            candidates.extend(["1_SGamut3CineSLog3_To_LC-709.cube", "Sony_SLog3_to_Rec709.cube"])
+        elif "dlog" in low or "d_log" in low or "dji" in low:
+            candidates.extend(["DJI_DLogM_to_Rec709.cube", "DJI_D-Log_M_to_Rec709.cube"])
+        elif "apple" in low:
+            candidates.extend(["Apple_Log_to_Rec709.cube", "AppleLog_to_Rec709.cube"])
+        else:
+            candidates.append(hint.replace(" ", "_") + ".cube")
+        for ldir in luts_dirs:
+            if not ldir.is_dir():
+                continue
+            for cname in candidates:
+                cand_c = ldir / cname
+                if cand_c.is_file():
+                    return str(cand_c)
+            # Fuzzy fallback by token match inside LUTS dir
+            tokens = [t for t in re.split(r"[^a-z0-9]+", low) if len(t) >= 3]
+            if tokens:
+                for f in sorted(ldir.glob("*.cube")):
+                    fn = f.name.lower()
+                    if any(t in fn for t in tokens):
+                        return str(f)
+        return ""
+
+    def _resolve_seg_lut_cube(seg_obj: Dict[str, Any]) -> str:
+        pre_lut = str(seg_obj.pop("_caedit_pre_lut_id", "") or "").strip()
         vpath = video_path_by_mat_id.get(str(seg_obj.get("material_id") or ""), "")
-        if not vpath:
-            return False
-        if vpath not in slog3_cache:
-            slog3_cache[vpath] = is_sony_slog3_file(Path(vpath))
-        return slog3_cache[vpath]
+        cache_key = (vpath, pre_lut)
+        if cache_key in lut_resolve_cache:
+            return lut_resolve_cache[cache_key]
+        cube = ""
+        if pre_lut:
+            cube = _find_local_cube_for_profile(pre_lut)
+        if not cube and vpath and Path(vpath).is_file():
+            if is_sony_slog3_file(Path(vpath)):
+                cube = _find_local_cube_for_profile("sony_slog3")
+        lut_resolve_cache[cache_key] = cube
+        return cube
 
     def _build_slog3_adjust_track_pair(
-        spans_us: List[Tuple[int, int]],
+        spans_us: List[Tuple[int, int, str]],
         base_track_render_idx: int,
     ) -> Tuple[Optional[Dict[str, Any]], Optional[Dict[str, Any]]]:
         proto_path = sample_dir / "eros_slog3_adjust_proto.json"
@@ -992,7 +1039,7 @@ def build_capcut_project(
         lut_track["id"] = _new_uuid()
         lut_track["segments"] = []
 
-        for start_us, dur_us in spans_us:
+        for start_us, dur_us, resolved_cube in spans_us:
             if dur_us <= 0:
                 continue
             # Layer 1 (Bottom): Empty Color Grade Adjust Layer (user grades manually later)
@@ -1020,7 +1067,7 @@ def build_capcut_project(
             g_seg["common_keyframes"] = []
             grade_track["segments"].append(g_seg)
 
-            # Layer 2 (Top): Sony S-Log3 -> LC-709 LUT Adjust Layer (val=1.0)
+            # Layer 2 (Top): DeLog -> Rec.709 LUT Adjust Layer (val=1.0)
             # Heal hardcoded `/Users/macbookpro-dc9x/...` LUT path to REAL local `.cube` on this Mac/Windows PC!
             l_ph = copy.deepcopy(ph_tpl)
             l_ph["id"] = _new_uuid()
@@ -1028,21 +1075,16 @@ def build_capcut_project(
 
             l_eff = copy.deepcopy(lut_eff_tpl)
             l_eff["id"] = _new_uuid()
-            from platform_compat import get_luts_dir as _get_luts_dir
-            local_cube = ""
-            for ldir in (_get_luts_dir(), sample_dir.parent.parent / "Shared_Assets" / "LUTS"):
-                for cname in ("1_SGamut3CineSLog3_To_LC-709.cube", "Sony_SLog3_to_Rec709.cube"):
-                    cand_c = ldir / cname
-                    if cand_c.is_file():
-                        local_cube = str(cand_c)
-                        l_eff["name"] = cand_c.name
-                        break
-                if local_cube:
-                    break
+            local_cube = resolved_cube or _find_local_cube_for_profile("sony_slog3")
+            if local_cube and Path(local_cube).is_file():
+                l_eff["name"] = Path(local_cube).name
+                local_cube = str(local_cube).replace("\\", "/")
             healed_lut_eff = heal_local_effect_path(
                 str(l_eff.get("path") or ""),
                 str(l_eff.get("effect_id") or l_eff.get("resource_id") or ""),
             )
+            if healed_lut_eff:
+                healed_lut_eff = str(healed_lut_eff).replace("\\", "/")
             if local_cube:
                 l_eff["path"] = f"{local_cube};{healed_lut_eff}" if healed_lut_eff else local_cube
             elif healed_lut_eff:
@@ -1053,7 +1095,7 @@ def build_capcut_project(
                 if not (first_part and Path(first_part).is_file()):
                     l_eff["path"] = ""
             if healed_lut_eff and (Path(healed_lut_eff) / "lumi_hub_path").exists():
-                l_eff["lumi_hub_path"] = str(Path(healed_lut_eff) / "lumi_hub_path")
+                l_eff["lumi_hub_path"] = str(Path(healed_lut_eff) / "lumi_hub_path").replace("\\", "/")
             elif not (l_eff.get("lumi_hub_path") and Path(str(l_eff["lumi_hub_path"])).exists()):
                 l_eff["lumi_hub_path"] = ""
             mats["effects"].append(l_eff)
@@ -1090,26 +1132,30 @@ def build_capcut_project(
         draft_info["tracks"].append(aroll_track)
         next_track_render_idx += 1
 
-        aroll_log_flags = [_is_seg_sony_slog3(seg) for seg in aroll_track["segments"]]
-        if any(aroll_log_flags):
-            if all(aroll_log_flags) and total_duration_us > 0:
-                aroll_spans = [(0, int(total_duration_us))]
+        aroll_luts = [_resolve_seg_lut_cube(seg) for seg in aroll_track["segments"]]
+        if any(aroll_luts):
+            if all(aroll_luts) and len(set(aroll_luts)) == 1 and total_duration_us > 0:
+                aroll_spans = [(0, int(total_duration_us), aroll_luts[0])]
             else:
-                raw_spans: List[Tuple[int, int]] = []
-                for seg, is_log in zip(aroll_track["segments"], aroll_log_flags):
-                    if not is_log:
+                raw_spans: List[Tuple[int, int, str]] = []
+                for seg, seg_cube in zip(aroll_track["segments"], aroll_luts):
+                    if not seg_cube:
                         continue
                     tr = seg.get("target_timerange") or {}
                     s_us = int(tr.get("start", 0))
                     d_us = int(tr.get("duration", 0))
                     if d_us <= 0:
                         continue
-                    if raw_spans and s_us <= (raw_spans[-1][0] + raw_spans[-1][1] + 50_000):
-                        prev_s, prev_d = raw_spans[-1]
+                    if (
+                        raw_spans
+                        and raw_spans[-1][2] == seg_cube
+                        and s_us <= (raw_spans[-1][0] + raw_spans[-1][1] + 50_000)
+                    ):
+                        prev_s, prev_d, prev_c = raw_spans[-1]
                         new_end = max(prev_s + prev_d, s_us + d_us)
-                        raw_spans[-1] = (prev_s, new_end - prev_s)
+                        raw_spans[-1] = (prev_s, new_end - prev_s, prev_c)
                     else:
-                        raw_spans.append((s_us, d_us))
+                        raw_spans.append((s_us, d_us, seg_cube))
                 aroll_spans = raw_spans
 
             g_trk, l_trk = _build_slog3_adjust_track_pair(aroll_spans, next_track_render_idx)
@@ -1118,7 +1164,7 @@ def build_capcut_project(
                 draft_info["tracks"].append(l_trk)
                 next_track_render_idx += 2
                 slog3_aroll_spans_count = len(aroll_spans)
-                log("SLOG3", f"Added 2-layer Sony S-Log3 Adjust (Empty Grade + LUT) for A-Roll ({slog3_aroll_spans_count} span(s)).")
+                log("DELOG", f"Added 2-layer DeLog Adjust (Empty Grade + LUT) for A-Roll ({slog3_aroll_spans_count} span(s)).")
 
     if broll_track["segments"]:
         for seg in broll_track["segments"]:
@@ -1126,15 +1172,16 @@ def build_capcut_project(
         draft_info["tracks"].append(broll_track)
         next_track_render_idx += 1
 
-        broll_spans: List[Tuple[int, int]] = []
+        broll_spans: List[Tuple[int, int, str]] = []
         for seg in broll_track["segments"]:
-            if not _is_seg_sony_slog3(seg):
+            seg_cube = _resolve_seg_lut_cube(seg)
+            if not seg_cube:
                 continue
             tr = seg.get("target_timerange") or {}
             s_us = int(tr.get("start", 0))
             d_us = int(tr.get("duration", 0))
             if d_us > 0:
-                broll_spans.append((s_us, d_us))
+                broll_spans.append((s_us, d_us, seg_cube))
 
         if broll_spans:
             bg_trk, bl_trk = _build_slog3_adjust_track_pair(broll_spans, next_track_render_idx)
@@ -1143,7 +1190,7 @@ def build_capcut_project(
                 draft_info["tracks"].append(bl_trk)
                 next_track_render_idx += 2
                 slog3_broll_clips_count = len(broll_spans)
-                log("SLOG3", f"Added 2-layer Sony S-Log3 Adjust (Empty Grade + LUT) for {slog3_broll_clips_count} B-Roll clip(s).")
+                log("DELOG", f"Added 2-layer DeLog Adjust (Empty Grade + LUT) for {slog3_broll_clips_count} B-Roll clip(s).")
 
     # HyperFrames motion overlays are temporarily disabled (pure native CapCut effects only)
     motion_clips_count = 0
@@ -2143,7 +2190,7 @@ def build_capcut_project(
                             "material_type": "sticker",
                             "name": str(chosen_out.get("name") or "Fade Out"),
                             "panel": "",
-                            "path": str(chosen_out["path"]),
+                            "path": str(chosen_out["path"]).replace("\\", "/"),
                             "platform": "all",
                             "request_id": "",
                             "resource_id": str(chosen_out["resource_id"]),
@@ -2232,7 +2279,7 @@ def build_capcut_project(
                         in_item["type"] = "in"
                         in_item["name"] = str(chosen_in.get("name") or "")
                         in_item["resource_id"] = str(chosen_in["resource_id"])
-                        in_item["path"] = str(chosen_in["path"])
+                        in_item["path"] = str(chosen_in["path"]).replace("\\", "/")
                         in_item["start"] = 0
                         in_item["duration"] = min(500_000, max(280_000, int(t_dur_us * 0.35)))
                         built_anims.append(in_item)
@@ -2256,7 +2303,7 @@ def build_capcut_project(
                             "material_type": "sticker",
                             "name": str(chosen_out.get("name") or "Fade Out"),
                             "panel": "",
-                            "path": str(chosen_out["path"]),
+                            "path": str(chosen_out["path"]).replace("\\", "/"),
                             "platform": "all",
                             "request_id": "",
                             "resource_id": str(chosen_out["resource_id"]),
@@ -2949,30 +2996,34 @@ def main() -> None:
 
     from agent_live import emit_agent_live
     proj_lbl = str(plan.get("project_name") or "CAedit_Project")
-    emit_agent_live(
-        "export",
-        4,
-        f"AI Agent đang xuất dự án CapCut: {proj_lbl}",
-        "Biên dịch timeline · S-Log3 · Text · Motion Overlays",
-        progress=0.80,
-        project_name=proj_lbl,
-        plan_path=str(Path(args.plan).resolve()),
-    )
+    from_gui = os.environ.get("CAEDIT_LIVE_FROM_GUI", "") == "1"
+    if args.live:
+        emit_agent_live(
+            "export",
+            4,
+            f"AI Agent đang xuất dự án CapCut: {proj_lbl}",
+            "Biên dịch timeline · DeLog · Text · Hiệu ứng CapCut",
+            progress=0.80,
+            project_name=proj_lbl,
+            plan_path=str(Path(args.plan).resolve()),
+        )
 
     project_dir, draft_meta = build_capcut_project(plan, sample_dir, output_root)
     log("Engine", f"Wrote native CapCut v193 draft_info.json & draft_meta_info.json -> {project_dir}")
 
     update_root_meta_info(output_root, project_dir, draft_meta)
     log("DONE", f"CapCut project ready at: {project_dir}")
-    emit_agent_live(
-        "export",
-        4,
-        f"Đã ghi xong dự án CapCut: {draft_meta.get('draft_name', proj_lbl)}",
-        "Đang chuyển sang bước hậu kiểm QC tự động...",
-        progress=0.90,
-        project_name=str(draft_meta.get("draft_name") or proj_lbl),
-        plan_path=str(Path(args.plan).resolve()),
-    )
+    if args.live:
+        emit_agent_live(
+            "export",
+            4,
+            f"Đã ghi xong dự án CapCut: {draft_meta.get('draft_name', proj_lbl)}",
+            "Đã xuất xong sang CapCut Desktop!" if from_gui else "Đang chuyển sang bước hậu kiểm QC tự động...",
+            progress=1.0 if from_gui else 0.90,
+            active=not from_gui,
+            project_name=str(draft_meta.get("draft_name") or proj_lbl),
+            plan_path=str(Path(args.plan).resolve()),
+        )
 
 
 if __name__ == "__main__":

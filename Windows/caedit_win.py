@@ -819,9 +819,11 @@ class CAeditBridge:
         def _worker() -> None:
             try:
                 creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if IS_WIN else 0
+                export_env = self._build_env(theme_pack_id)
+                export_env["CAEDIT_LIVE_FROM_GUI"] = "1"
                 proc = subprocess.Popen(
                     cmd,
-                    env=self._build_env(theme_pack_id),
+                    env=export_env,
                     stdout=subprocess.PIPE,
                     stderr=subprocess.STDOUT,
                     text=True,
@@ -949,7 +951,13 @@ Hãy đóng vai **Đạo diễn & Tổng biên tập dựng phim chuyên nghiệ
 """
             return {"ok": True, "prompt": prompt}
 
-        resolved_pack = "review" if theme_pack_id == "auto" else theme_pack_id
+        mode_to_pack = {
+            "review": "review",
+            "vlog": "vlog",
+            "recap": "recap",
+            "food_silent": "am_thuc",
+        }
+        resolved_pack = mode_to_pack.get(mode, "review") if theme_pack_id == "auto" else theme_pack_id
         aspect_ratio = "9:16"
         canvas_w, canvas_h = 1080, 1920
         est_aroll_sec = 60.0
@@ -1109,9 +1117,11 @@ LOCAL AI CONTEXT DATA:
         def _worker() -> None:
             try:
                 creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if IS_WIN else 0
+                export_env = self._build_env(theme_pack_id)
+                export_env["CAEDIT_LIVE_FROM_GUI"] = "1"
                 proc = subprocess.Popen(
                     cmd,
-                    env=self._build_env(theme_pack_id),
+                    env=export_env,
                     stdout=subprocess.PIPE,
                     stderr=subprocess.STDOUT,
                     text=True,

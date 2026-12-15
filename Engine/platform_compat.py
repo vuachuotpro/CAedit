@@ -392,13 +392,24 @@ def bootstrap_caedit_data_dir(bundle_root: Optional[Path] = None) -> Path:
     _copy_missing_tree(src_root / "Workspace" / "CapCut_Templates", data_root / "CapCut_Templates")
     _copy_missing_tree(src_root / "Workspace" / "Shared_Assets", data_root / "Shared_Assets")
 
-    # Seed AI Agent skill into Documents/CAedit_Data/Skills/caedit-director/
+    # Seed/sync system-managed AI Agent skill into Documents/CAedit_Data/Skills/caedit-director/
+    # Always refresh SKILL.md when the bundled version changes (e.g. v2.0.2 -> v2.1.1 Pure CapCut).
     for skill_cand in (
         src_root / ".agents" / "skills" / "caedit-director",
         src_root / "Skills" / "caedit-director",
     ):
         if skill_cand.is_dir():
-            _copy_missing_tree(skill_cand, get_skills_dir() / "caedit-director")
+            dst_skill_dir = get_skills_dir() / "caedit-director"
+            _copy_missing_tree(skill_cand, dst_skill_dir)
+            src_md = skill_cand / "SKILL.md"
+            dst_md = dst_skill_dir / "SKILL.md"
+            if src_md.is_file():
+                try:
+                    if not dst_md.is_file() or src_md.read_bytes() != dst_md.read_bytes():
+                        dst_md.parent.mkdir(parents=True, exist_ok=True)
+                        shutil.copy2(src_md, dst_md)
+                except OSError:
+                    pass
             break
 
     # Migrate legacy Application Support user assets/theme packs if present (non-destructive)
