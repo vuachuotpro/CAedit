@@ -521,8 +521,33 @@ def apply_3layer_sound_design(
                 return True
         return False
 
-    # Layer 1: Couple subtle whoosh accent ONLY when a real CapCut transition was ACTUALLY applied on that cut
-    # AND AI Cloud didn't already place an explicit SFX at that cut!
+    # Layer 1: Collect real CapCut transition cuts and center transition SFX (swish/whoosh) right on t_cut!
+    # Text-coupled SFX (_coupled=True) are NEVER shifted.
+    _TRANSITION_SFX_TYPES = {"swish", "whoosh", "swoosh", "transition_sfx"}
+    transition_cuts: List[int] = []
+    for seg in video_segments:
+        if not seg.get("_transition_applied"):
+            continue
+        tr = str(seg.get("transition") or "").lower().strip()
+        st = int(seg.get("timeline_start_ms", 0))
+        if tr and tr not in ("none", "null") and st > 0:
+            transition_cuts.append(st)
+
+    # Snap explicit AI transition SFX (not coupled to text) within +-450ms of a real transition cut to exact t_cut
+    for ev in events:
+        if ev.get("_coupled"):
+            continue
+        sfx_t = str(ev.get("sfx_type") or "").lower().strip()
+        if sfx_t not in _TRANSITION_SFX_TYPES:
+            continue
+        raw_t = ev.get("start_ms") if ev.get("start_ms") is not None else ev.get("timeline_start_ms", ev.get("time_ms", 0))
+        t_val = int(raw_t or 0)
+        nearest = min(transition_cuts, key=lambda c: abs(c - t_val), default=None)
+        if nearest is not None and abs(nearest - t_val) <= 450:
+            ev["start_ms"] = nearest
+            ev["_center_on_cut"] = True
+
+    # Auto-add subtle centered Swish ONLY when a dynamic CapCut transition was applied & AI didn't place one
     for seg in video_segments:
         if not seg.get("_transition_applied"):
             continue
@@ -530,7 +555,7 @@ def apply_3layer_sound_design(
         if tr and tr not in ("none", "null", "mix", "black_fade", "fade_wipe", "glide_fade"):
             st = int(seg.get("timeline_start_ms", 0))
             if st > 0 and not _has_sfx_near(st, window_ms=450):
-                events.append({"sfx_type": "swish", "start_ms": max(0, st - 60), "volume": 0.28})
+                events.append({"sfx_type": "swish", "start_ms": st, "volume": 0.28, "_center_on_cut": True})
 
     # Layer 2: Sort cleanly & preserve EVERY explicit AI Cloud SFX without silently dropping or crushing volume!
     def _ev_time(e: Dict[str, Any]) -> int:
