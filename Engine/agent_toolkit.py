@@ -22,7 +22,12 @@ import subprocess
 import sys
 from typing import Any, Dict, List, Optional
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+_ENGINE_DIR = Path(__file__).resolve().parent
+_BUNDLE_SITE = _ENGINE_DIR.parent / "python_site"
+if _BUNDLE_SITE.is_dir() and str(_BUNDLE_SITE) not in sys.path:
+    sys.path.insert(0, str(_BUNDLE_SITE))
+if str(_ENGINE_DIR) not in sys.path:
+    sys.path.insert(0, str(_ENGINE_DIR))
 
 from agent_live import emit_agent_live
 from media_inspector import find_binary
@@ -47,12 +52,15 @@ def _check_font_full_vn(font_path: Path) -> bool:
             if bytes(ft.getmask(ch)) == m_notdef:
                 return False
         return True
+    except ImportError:
+        low = font_path.name.lower()
+        return any(k in low for k in ("panton", "oswald", "montserrat", "inter", "quicksand", "bevietnam", "viet"))
     except Exception:
         return False
 
 
 def cmd_inspect_catalog(_args: argparse.Namespace) -> None:
-    emit_agent_live("catalog", 1, "AI Agent đang tra kho tài nguyên & template", "Fonts FULL_VN · Theme Packs · HyperFrames", progress=0.12)
+    emit_agent_live("catalog", 1, "AI Agent đang tra kho tài nguyên & template", "Fonts FULL_VN · Theme Packs · Pure CapCut", progress=0.12)
     ws = Path(__file__).resolve().parent.parent
     try:
         packs = load_all_theme_packs()

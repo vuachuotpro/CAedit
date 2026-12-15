@@ -21,6 +21,13 @@ import uuid
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
+_ENGINE_DIR = Path(__file__).resolve().parent
+_BUNDLE_SITE = _ENGINE_DIR.parent / "python_site"
+if _BUNDLE_SITE.is_dir() and str(_BUNDLE_SITE) not in sys.path:
+    sys.path.insert(0, str(_BUNDLE_SITE))
+if str(_ENGINE_DIR) not in sys.path:
+    sys.path.insert(0, str(_ENGINE_DIR))
+
 from layout_engine import (
     apply_3layer_sound_design,
     apply_editor_polish,
