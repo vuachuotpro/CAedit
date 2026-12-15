@@ -728,6 +728,8 @@ class CAeditBridge:
         cache_dir = p / "Analysis_Cache"
         analysis_file = cache_dir / f"analysis_{mode}.json"
         sheets = sorted(str(s) for s in cache_dir.glob("director_contact_sheet*.jpg")) if cache_dir.is_dir() else []
+        if not sheets and (cache_dir / "folders").is_dir():
+            sheets = sorted(str(s) for s in (cache_dir / "folders").glob("*/contact_sheet*.jpg"))
         self.contact_sheets = sheets
         self.current_folder = p
         self._sync_log_status_from_file(analysis_file)
@@ -910,6 +912,8 @@ class CAeditBridge:
         analysis_path = cache_dir / f"analysis_{mode}.json"
         plan_path = cache_dir / f"director_plan_{mode}.json"
         sheets = sorted(str(s) for s in cache_dir.glob("director_contact_sheet*.jpg")) if cache_dir.is_dir() else []
+        if not sheets and (cache_dir / "folders").is_dir():
+            sheets = sorted(str(s) for s in (cache_dir / "folders").glob("*/contact_sheet*.jpg"))
         capcut_root = str(get_capcut_drafts_root())
         skill_doc = str(get_skills_dir() / "caedit-director" / "SKILL.md")
         py_exe = self._python_exe()

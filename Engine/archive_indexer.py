@@ -432,15 +432,24 @@ def build_chapter_bundle(
 
 def merge_chapter_plans(plan_paths: List[Path], out_path: Path, project_name: str = "") -> Dict[str, Any]:
     """
-    Merge multiple chapter Director Plan JSONs (ch_01..ch_N) sequentially into ONE unified CapCut plan JSON,
-    shifting timeline timestamps cleanly for B-Roll, Text, and SFX events.
+    Merge multiple chapter Director Plan JSONs (ch_01..ch_N) sequentially into ONE unified CapCut plan JSON
+    using canonical `video_segments` (`track`: `a_roll` / `b_roll`) + `audio_segments`,
+    shifting timeline timestamps cleanly for B-Roll, Audio, Text, and SFX events.
     """
     merged_aroll: List[Dict[str, Any]] = []
     merged_broll: List[Dict[str, Any]] = []
+    merged_audio: List[Dict[str, Any]] = []
     merged_text: List[Dict[str, Any]] = []
     merged_sfx: List[Dict[str, Any]] = []
     base_meta: Dict[str, Any] = {}
     cursor_ms = 0
+
+    def _shift_timeline_fields(item: Dict[str, Any], offset_ms: int) -> Dict[str, Any]:
+        cloned = dict(item)
+        for ts_field in ("start_ms", "timeline_start_ms", "end_ms", "timeline_end_ms"):
+            if ts_field in cloned and isinstance(cloned[ts_field], (int, float)):
+                cloned[ts_field] = int(cloned[ts_field]) + offset_ms
+        return cloned
 
     for idx, p in enumerate(plan_paths):
         obj = json.loads(p.read_text(encoding="utf-8"))
@@ -450,36 +459,72 @@ def merge_chapter_plans(plan_paths: List[Path], out_path: Path, project_name: st
                 "project_aspect_ratio": obj.get("project_aspect_ratio", "16:9"),
                 "theme_pack_id": obj.get("theme_pack_id", "auto"),
             }
+            if obj.get("mode"):
+                base_meta["mode"] = obj["mode"]
         tl = obj.get("timeline") or {}
-        arolls = list(tl.get("a_roll_segments") or tl.get("video_segments") or [])
+
+        # Support both canonical `video_segments` (with `track`) and legacy `a_roll_segments` / `b_roll_segments`
+        raw_vsegs = list(tl.get("video_segments") or [])
+        arolls: List[Dict[str, Any]] = []
+        brolls: List[Dict[str, Any]] = []
+        if raw_vsegs:
+            for seg in raw_vsegs:
+                trk = str(seg.get("track") or "a_roll").lower()
+                if trk == "b_roll":
+                    brolls.append(seg)
+                else:
+                    arolls.append(seg)
+        else:
+            arolls = list(tl.get("a_roll_segments") or [])
+        if tl.get("b_roll_segments"):
+            brolls.extend(tl.get("b_roll_segments") or [])
+
         ch_dur_ms = 0
         for seg in arolls:
-            s_in = int(seg.get("in_ms", seg.get("source_in_ms", 0)))
-            s_out = int(seg.get("out_ms", seg.get("source_out_ms", s_in + 1000)))
-            spd = float(seg.get("speed") or 1.0)
+            cloned = dict(seg)
+            cloned["track"] = str(cloned.get("track") or "a_roll")
+            s_in = int(cloned.get("in_ms", cloned.get("source_in_ms", 0)))
+            s_out = int(cloned.get("out_ms", cloned.get("source_out_ms", s_in + 1000)))
+            spd = float(cloned.get("speed") or 1.0)
             dur = max(100, int(round((s_out - s_in) / max(0.25, spd))))
+            if "timeline_start_ms" in cloned and isinstance(cloned["timeline_start_ms"], (int, float)):
+                cloned["timeline_start_ms"] = int(cloned["timeline_start_ms"]) + cursor_ms
+            else:
+                cloned["timeline_start_ms"] = cursor_ms + ch_dur_ms
             ch_dur_ms += dur
-            merged_aroll.append(seg)
+            merged_aroll.append(cloned)
+
+        # Fallback chapter duration for VO-audio-driven chapters (audio_segments without video a_roll)
+        raw_audios = list(tl.get("audio_segments") or [])
+        if ch_dur_ms == 0 and raw_audios:
+            audio_span = 0
+            for aseg in raw_audios:
+                a_in = int(aseg.get("in_ms", 0))
+                a_out = int(aseg.get("out_ms", a_in))
+                a_start = int(aseg.get("timeline_start_ms", aseg.get("start_ms", 0)))
+                audio_span = max(audio_span, a_start + max(0, a_out - a_in))
+            ch_dur_ms = audio_span
+
+        for seg in brolls:
+            cloned = _shift_timeline_fields(seg, cursor_ms)
+            cloned["track"] = "b_roll"
+            merged_broll.append(cloned)
 
         for key_list, target_list in (
-            (tl.get("b_roll_segments") or [], merged_broll),
+            (raw_audios, merged_audio),
             (tl.get("text_segments") or [], merged_text),
             (tl.get("sfx_events") or [], merged_sfx),
         ):
             for item in key_list:
-                cloned = dict(item)
-                for ts_field in ("start_ms", "timeline_start_ms", "end_ms", "timeline_end_ms"):
-                    if ts_field in cloned and isinstance(cloned[ts_field], (int, float)):
-                        cloned[ts_field] = int(cloned[ts_field]) + cursor_ms
-                target_list.append(cloned)
+                target_list.append(_shift_timeline_fields(item, cursor_ms))
 
         cursor_ms += ch_dur_ms
 
     master = {
         **base_meta,
         "timeline": {
-            "a_roll_segments": merged_aroll,
-            "b_roll_segments": merged_broll,
+            "video_segments": merged_aroll + merged_broll,
+            "audio_segments": merged_audio,
             "text_segments": merged_text,
             "sfx_events": merged_sfx,
         },
@@ -493,6 +538,7 @@ def merge_chapter_plans(plan_paths: List[Path], out_path: Path, project_name: st
         "total_duration_sec": round(cursor_ms / 1000.0, 1),
         "a_roll_count": len(merged_aroll),
         "b_roll_count": len(merged_broll),
+        "audio_count": len(merged_audio),
         "text_count": len(merged_text),
         "sfx_count": len(merged_sfx),
     }

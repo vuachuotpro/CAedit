@@ -295,7 +295,15 @@ final class AppViewModel: ObservableObject {
             return
         }
         let aRoll = clips.filter { ($0["roll_type"] as? String) == "a_roll" }.count
-        let bRoll = max(0, clips.count - aRoll)
+        let isArchive = (obj["archive_mode"] as? Bool) ?? false
+        let bRoll: Int
+        if isArchive, let folderSummaries = obj["folder_summaries"] as? [[String: Any]] {
+            bRoll = folderSummaries.reduce(0) { acc, item in
+                acc + ((item["clip_count"] as? Int) ?? 0)
+            }
+        } else {
+            bRoll = max(0, clips.count - aRoll)
+        }
         let asmr = clips.filter {
             if let peaks = $0["asmr_peaks_ms"] as? [[String: Any]], !peaks.isEmpty { return true }
             return false
@@ -670,12 +678,26 @@ final class AppViewModel: ObservableObject {
     var contactSheetURLs: [URL] {
         guard !sourceDirectory.isEmpty else { return [] }
         let cacheDir = URL(fileURLWithPath: sourceDirectory).appendingPathComponent("Analysis_Cache")
-        guard let items = try? FileManager.default.contentsOfDirectory(at: cacheDir, includingPropertiesForKeys: nil) else {
-            return []
-        }
-        return items
+        let rootItems = (try? FileManager.default.contentsOfDirectory(at: cacheDir, includingPropertiesForKeys: nil)) ?? []
+        let rootSheets = rootItems
             .filter { $0.lastPathComponent.hasPrefix("director_contact_sheet") && $0.pathExtension.lowercased() == "jpg" }
             .sorted { $0.lastPathComponent < $1.lastPathComponent }
+        if !rootSheets.isEmpty {
+            return rootSheets
+        }
+        // Archive mode: per-folder contact sheets live under Analysis_Cache/folders/<slug>/contact_sheet*.jpg
+        let foldersDir = cacheDir.appendingPathComponent("folders", isDirectory: true)
+        guard let subdirs = try? FileManager.default.contentsOfDirectory(at: foldersDir, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles]) else {
+            return []
+        }
+        var archiveSheets: [URL] = []
+        for sub in subdirs.sorted(by: { $0.lastPathComponent < $1.lastPathComponent }) {
+            let subItems = (try? FileManager.default.contentsOfDirectory(at: sub, includingPropertiesForKeys: nil)) ?? []
+            archiveSheets += subItems
+                .filter { $0.lastPathComponent.hasPrefix("contact_sheet") && $0.pathExtension.lowercased() == "jpg" }
+                .sorted { $0.lastPathComponent < $1.lastPathComponent }
+        }
+        return archiveSheets
     }
 
     var contactSheetURL: URL? { contactSheetURLs.first }
@@ -727,6 +749,9 @@ final class AppViewModel: ObservableObject {
         ) else { return 0 }
         var count = 0
         for case let fileURL as URL in enumerator {
+            if fileURL.pathComponents.contains("Analysis_Cache") {
+                continue
+            }
             if exts.contains(fileURL.pathExtension.lowercased()) {
                 count += 1
             }

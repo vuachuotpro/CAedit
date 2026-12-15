@@ -45,22 +45,39 @@ def _norm_tokens(text: str, strip_accents: bool = False) -> List[str]:
     return [t for t in re.findall(r"[0-9a-zA-ZÀ-ỹ]+", clean) if t]
 
 
+def _find_nearest_analysis_cache(file_path: Path, max_depth: int = 5) -> Optional[Path]:
+    """Walk up parent folders (for nested archive subfolders) to locate the nearest Analysis_Cache."""
+    cur = file_path.parent
+    for _ in range(max_depth + 1):
+        cand = cur / "Analysis_Cache"
+        if cand.is_dir():
+            return cand
+        if cur.parent == cur:
+            break
+        cur = cur.parent
+    return None
+
+
 def load_analysis_clips_for_segments(
     video_segments: List[Dict[str, Any]],
 ) -> Tuple[Dict[str, Dict[str, Any]], List[Dict[str, Any]], Optional[Path]]:
-    """Load local Analysis_Cache/analysis_*.json clips preserving EXACT original clip order for 1:1 cue numbering."""
+    """Load local Analysis_Cache/analysis_*.json clips (and on-demand Archive folder indexes) preserving exact cue order."""
     by_path: Dict[str, Dict[str, Any]] = {}
     ordered_clips: List[Dict[str, Any]] = []
     first_cache_dir: Optional[Path] = None
     seen_dirs = set()
+    needed_paths = {str(v.get("file_path") or "") for v in video_segments if v.get("file_path")}
+
     for vseg in video_segments:
         fp = str(vseg.get("file_path") or "")
         if not fp:
             continue
-        cdir = Path(fp).parent / "Analysis_Cache"
-        if first_cache_dir is None and cdir.exists():
+        cdir = _find_nearest_analysis_cache(Path(fp))
+        if cdir is None:
+            continue
+        if first_cache_dir is None:
             first_cache_dir = cdir
-        if str(cdir) in seen_dirs or not cdir.exists():
+        if str(cdir) in seen_dirs:
             continue
         seen_dirs.add(str(cdir))
         for cf in sorted(cdir.glob("analysis_*.json"), key=lambda x: x.stat().st_mtime, reverse=True):
@@ -71,6 +88,26 @@ def load_analysis_clips_for_segments(
                     if cpath and cpath not in by_path:
                         by_path[cpath] = cl
                         ordered_clips.append(cl)
+                # In Archive Mode, load ONLY referenced B-Roll clips from per-folder indexes on demand (constant RAM)
+                if cdata.get("archive_mode"):
+                    missing = needed_paths - set(by_path.keys())
+                    if missing:
+                        for fs in cdata.get("folder_summaries") or []:
+                            if not missing:
+                                break
+                            idx_p = Path(str(fs.get("index_path") or ""))
+                            if not idx_p.is_file():
+                                continue
+                            try:
+                                fobj = json.loads(idx_p.read_text(encoding="utf-8"))
+                                for cl in fobj.get("clips") or []:
+                                    cpath = cl.get("file_path") or (cl.get("metadata") or {}).get("path")
+                                    if cpath in missing:
+                                        by_path[cpath] = cl
+                                        ordered_clips.append(cl)
+                                        missing.discard(cpath)
+                            except Exception:
+                                continue
                 if ordered_clips:
                     break  # Use the single freshest analysis_*.json per cache folder so cue order matches Swift 1:1!
             except Exception:
