@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   build-macos-arm64:
-    runs-on: macos-15
+    runs-on: macos-26
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -175,8 +175,9 @@ jobs:
           fi
           PYTHONHOME="$RES_DIR/python_runtime" PYTHONPATH="$RES_DIR/python_site:$RES_DIR/Engine" PYTHONNOUSERSITE=1 \
             "$RES_DIR/python_runtime/bin/python3" -c "import mlx_vlm, mlx_audio, cv2, PIL, numpy, scipy, soundfile, psutil, huggingface_hub, archive_indexer, vector_store; print('[OK] macOS AI Engine + v2.2 Archive/Vector verified!')"
-          PYTHONHOME="$RES_DIR/python_runtime" PYTHONPATH="$RES_DIR/python_site:$RES_DIR/Engine" PYTHONNOUSERSITE=1 \
-            "$RES_DIR/python_runtime/bin/python3" "$RES_DIR/Engine/agent_toolkit.py" inspect-catalog | head -n 12
+          CATALOG_OUT=$(PYTHONHOME="$RES_DIR/python_runtime" PYTHONPATH="$RES_DIR/python_site:$RES_DIR/Engine" PYTHONNOUSERSITE=1 \
+            "$RES_DIR/python_runtime/bin/python3" "$RES_DIR/Engine/agent_toolkit.py" inspect-catalog)
+          printf '%s\n' "$CATALOG_OUT" | sed -n '1,12p'
           chmod +x scripts/build_macos_dmg.sh
           bash scripts/build_macos_dmg.sh "${{ steps.ver.outputs.version }}"
 
