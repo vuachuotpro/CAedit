@@ -1143,7 +1143,8 @@ final class AppViewModel: ObservableObject {
             env["PATH"] = "\(bundledBin):/opt/homebrew/bin:/usr/local/bin:\(existingPath)"
 
             let pyHome = resURL.appendingPathComponent("python_runtime")
-            if FileManager.default.fileExists(atPath: pyHome.appendingPathComponent("bin/python3.15").path) {
+            if FileManager.default.fileExists(atPath: pyHome.appendingPathComponent("bin/python3.15").path)
+                || FileManager.default.fileExists(atPath: pyHome.appendingPathComponent("bin/python3").path) {
                 env["PYTHONHOME"] = pyHome.path
                 let pySite = resURL.appendingPathComponent("python_site").path
                 let engineDir = resURL.appendingPathComponent("Engine").path

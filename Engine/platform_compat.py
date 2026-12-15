@@ -56,10 +56,11 @@ def get_system_ram_gb() -> float:
 def select_default_vlm_repo() -> str:
     """
     Auto-tier local VLM quantization by system RAM (overrideable via `CAEDIT_VLM_MODEL`):
-      - macOS >= 32 GB RAM: Qwen3.5-9B-MLX-8bit (~10 GB)
-      - macOS 16-24 GB RAM: Qwen3.5-9B-MLX-4bit (~5.5 GB)
-      - Windows >= 32 GB RAM: ggml-org/Qwen2.5-VL-7B-Instruct-GGUF (Q4_K_M ~4.7 GB)
-      - Windows 16-24 GB RAM: ggml-org/Qwen2.5-VL-3B-Instruct-GGUF (Q4_K_M ~1.9 GB)
+      - macOS >= 32 GB RAM: mlx-community/Qwen3.5-9B-MLX-8bit (~10 GB)
+      - macOS 16-24 GB RAM: mlx-community/Qwen3.5-9B-MLX-4bit (~5.5 GB)
+      - Windows >= 32 GB RAM: unsloth/Qwen3.5-9B-GGUF (Q8_0 ~9.7 GB incl. mmproj)
+      - Windows 22-31 GB RAM: unsloth/Qwen3.5-9B-GGUF (Q6_K ~7.8 GB incl. mmproj)
+      - Windows < 22 GB RAM:  unsloth/Qwen3.5-9B-GGUF (Q4_K_M ~6.15 GB incl. mmproj)
     """
     env_override = os.environ.get("CAEDIT_VLM_MODEL", "").strip()
     if env_override:
@@ -71,11 +72,11 @@ def select_default_vlm_repo() -> str:
             if ram_gb >= 32.0
             else "mlx-community/Qwen3.5-9B-MLX-4bit"
         )
-    return (
-        "ggml-org/Qwen2.5-VL-7B-Instruct-GGUF"
-        if ram_gb >= 32.0
-        else "ggml-org/Qwen2.5-VL-3B-Instruct-GGUF"
-    )
+    if ram_gb >= 32.0:
+        return "unsloth/Qwen3.5-9B-GGUF (Q8_0)"
+    if ram_gb >= 22.0:
+        return "unsloth/Qwen3.5-9B-GGUF (Q6_K)"
+    return "unsloth/Qwen3.5-9B-GGUF (Q4_K_M)"
 
 
 def select_windows_vlm_gguf_spec() -> tuple[str, str, str]:
@@ -83,14 +84,20 @@ def select_windows_vlm_gguf_spec() -> tuple[str, str, str]:
     ram_gb = get_system_ram_gb()
     if ram_gb >= 32.0:
         return (
-            "ggml-org/Qwen2.5-VL-7B-Instruct-GGUF",
-            "Qwen2.5-VL-7B-Instruct-Q4_K_M.gguf",
-            "mmproj-Qwen2.5-VL-7B-Instruct-Q8_0.gguf",
+            "unsloth/Qwen3.5-9B-GGUF",
+            "Qwen3.5-9B-Q8_0.gguf",
+            "mmproj-F16.gguf",
+        )
+    if ram_gb >= 22.0:
+        return (
+            "unsloth/Qwen3.5-9B-GGUF",
+            "Qwen3.5-9B-Q6_K.gguf",
+            "mmproj-F16.gguf",
         )
     return (
-        "ggml-org/Qwen2.5-VL-3B-Instruct-GGUF",
-        "Qwen2.5-VL-3B-Instruct-Q4_K_M.gguf",
-        "mmproj-Qwen2.5-VL-3B-Instruct-Q8_0.gguf",
+        "unsloth/Qwen3.5-9B-GGUF",
+        "Qwen3.5-9B-Q4_K_M.gguf",
+        "mmproj-F16.gguf",
     )
 
 
@@ -351,7 +358,7 @@ def get_capcut_backups_dir() -> Path:
 def bootstrap_caedit_data_dir(bundle_root: Optional[Path] = None) -> Path:
     """
     Create ~/Documents/CAedit_Data/ structure and seed/sync editable resources
-    (HyperFrames_Library, Style_Profiles, Skills, Theme_Packs, Shared_Assets, CapCut_Templates)
+    (Style_Profiles, Skills, Theme_Packs, Shared_Assets, CapCut_Templates)
     from the app bundle or repo workspace without overwriting user customizations.
     """
     src_root = bundle_root or Path(__file__).resolve().parent.parent
