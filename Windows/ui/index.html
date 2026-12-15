@@ -521,20 +521,23 @@
         <div class="glass-card">
           <div class="sec-title"><span class="sec-icon">&#10024;</span><span id="lblStep2">Đạo diễn AI</span></div>
 
-          <!-- EXACT macOS ORDER: AI Chat (Left) | AI Agent (Right, Default Active = White) -->
-          <div class="target-toggle">
-            <button id="tglChat" class="target-btn" onclick="setTarget('ai_chat')">
-              <div class="target-text">
-                <div class="target-title">AI Chat</div>
-                <div class="target-sub">Gemini Web</div>
+          <!-- v2.2 Private Archive: AI-Agent-Only Header + VLM 4B/9B Selector -->
+          <div style="background:rgba(0,0,0,0.42);border:1px solid rgba(255,255,255,0.16);border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:8px">
+            <div style="display:flex;align-items:center;gap:8px">
+              <div style="width:26px;height:26px;border-radius:50%;background:#fff;color:#000;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:12px">AI</div>
+              <div>
+                <div style="font-size:12.5px;font-weight:700;color:#fff">AI Agent · Large Archive v2.2</div>
+                <div style="font-size:10px;color:rgba(255,255,255,0.62)">Đào sâu Vector phân tầng · Tối ưu Token &amp; 16GB RAM</div>
               </div>
-            </button>
-            <button id="tglAgent" class="target-btn active" onclick="setTarget('ai_agent')">
-              <div class="target-text">
-                <div class="target-title">AI Agent</div>
-                <div class="target-sub">Antigravity</div>
-              </div>
-            </button>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px">
+              <span style="font-size:10.5px;font-weight:600;color:rgba(255,255,255,0.65)">VLM:</span>
+              <select id="vlmTierSelect" onchange="state.vlmTier=this.value" style="flex:1;background:rgba(255,255,255,0.08);color:#fff;border:1px solid rgba(255,255,255,0.16);border-radius:8px;padding:4px 8px;font-size:11px">
+                <option value="4b" selected>Qwen3-VL-4B Q4_K_M (Mặc định · 16GB/CPU)</option>
+                <option id="optVlm9b" value="9b">Qwen3.5-9B (Nâng cao · Cần 32GB+)</option>
+              </select>
+            </div>
+            <div id="vlmHintLbl" style="font-size:10px;color:rgba(60,224,136,0.85);display:none"></div>
           </div>
 
           <button id="btnCopyPrompt" class="copy-cta" onclick="copyPrompt()">Copy Lệnh AI Agent (Antigravity)</button>
@@ -638,6 +641,7 @@
       lang: 'en',
       mode: 'review',
       target: 'ai_agent',
+      vlmTier: '4b',
       dataRoot: '',
       capcutRoot: '',
       hasAnalyzed: false,
@@ -826,10 +830,8 @@
     }
 
     function setTarget(t) {
-      state.target = t;
-      document.getElementById('tglAgent').classList.toggle('active', t === 'ai_agent');
-      document.getElementById('tglChat').classList.toggle('active', t === 'ai_chat');
-      document.getElementById('agentHintBox').style.display = (t === 'ai_agent') ? 'block' : 'none';
+      state.target = 'ai_agent';
+      document.getElementById('agentHintBox').style.display = 'block';
       refreshDynamicButtons();
     }
 
@@ -1040,6 +1042,18 @@
           `).join('')
         : `<div style="font-size:12px;color:var(--muted)">${tr('noDrafts')}</div>`;
 
+      if (s.vlm_recommendation) {
+        const vr = s.vlm_recommendation;
+        const hintEl = document.getElementById('vlmHintLbl');
+        const opt9 = document.getElementById('optVlm9b');
+        if (vr.can_upgrade_9b && opt9) {
+          opt9.textContent = `Qwen3.5-9B (Đề xuất máy ${Math.round(vr.ram_gb || 32)}GB)`;
+        }
+        if (hintEl && vr.upgrade_hint) {
+          hintEl.textContent = vr.upgrade_hint;
+          hintEl.style.display = 'block';
+        }
+      }
       updateLogs(s.logs || []);
       renderRightCenter();
       setInterval(pollLoop, 1800);
@@ -1138,7 +1152,8 @@
       if (!state.folderPath) return toast(tr('needFolderToast'));
       const brief = document.getElementById('briefInput').value;
       const pack = document.getElementById('packSelect').value;
-      const r = await window.pywebview.api.start_analysis(state.folderPath, state.mode, brief, pack);
+      const vlmTier = (document.getElementById('vlmTierSelect') || {}).value || state.vlmTier || '4b';
+      const r = await window.pywebview.api.start_analysis(state.folderPath, state.mode, brief, pack, vlmTier);
       if (!r.ok) toast(r.error || 'Analysis error');
     }
 

@@ -633,6 +633,9 @@ struct PromptBuilder {
         var totalClips = 0
         var aRollClips = 0
         var bRollClips = 0
+        var isArchiveMode = false
+        var archiveFolders = 0
+        var archiveChapters = 0
         if let ctxData = contextJSON.data(using: .utf8),
            let ctxObj = try? JSONSerialization.jsonObject(with: ctxData) as? [String: Any] {
             if let cv = ctxObj["project_canvas"] as? [String: Any],
@@ -641,10 +644,20 @@ struct PromptBuilder {
                 aspectRatio = (ctxObj["project_aspect_ratio"] as? String) ?? (ch > cw ? "9:16" : "16:9")
                 canvasInfo = "\(cw)x\(ch) (\(aspectRatio))"
             }
+            isArchiveMode = (ctxObj["archive_mode"] as? Bool) ?? false
+            if let stats = ctxObj["archive_stats"] as? [String: Any] {
+                archiveFolders = (stats["total_event_folders"] as? NSNumber)?.intValue ?? 0
+                archiveChapters = (stats["vo_chapter_count"] as? NSNumber)?.intValue ?? 0
+            }
             if let clips = ctxObj["clips"] as? [[String: Any]] {
-                totalClips = clips.count
                 aRollClips = clips.filter { ($0["roll_type"] as? String) == "a_roll" }.count
-                bRollClips = totalClips - aRollClips
+                if isArchiveMode, let fsums = ctxObj["folder_summaries"] as? [[String: Any]] {
+                    bRollClips = fsums.reduce(0) { $0 + ((($1["clip_count"] as? NSNumber)?.intValue) ?? 0) }
+                    totalClips = aRollClips + bRollClips
+                } else {
+                    totalClips = clips.count
+                    bRollClips = max(0, totalClips - aRollClips)
+                }
             }
         }
 
@@ -674,7 +687,9 @@ struct PromptBuilder {
         let briefTrimmed = customBrief.trimmingCharacters(in: .whitespacesAndNewlines)
         let briefBlock = briefTrimmed.isEmpty ? "(Không có ghi chú thêm — dựng theo đúng mạch nội dung tự nhiên của footage)" : briefTrimmed
         let statsLine = totalClips > 0
-            ? "\(totalClips) clips (\(aRollClips) A-Roll thoại · \(bRollClips) B-Roll/Hình) · Canvas \(canvasInfo)"
+            ? (isArchiveMode
+                ? "LARGE ARCHIVE: \(totalClips) clips (\(aRollClips) VO/A-Roll · \(bRollClips) B-Roll trên \(archiveFolders) thư mục sự kiện · \(archiveChapters) chương VO) · Canvas \(canvasInfo)"
+                : "\(totalClips) clips (\(aRollClips) A-Roll thoại · \(bRollClips) B-Roll/Hình) · Canvas \(canvasInfo)")
             : "Chưa tải cache (cần kiểm tra hoặc chạy `Engine/pipeline.py`)"
 
         let sharedDataDir = FileManager.default.homeDirectoryForCurrentUser
@@ -684,8 +699,17 @@ struct PromptBuilder {
             ? "\(workspacePath)/python_runtime/bin/python3"
             : "\(workspacePath)/.venv/bin/python3"
 
+        let archiveDrillDownBlock = isArchiveMode ? """
+        - **QUY TRÌNH KHO LỚN (PROGRESSIVE DRILL-DOWN · TỐI ƯU TOKEN)**:
+          * KHÔNG đọc hết tất cả `folder_index.json` cùng lúc!
+          * Tầng 0 (Đề xuất tổng): `"\(pyBinPath)" "\(workspacePath)/Engine/agent_toolkit.py" archive-overview --analysis "\(analysisJSONPath)"`
+          * Tầng 1 (Tìm kiếm Vector đa ngôn ngữ): `"\(pyBinPath)" "\(workspacePath)/Engine/agent_toolkit.py" vector-search --analysis "\(analysisJSONPath)" --query "<mô tả cảnh>" --level both --top 25`
+          * Tầng 2 (Soi chi tiết đúng thư mục liên quan): `"\(pyBinPath)" "\(workspacePath)/Engine/agent_toolkit.py" inspect-folder-detail --analysis "\(analysisJSONPath)" --folder "<folder_id>"`
+          * Tầng 3 (Gộp kịch bản chương): `"\(pyBinPath)" "\(workspacePath)/Engine/agent_toolkit.py" merge-plans --plans plan_ch_01.json ... --out "\(planSavePath)" --project-name "\(suggestedProjectName)"`
+        """ : ""
+
         return """
-        # CAedit v2 × Antigravity — LỆNH ĐIỀU PHỐI DỰNG VIDEO TỰ ĐỘNG (A → Z)
+        # CAedit v2.2 × Antigravity — LỆNH ĐIỀU PHỐI DỰNG VIDEO TỰ ĐỘNG (A → Z)
 
         Hãy đóng vai **Đạo diễn & Tổng biên tập dựng phim chuyên nghiệp**, sử dụng trực tiếp bộ công cụ `CAedit` có sẵn trên máy để phân tích sâu, lên kịch bản dựng hoàn chỉnh (không cụt câu, không ảo giác), xuất thẳng ra dự án **CapCut Pro** và tự kiểm chứng chất lượng (QC) trước khi bàn giao.
 
@@ -704,6 +728,7 @@ struct PromptBuilder {
         - **Thư mục CapCut Drafts**: `\(capCutOutputRoot)`
         - **Ghi chú / Brief của chủ kênh**:
           \(briefBlock)
+        \(archiveDrillDownBlock)
 
         ## 2. BỘ CHỦ ĐỀ & QUY TẮC DỰNG ÁP DỤNG
         - **`theme_pack_id`**: `\(resolvedPackId)`

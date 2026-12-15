@@ -55,23 +55,23 @@ final class AppViewModel: ObservableObject {
             UserDefaults.standard.set(selectedThemePackId, forKey: "caedit_selected_theme_pack_id")
         }
     }
-    @Published var directorTarget: DirectorOutputTarget = {
-        let key = "caedit_director_target_v2"
-        if let saved = UserDefaults.standard.string(forKey: key),
-           let target = DirectorOutputTarget(rawValue: saved) {
-            return target
-        }
-        return .aiAgent
-    }() {
+    @Published var directorTarget: DirectorOutputTarget = .aiAgent
+    @Published var selectedVLMTier: String = UserDefaults.standard.string(forKey: "caedit_vlm_tier") ?? "4b" {
         didSet {
-            UserDefaults.standard.set(directorTarget.rawValue, forKey: "caedit_director_target_v2")
+            UserDefaults.standard.set(selectedVLMTier, forKey: "caedit_vlm_tier")
         }
+    }
+    var hostRAMGB: Double {
+        Double(ProcessInfo.processInfo.physicalMemory) / (1024.0 * 1024.0 * 1024.0)
+    }
+    var canUpgradeVLM9B: Bool {
+        hostRAMGB >= 31.0
     }
     @Published var brollDensity: Double = 0.75
     @Published var customBriefPrompt: String = ""
     @Published var freeSpaceGB: Double = StorageChecker.freeDiskSpaceGB()
     @Published var consoleLogs: [String] = [
-        "[SYS] CAedit v2.1.1 · AI Agent · ~/Documents/CAedit_Data"
+        "[SYS] CAedit v2.2 (Private Archive · AI Agent) · ~/Documents/CAedit_Data"
     ]
     @Published var agentLive: AgentLiveStatus? = nil
     @Published var agentLiveDismissedAt: Double = 0
@@ -1159,6 +1159,7 @@ final class AppViewModel: ObservableObject {
         env["CAEDIT_MOTION_CACHE_DIR"] = writableMotionCacheURL.path
         env["CAEDIT_STYLE_PROFILES_DIR"] = writableStyleProfilesURL.path
         env["CAEDIT_THEME_PACK_ID"] = selectedThemePackId
+        env["CAEDIT_VLM_TIER"] = selectedVLMTier
         env["CAEDIT_LIVE_FROM_GUI"] = "1"
 
         // Inject bundled static ffmpeg/ffprobe & relocated Python runtime when running standalone CAedit.app

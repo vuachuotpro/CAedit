@@ -26,7 +26,7 @@ import traceback
 from typing import Any, Dict, List, Optional
 import webbrowser
 
-APP_VERSION = "2.1.1"
+APP_VERSION = "2.2.0-private"
 IS_WIN = sys.platform == "win32"
 
 
@@ -56,6 +56,7 @@ from platform_compat import (  # noqa: E402
     get_skills_dir,
     get_style_profiles_dir,
     get_theme_packs_dir_shared,
+    get_vlm_hardware_recommendation,
     is_arm64_host,
 )
 from theme_packs import load_all_theme_packs  # noqa: E402
@@ -526,7 +527,7 @@ class CAeditBridge:
         except Exception:
             return False
 
-    def _build_env(self, theme_pack_id: str = "auto") -> Dict[str, str]:
+    def _build_env(self, theme_pack_id: str = "auto", vlm_tier: str = "4b") -> Dict[str, str]:
         env = os.environ.copy()
         env["PYTHONUTF8"] = "1"
         env["PYTHONIOENCODING"] = "utf-8"
@@ -538,6 +539,7 @@ class CAeditBridge:
         env["CAEDIT_THEME_PACKS_DIR"] = str(get_theme_packs_dir_shared())
         env["CAEDIT_STYLE_PROFILES_DIR"] = str(get_style_profiles_dir())
         env["CAEDIT_THEME_PACK_ID"] = theme_pack_id
+        env["CAEDIT_VLM_TIER"] = (vlm_tier or "4b").strip().lower()
         # Put bundled ffmpeg on PATH first
         ffmpeg_dir = APP_ROOT / "bin"
         if ffmpeg_dir.is_dir():
@@ -609,6 +611,7 @@ class CAeditBridge:
             "version": APP_VERSION,
             "language": self.language,
             "telemetry": get_hardware_telemetry(),
+            "vlm_recommendation": get_vlm_hardware_recommendation(),
             "default_target": "ai_agent",
             "data_root": str(self.data_root),
             "models_dir": str(get_models_dir()),
@@ -787,7 +790,7 @@ class CAeditBridge:
         except Exception as exc:
             return {"ok": False, "error": str(exc)}
 
-    def start_analysis(self, folder_path: str, mode: str, brief: str, theme_pack_id: str) -> Dict[str, Any]:
+    def start_analysis(self, folder_path: str, mode: str, brief: str, theme_pack_id: str, vlm_tier: str = "4b") -> Dict[str, Any]:
         if self.is_running:
             return {"ok": False, "error": "Đang có tiến trình chạy."}
         src = Path(folder_path.strip())
@@ -827,7 +830,7 @@ class CAeditBridge:
         def _worker() -> None:
             try:
                 creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if IS_WIN else 0
-                export_env = self._build_env(theme_pack_id)
+                export_env = self._build_env(theme_pack_id, vlm_tier=vlm_tier)
                 export_env["CAEDIT_LIVE_FROM_GUI"] = "1"
                 proc = subprocess.Popen(
                     cmd,
@@ -923,13 +926,30 @@ class CAeditBridge:
         sheet_block = "\n".join(f"  - `{s}`" for s in sheets) if sheets else "  (Chưa có — kiểm tra Analysis_Cache sau khi phân tích)"
         brief_text = brief.strip() or "(Không có ghi chú thêm — dựng theo mạch nội dung tự nhiên)"
 
-        if target == "ai_agent":
+        if True:
+            is_archive = False
+            archive_block = ""
+            if analysis_path.is_file():
+                try:
+                    adata_meta = json.loads(analysis_path.read_text(encoding="utf-8"))
+                    is_archive = bool(adata_meta.get("archive_mode"))
+                except Exception:
+                    is_archive = False
+            if is_archive:
+                archive_block = f"""
+## 3B. QUY TRÌNH KHO LỚN (PROGRESSIVE DRILL-DOWN · VECTOR SEARCH · TỐI ƯU TOKEN)
+- **KHÔNG** đọc toàn bộ các file `folder_index.json` cùng lúc!
+- Tầng 0 (Đề xuất tổng): `"{py_exe}" "{ENGINE_DIR / 'agent_toolkit.py'}" archive-overview --analysis "{analysis_path}"`
+- Tầng 1 (Tìm kiếm Vector đa ngôn ngữ): `"{py_exe}" "{ENGINE_DIR / 'agent_toolkit.py'}" vector-search --analysis "{analysis_path}" --query "<mô tả cảnh>" --level both --top 25`
+- Tầng 2 (Soi chi tiết đúng thư mục liên quan): `"{py_exe}" "{ENGINE_DIR / 'agent_toolkit.py'}" inspect-folder-detail --analysis "{analysis_path}" --folder "<folder_id>"`
+- Tầng 3 (Gộp kịch bản chương): `"{py_exe}" "{ENGINE_DIR / 'agent_toolkit.py'}" merge-plans --plans plan_ch_01.json ... --out "{plan_path}" --project-name "{proj_name}"`
+"""
             pack_note = (
                 "Chủ kênh để `Tự động` — AI Agent toàn quyền xem footage và chọn 1 trong 4 Bộ Chủ Đề (`review`, `vlog`, `recap`, `am_thuc`)."
                 if theme_pack_id == "auto"
                 else f"Chủ kênh chọn sẵn Bộ Chủ Đề: `{theme_pack_id}`."
             )
-            prompt = f"""# CAedit v2.1 × AI Agent — LỆNH ĐIỀU PHỐI DỰNG VIDEO TỰ ĐỘNG (PURE CAPCUT)
+            prompt = f"""# CAedit v2.2 (Private Archive) × AI Agent — LỆNH ĐIỀU PHỐI DỰNG VIDEO TỰ ĐỘNG (PURE CAPCUT)
 
 Hãy đóng vai **Đạo diễn & Tổng biên tập dựng phim chuyên nghiệp**, sử dụng trực tiếp bộ công cụ `CAedit` trên máy để dựng hoàn chỉnh bằng **100% hiệu ứng CapCut thuần** (không dùng HyperFrames) và xuất thẳng ra **CapCut Pro**.
 
@@ -953,12 +973,12 @@ Hãy đóng vai **Đạo diễn & Tổng biên tập dựng phim chuyên nghiệ
 
 ## 3. QUY TRÌNH THỰC THI
 0. Đọc Skill Đạo diễn tại `{skill_doc}` và chạy `"{py_exe}" "{ENGINE_DIR / 'agent_toolkit.py'}" inspect-catalog`.
-1. Đọc toàn bộ `{analysis_path}` + mở xem ảnh Contact Sheet. Dùng `extract-frame` cho các góc quan trọng cần đặt chữ gọn sạch.
+1. Đọc dữ liệu phân tích `{analysis_path}` (nếu `archive_mode: true` thì dùng đúng quy trình Đào sâu Phân tầng ở mục 3B để tối ưu token).
 2. Lập kịch bản `{plan_path}` chuẩn xác (không cụt giữa câu, giữ cảnh hành động sau câu dẫn, không đặt transition ẩn dưới B-Roll, đóng chữ đúng nhịp bằng `end_keyword`).
 3. Xuất sang CapCut bằng:
    `"{py_exe}" "{ENGINE_DIR / 'capcut_engine.py'}" --plan "{plan_path}" --template "{self.data_root / 'CapCut_Templates' / 'Sample_Draft'}" --output-root "{capcut_root}" --live`
 4. Chạy hậu kiểm `qc-draft` đảm bảo `qc_passed: true` rồi báo cáo ngắn gọn bằng tiếng Việt!
-"""
+{archive_block}"""
             return {"ok": True, "prompt": prompt}
 
         mode_to_pack = {
@@ -1127,7 +1147,7 @@ LOCAL AI CONTEXT DATA:
         def _worker() -> None:
             try:
                 creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if IS_WIN else 0
-                export_env = self._build_env(theme_pack_id)
+                export_env = self._build_env(theme_pack_id, vlm_tier=vlm_tier)
                 export_env["CAEDIT_LIVE_FROM_GUI"] = "1"
                 proc = subprocess.Popen(
                     cmd,

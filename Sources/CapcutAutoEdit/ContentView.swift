@@ -1151,39 +1151,42 @@ struct ContentView: View {
                 Spacer()
             }
 
-            // Large High-Contrast Monochrome Mode Toggle: AI Chat vs AI Agent (Antigravity)
-            HStack(spacing: 4) {
-                ForEach(DirectorOutputTarget.allCases) { target in
-                    let isSelected = vm.directorTarget == target
-                    Button(action: {
-                        withAnimation(.easeInOut(duration: 0.14)) {
-                            vm.directorTarget = target
-                        }
-                    }) {
-                        HStack(spacing: 8) {
-                            Image(systemName: target.icon)
-                                .font(.system(size: 13.5, weight: .semibold))
-                            VStack(alignment: .leading, spacing: 1) {
-                                Text(target.title)
-                                    .font(.system(size: 12.5, weight: .bold))
-                                Text(target.subtitle)
-                                    .font(.system(size: 10, weight: .medium))
-                                    .opacity(isSelected ? 0.72 : 0.55)
-                            }
-                        }
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 44)
-                        .background(
-                            RoundedRectangle(cornerRadius: 11, style: .continuous)
-                                .fill(isSelected ? Color.white : Color.clear)
-                        )
-                        .foregroundColor(isSelected ? Color.black : Color.white.opacity(0.75))
-                        .contentShape(Rectangle())
+            // v2.2 Private Archive: AI-Agent-Only Header + VLM 4B/9B Selector
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 8) {
+                    Image(systemName: "cpu.fill")
+                        .font(.system(size: 13.5, weight: .semibold))
+                        .foregroundColor(.black)
+                        .frame(width: 28, height: 28)
+                        .background(Circle().fill(Color.white))
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("AI Agent · Large Archive v2.2")
+                            .font(.system(size: 12.5, weight: .bold))
+                            .foregroundColor(.white)
+                        Text(vm.t("Đào sâu Vector phân tầng · Tối ưu Token & 16GB RAM", "Hierarchical Vector Drill-Down · Token & 16GB RAM Safe"))
+                            .font(.system(size: 10, weight: .medium))
+                            .foregroundColor(.white.opacity(0.62))
                     }
-                    .buttonStyle(.plain)
+                    Spacer()
+                }
+                HStack(spacing: 6) {
+                    Text("VLM:")
+                        .font(.system(size: 10.5, weight: .semibold))
+                        .foregroundColor(.white.opacity(0.65))
+                    Picker("", selection: $vm.selectedVLMTier) {
+                        Text("Qwen3-VL-4B (Mặc định · 16GB/CPU)").tag("4b")
+                        Text(vm.canUpgradeVLM9B
+                             ? "Qwen3.5-9B (Đề xuất máy \(Int(vm.hostRAMGB.rounded()))GB)"
+                             : "Qwen3.5-9B (Nặng · Cần 32GB+)")
+                            .tag("9b")
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.menu)
+                    .controlSize(.small)
+                    Spacer()
                 }
             }
-            .padding(4)
+            .padding(10)
             .background(
                 RoundedRectangle(cornerRadius: 14, style: .continuous)
                     .fill(Color.black.opacity(0.45))
