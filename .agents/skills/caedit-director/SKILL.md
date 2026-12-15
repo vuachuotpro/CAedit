@@ -22,10 +22,11 @@ description: Đạo diễn & Tổng biên tập dựng video CapCut Pro bằng C
    - Chạy `capcut_engine.py --plan ... --template ... --output-root ... --live`
    - Chạy `agent_toolkit.py qc-draft` đảm bảo `qc_passed: true` rồi báo cáo ngắn gọn bằng tiếng Việt.
 
-## 2. Chế độ Kho Footage Lớn (`archive_mode: true`, hàng trăm thư mục / 950 GB + VO dài 30 phút)
-Khi `analysis_<mode>.json` có `"archive_mode": true`, **KHÔNG** đọc toàn bộ từng `folder_index.json` cùng lúc để tránh tràn ngữ cảnh. Thay vào đó dùng quy trình khoanh vùng theo cụm (Cluster-by-Cluster):
-1. Chạy `python3 Engine/agent_toolkit.py archive-chapters --analysis <analysis.json>` để xem toàn bộ danh sách Chương VO (`ch_01`, `ch_02`...) và các thư mục sự kiện khớp nhất cho từng chương.
-2. Với từng chương, chạy `python3 Engine/agent_toolkit.py export-chapter-bundle --analysis <analysis.json> --chapter ch_01 --top 35` (hoặc `search-archive --query "..." --folders "..." --top 35`) để lấy đúng Top 35 clip B-Roll sát nghĩa nhất + đường dẫn Contact Sheet riêng của các thư mục sự kiện liên quan.
-3. Lập kịch bản riêng cho từng chương (`plan_ch_01.json`, `plan_ch_02.json`...), sau đó gộp thành 1 kịch bản tổng duy nhất bằng:
-   `python3 Engine/agent_toolkit.py merge-plans --plans plan_ch_01.json plan_ch_02.json ... --out master_plan.json --project-name "<Tên dự án>"`
-4. Xuất `master_plan.json` sang CapCut và chạy `qc-draft` như bình thường.
+## 2. Chế độ Kho Footage Lớn (`archive_mode: true`, hàng trăm thư mục / 950 GB + VO / A-Roll dài)
+Khi `analysis_<mode>.json` có `"archive_mode": true`, **KHÔNG** đọc toàn bộ các file `folder_index.json` cùng lúc để tối ưu token và tránh tràn ngữ cảnh. Dùng quy trình **Đào sâu Phân tầng (Progressive Drill-Down)** kết hợp Vector Search:
+1. **Tầng 0 - Đọc tổng quan & lập Đề xuất tổng**: chạy `<python> Engine/agent_toolkit.py archive-overview --analysis <analysis.json>` để xem toàn bộ danh sách Chương VO (`ch_01`, `ch_02`...) cùng bảng rút gọn tất cả thư mục sự kiện (`2026/...`), ngày tháng và hệ màu LOG. Từ đây xác định khung xương kịch bản tổng (chương nào ghép thư mục sự kiện nào).
+2. **Tầng 1 - Tìm kiếm Vector đa ngôn ngữ**: với mỗi chương VO hoặc ý cảnh cần tìm, chạy `<python> Engine/agent_toolkit.py vector-search --analysis <analysis.json> --query "<mô tả tiếng Việt hoặc tiếng Anh>" --level both --top 25` (có thể thêm `--folders "ten_thu_muc_1,ten_thu_muc_2"` để khoanh vùng).
+3. **Tầng 2 - Soi chi tiết đúng thư mục liên quan**: chỉ với những thư mục sự kiện thực sự khớp, chạy `<python> Engine/agent_toolkit.py inspect-folder-detail --analysis <analysis.json> --folder "<folder_id hoặc tên thư mục>"` để trích xuất chi tiết các clip bên trong + đường dẫn Contact Sheet riêng của thư mục đó (hoặc dùng `export-chapter-bundle --chapter ch_01 --top 30`).
+4. **Dựng từng chương & Gộp Master Plan**: lập kịch bản chuẩn `video_segments` cho từng chương (`plan_ch_01.json`, `plan_ch_02.json`...), sau đó gộp thành 1 kịch bản tổng duy nhất bằng:
+   `<python> Engine/agent_toolkit.py merge-plans --plans plan_ch_01.json plan_ch_02.json ... --out master_plan.json --project-name "<Tên dự án>"`
+5. **Xuất CapCut & QC**: xuất `master_plan.json` sang CapCut (`capcut_engine.py`, tự áp đúng DeLog `.cube` theo từng clip) và chạy `qc-draft` như bình thường.

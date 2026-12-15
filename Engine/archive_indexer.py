@@ -509,6 +509,91 @@ def build_chapter_bundle(
     }
 
 
+def inspect_folder_detail(
+    analysis_path: Path,
+    folder_query: str,
+    limit: int = 60,
+) -> Dict[str, Any]:
+    """
+    Level 2 Progressive Drill-Down: open ONLY the requested event folder's `folder_index.json`
+    and return a token-compact breakdown of its clips, quality, best windows, ASMR, LOG profiles & Contact Sheets.
+    """
+    if not analysis_path.is_file():
+        return {"ok": False, "error": f"Analysis file not found: {analysis_path}"}
+
+    data = json.loads(analysis_path.read_text(encoding="utf-8"))
+    folder_summaries: List[Dict[str, Any]] = data.get("folder_summaries") or []
+    q_norm = _ascii_norm(folder_query)
+    if not q_norm:
+        return {"ok": False, "error": "Missing --folder query."}
+
+    target_fs: Optional[Dict[str, Any]] = None
+    for fs in folder_summaries:
+        fid = _ascii_norm(fs.get("folder_id") or "")
+        fname = _ascii_norm(fs.get("folder_name") or "")
+        if q_norm == fid or q_norm == fname:
+            target_fs = fs
+            break
+    if target_fs is None:
+        for fs in folder_summaries:
+            fid = _ascii_norm(fs.get("folder_id") or "")
+            fname = _ascii_norm(fs.get("folder_name") or "")
+            if q_norm in fname or q_norm in fid:
+                target_fs = fs
+                break
+    if target_fs is None:
+        return {
+            "ok": False,
+            "error": f"Event folder not found matching '{folder_query}'.",
+            "available_folders": [fs.get("folder_name") for fs in folder_summaries[:30]],
+        }
+
+    idx_path = Path(str(target_fs.get("index_path") or ""))
+    if not idx_path.is_file():
+        return {"ok": False, "error": f"Folder index file missing: {idx_path}"}
+
+    f_obj = json.loads(idx_path.read_text(encoding="utf-8"))
+    raw_clips = list(f_obj.get("clips") or [])
+    # Rank best quality clips first while keeping compact per-clip fields to minimize AI Agent tokens
+    def _clip_rank(c: Dict[str, Any]) -> Tuple[int, float]:
+        u = c.get("usable_segment") or {}
+        rec = str(u.get("recommended_use") or "USABLE")
+        r_ord = 2 if rec == "TOP_PICK" else (1 if rec == "USABLE" else 0)
+        return (r_ord, float(u.get("visual_quality_score") or 70.0))
+
+    raw_clips.sort(key=_clip_rank, reverse=True)
+    clips_out: List[Dict[str, Any]] = []
+    for cl in raw_clips[: max(1, int(limit))]:
+        meta = cl.get("metadata") or {}
+        u = cl.get("usable_segment") or {}
+        clips_out.append({
+            "filename": meta.get("filename"),
+            "path": meta.get("path"),
+            "duration_sec": round(float(meta.get("duration_ms") or 0) / 1000.0, 1),
+            "orientation": meta.get("orientation"),
+            "color_space": meta.get("color_space"),
+            "log_profile": meta.get("log_profile"),
+            "quality": round(float(u.get("visual_quality_score") or 70.0), 1),
+            "recommended_use": u.get("recommended_use") or "USABLE",
+            "best_window_ms": u.get("best_window_ms"),
+            "visual_description": str(u.get("visual_description") or "")[:180],
+            "ocr": (u.get("detected_text") or [])[:5],
+            "asmr_peaks_count": len(cl.get("asmr_peaks_ms") or []),
+        })
+
+    return {
+        "ok": True,
+        "folder_id": target_fs.get("folder_id"),
+        "folder_name": target_fs.get("folder_name"),
+        "folder_date": target_fs.get("folder_date") or target_fs.get("date_range") or "",
+        "total_clips_in_folder": len(raw_clips),
+        "returned_clips": len(clips_out),
+        "log_profiles": target_fs.get("log_profiles") or [],
+        "contact_sheets": target_fs.get("contact_sheets") or [],
+        "clips": clips_out,
+    }
+
+
 def merge_chapter_plans(plan_paths: List[Path], out_path: Path, project_name: str = "") -> Dict[str, Any]:
     """
     Merge multiple chapter Director Plan JSONs (ch_01..ch_N) sequentially into ONE unified CapCut plan JSON
@@ -983,8 +1068,22 @@ def run_archive_pipeline(
         json.dumps({"vo_chapters": vo_chapters, "folder_summaries": folder_summaries}, indent=2, ensure_ascii=False),
         encoding="utf-8",
     )
+
+    # Build local two-level Multilingual Vector Index (`vector_index.npz` + `vector_meta.json`)
+    vec_backend = "none"
+    try:
+        from vector_store import build_archive_vector_index
+        vec_res = build_archive_vector_index(output_context_path, log_fn=_log)
+        if vec_res.get("ok"):
+            vec_backend = str(vec_res.get("backend") or "vector")
+            context_payload["archive_stats"]["vector_index_ready"] = True
+            context_payload["archive_stats"]["vector_backend"] = vec_backend
+            output_context_path.write_text(json.dumps(context_payload, indent=2, ensure_ascii=False), encoding="utf-8")
+    except Exception as exc:
+        _log("WARN", f"Vector index build skipped: {exc}")
+
     _log(
         "DONE",
-        f"Archive Index complete ({len(folder_summaries)} folders, {len(vo_chapters)} VO chapters, {total_files} files). "
-        f"Use 'archive-chapters' / 'search-archive' / 'export-chapter-bundle' -> {output_context_path.name}",
+        f"Archive Index complete ({len(folder_summaries)} folders, {len(vo_chapters)} VO chapters, {total_files} files, vector={vec_backend}). "
+        f"Use 'archive-overview' -> 'vector-search' -> 'inspect-folder-detail' -> 'merge-plans' -> {output_context_path.name}",
     )

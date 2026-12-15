@@ -614,6 +614,73 @@ def cmd_export_chapter_bundle(args: argparse.Namespace) -> None:
     print(json.dumps(res, ensure_ascii=False, indent=2))
 
 
+def cmd_archive_overview(args: argparse.Namespace) -> None:
+    """Level 0 Progressive Drill-Down: compact global overview of VO chapters + all event folders (low tokens)."""
+    analysis_path = Path(args.analysis)
+    if not analysis_path.is_file():
+        print(json.dumps({"ok": False, "error": f"Analysis file not found: {analysis_path}"}, ensure_ascii=False))
+        sys.exit(1)
+    data = json.loads(analysis_path.read_text(encoding="utf-8"))
+    vec_ready = (analysis_path.parent / "vector_index.npz").is_file()
+    out = {
+        "ok": True,
+        "archive_mode": bool(data.get("archive_mode")),
+        "vector_index_ready": vec_ready,
+        "archive_stats": data.get("archive_stats") or {},
+        "detected_log_profiles": data.get("detected_log_profiles") or [],
+        "vo_chapters": [
+            {
+                "chapter_id": c.get("chapter_id"),
+                "source_file": c.get("source_file"),
+                "start_ms": c.get("start_ms"),
+                "end_ms": c.get("end_ms"),
+                "duration_sec": c.get("duration_sec"),
+                "keywords": (c.get("keywords") or [])[:8],
+                "suggested_folders": (c.get("suggested_folders") or [])[:5],
+                "preview_text": str(c.get("preview_text") or "")[:220],
+            }
+            for c in (data.get("vo_chapters") or [])
+        ],
+        "event_folders": [
+            {
+                "folder_id": fs.get("folder_id"),
+                "folder_name": fs.get("folder_name"),
+                "folder_date": fs.get("folder_date") or fs.get("date_range") or "",
+                "clip_count": fs.get("clip_count") or 0,
+                "log_profiles": fs.get("log_profiles") or [],
+                "sample_scene": (fs.get("sample_descriptions") or [""])[0][:110],
+            }
+            for fs in (data.get("folder_summaries") or [])
+        ],
+    }
+    print(json.dumps(out, ensure_ascii=False, indent=2))
+
+
+def cmd_vector_search(args: argparse.Namespace) -> None:
+    """Level 1 Progressive Drill-Down: true multilingual semantic vector search over folders & clips."""
+    from vector_store import vector_search_archive
+    folders = [x.strip() for x in (args.folders or "").split(",") if x.strip()]
+    res = vector_search_archive(
+        analysis_path=Path(args.analysis),
+        query=args.query or "",
+        level=args.level,
+        folder_filter=folders or None,
+        top_k=max(3, int(args.top)),
+    )
+    print(json.dumps(res, ensure_ascii=False, indent=2))
+
+
+def cmd_inspect_folder_detail(args: argparse.Namespace) -> None:
+    """Level 2 Progressive Drill-Down: inspect clips inside ONE specific event folder on demand."""
+    from archive_indexer import inspect_folder_detail
+    res = inspect_folder_detail(
+        analysis_path=Path(args.analysis),
+        folder_query=args.folder,
+        limit=max(5, int(args.limit)),
+    )
+    print(json.dumps(res, ensure_ascii=False, indent=2))
+
+
 def cmd_merge_plans(args: argparse.Namespace) -> None:
     from archive_indexer import merge_chapter_plans
     res = merge_chapter_plans(
@@ -643,6 +710,21 @@ def main() -> None:
 
     p_ac = sub.add_parser("archive-chapters", help="List auto-split VO chapters & matching event folders for Large Archives")
     p_ac.add_argument("--analysis", required=True)
+
+    p_ao = sub.add_parser("archive-overview", help="Level 0: Compact global overview (VO chapters + all event folders) for AI Agent global proposal")
+    p_ao.add_argument("--analysis", required=True)
+
+    p_vs = sub.add_parser("vector-search", help="Level 1: Multilingual semantic vector search across folders & clips")
+    p_vs.add_argument("--analysis", required=True)
+    p_vs.add_argument("--query", required=True)
+    p_vs.add_argument("--folders", default="", help="Optional comma-separated event folder names/IDs to restrict search")
+    p_vs.add_argument("--level", choices=["both", "folders", "clips"], default="both")
+    p_vs.add_argument("--top", type=int, default=25)
+
+    p_fd = sub.add_parser("inspect-folder-detail", help="Level 2: On-demand detailed clip breakdown for ONE relevant event folder")
+    p_fd.add_argument("--analysis", required=True)
+    p_fd.add_argument("--folder", required=True, help="Event folder ID or name")
+    p_fd.add_argument("--limit", type=int, default=60)
 
     p_sa = sub.add_parser("search-archive", help="Retrieve Top-K matching B-Roll clips from 100+ indexed event folders")
     p_sa.add_argument("--analysis", required=True)
@@ -700,6 +782,12 @@ def main() -> None:
         cmd_extract_frame(args)
     elif args.cmd == "archive-chapters":
         cmd_archive_chapters(args)
+    elif args.cmd == "archive-overview":
+        cmd_archive_overview(args)
+    elif args.cmd == "vector-search":
+        cmd_vector_search(args)
+    elif args.cmd == "inspect-folder-detail":
+        cmd_inspect_folder_detail(args)
     elif args.cmd == "search-archive":
         cmd_search_archive(args)
     elif args.cmd == "export-chapter-bundle":
