@@ -428,6 +428,7 @@ class CAeditBridge:
         # Seed editable templates/assets asynchronously so window opens instantaneously
         threading.Thread(target=bootstrap_caedit_data_dir, args=(APP_ROOT,), daemon=True).start()
         self.language: str = self._load_initial_language()
+        self.auto_gain: bool = self._load_initial_auto_gain()
         self.logs: List[str] = []
         self.active_proc: Optional[subprocess.Popen[str]] = None
         self.is_running: bool = False
@@ -483,6 +484,29 @@ class CAeditBridge:
         except Exception:
             pass
         return {"ok": True, "language": code}
+
+    def _load_initial_auto_gain(self) -> bool:
+        try:
+            pf = self._prefs_file()
+            if pf.is_file():
+                data = json.loads(pf.read_text(encoding="utf-8"))
+                if data.get("auto_gain") is not None:
+                    return bool(data.get("auto_gain"))
+        except Exception:
+            pass
+        return True
+
+    def set_auto_gain(self, enabled: bool) -> Dict[str, Any]:
+        val = bool(enabled)
+        self.auto_gain = val
+        try:
+            pf = self._prefs_file()
+            data = json.loads(pf.read_text(encoding="utf-8")) if pf.is_file() else {}
+            data["auto_gain"] = val
+            pf.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+        except Exception:
+            pass
+        return {"ok": True, "auto_gain": val}
 
     def on_closing(self) -> None:
         self.stop_active()
@@ -540,6 +564,7 @@ class CAeditBridge:
         env["CAEDIT_THEME_PACKS_DIR"] = str(get_theme_packs_dir_shared())
         env["CAEDIT_STYLE_PROFILES_DIR"] = str(get_style_profiles_dir())
         env["CAEDIT_THEME_PACK_ID"] = theme_pack_id
+        env["CAEDIT_AUTO_GAIN"] = "1" if self.auto_gain else "0"
         env["CAEDIT_VLM_TIER"] = (vlm_tier or "4b").strip().lower()
         # Put bundled ffmpeg on PATH first
         ffmpeg_dir = APP_ROOT / "bin"
@@ -611,6 +636,7 @@ class CAeditBridge:
         return {
             "version": APP_VERSION,
             "language": self.language,
+            "auto_gain": self.auto_gain,
             "telemetry": get_hardware_telemetry(),
             "vlm_recommendation": get_vlm_hardware_recommendation(),
             "default_target": "ai_agent",

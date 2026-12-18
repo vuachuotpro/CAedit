@@ -18,7 +18,7 @@ from typing import Dict, List, Optional, Set, Tuple
 from platform_compat import configure_model_cache_env, find_first_system_font, get_platform_summary
 configure_model_cache_env()
 
-from audio_vad import classify_roll_and_vad, classify_roll_and_vad_with_pcm, detect_asmr_peaks, detect_silent_action_demos, extract_beat_grid, generate_audio_ducking_keyframes, unload_asr_models
+from audio_vad import analyze_audio_loudness_profile, classify_roll_and_vad, classify_roll_and_vad_with_pcm, detect_asmr_peaks, detect_silent_action_demos, extract_audio_pcm_in_memory, extract_beat_grid, generate_audio_ducking_keyframes, unload_asr_models
 from media_inspector import AUDIO_EXTENSIONS, VIDEO_EXTENSIONS, inspect_media
 from vision_inmemory import (
     VLM_MODEL_REPO,
@@ -441,7 +441,10 @@ def run_pipeline(
                 for sd in silent_demos:
                     live_demo_windows.append({"in_ms": int(sd.get("start_ms", 0)), "out_ms": int(sd.get("end_ms", 0))})
                 live_demo_windows.sort(key=lambda x: x["in_ms"])
+            if mode == "food_silent" and meta.has_audio and pcm_audio is None:
+                pcm_audio = extract_audio_pcm_in_memory(meta.path, sr=16000)
             asmr_peaks = detect_asmr_peaks(meta.path, meta.duration_ms, pcm=pcm_audio) if (meta.has_audio and roll_type != "a_roll") else []
+            audio_profile = analyze_audio_loudness_profile(pcm_audio, sr=16000, speech_segments=speech_segs, target_lufs=-16.0) if (meta.has_audio and pcm_audio is not None) else None
             # Release decoded PCM array immediately after audio detectors complete
             pcm_audio = None
             return {
@@ -453,6 +456,7 @@ def run_pipeline(
                 "silent_demos": silent_demos,
                 "live_demo_windows": live_demo_windows,
                 "asmr_peaks": asmr_peaks,
+                "audio_profile": audio_profile,
                 "prep": prep,
                 "missing_lut": meta.log_profile if meta.lut_missing else None,
             }
@@ -534,6 +538,7 @@ def run_pipeline(
                 "silent_action_demos": it["silent_demos"],
                 "live_demo_windows_ms": it.get("live_demo_windows") or [],
                 "asmr_peaks_ms": it.get("asmr_peaks") or [],
+                "audio_profile": it.get("audio_profile"),
                 "usable_segment": usable.to_dict(),
             })
 

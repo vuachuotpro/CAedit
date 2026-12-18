@@ -28,6 +28,7 @@ if _BUNDLE_SITE.is_dir() and str(_BUNDLE_SITE) not in sys.path:
 if str(_ENGINE_DIR) not in sys.path:
     sys.path.insert(0, str(_ENGINE_DIR))
 
+from audio_vad import analyze_audio_loudness_profile, compute_segment_auto_gain, extract_audio_pcm_in_memory
 from layout_engine import (
     apply_3layer_sound_design,
     apply_editor_polish,
@@ -687,6 +688,55 @@ def build_capcut_project(
     )
     zoom_clips_count = 0
 
+    # Resolve Auto-Gain (-16 LUFS) toggle: plan['auto_gain'] > CAEDIT_AUTO_GAIN env > ui_prefs.json > default True
+    auto_gain_enabled = True
+    if plan.get("auto_gain") is not None:
+        auto_gain_enabled = bool(plan.get("auto_gain"))
+    elif os.environ.get("CAEDIT_AUTO_GAIN", "").strip() != "":
+        auto_gain_enabled = os.environ.get("CAEDIT_AUTO_GAIN", "1").strip().lower() not in ("0", "false", "off", "no")
+    else:
+        try:
+            from platform_compat import get_caedit_data_root
+            prefs_f = get_caedit_data_root() / "Cache" / "ui_prefs.json"
+            if prefs_f.is_file():
+                pdata = json.loads(prefs_f.read_text(encoding="utf-8"))
+                if pdata.get("auto_gain") is not None:
+                    auto_gain_enabled = bool(pdata.get("auto_gain"))
+        except Exception:
+            pass
+
+    analysis_clips_by_path: Dict[str, Any] = compiled.get("analysis_clips_by_path") or {}
+    analysis_clips_by_name: Dict[str, Any] = {
+        Path(k).name.lower(): v for k, v in analysis_clips_by_path.items() if k
+    }
+    live_audio_profiles: Dict[str, Optional[Dict[str, Any]]] = {}
+    aroll_spoken_spans: List[Tuple[int, int]] = []
+    for s_sp in video_segments:
+        if s_sp.get("track", "a_roll") != "b_roll" and not bool(s_sp.get("mute", False)):
+            ts0 = int(s_sp.get("timeline_start_ms", 0) or 0)
+            sd_ms = max(0, int(s_sp.get("out_ms", 0) or 0) - int(s_sp.get("in_ms", 0) or 0))
+            spd = max(0.25, float(s_sp.get("speed", 1.0) or 1.0))
+            aroll_spoken_spans.append((ts0, ts0 + int(round(sd_ms / spd))))
+    if auto_gain_enabled:
+        log("AudioGain", "Auto-Gain (-16.0 LUFS voice | -20/-30 LUFS ASMR | +12 dB cap + spike ducking) ENABLED")
+    else:
+        log("AudioGain", "Auto-Gain DISABLED (keeping original 0 dB gain)")
+
+    def _get_audio_profile(fpath: str) -> Optional[Dict[str, Any]]:
+        if fpath in live_audio_profiles:
+            return live_audio_profiles[fpath]
+        cinfo = analysis_clips_by_path.get(fpath) or analysis_clips_by_name.get(Path(fpath).name.lower())
+        prof = cinfo.get("audio_profile") if isinstance(cinfo, dict) else None
+        if not isinstance(prof, dict) and Path(fpath).is_file():
+            try:
+                pcm_tmp = extract_audio_pcm_in_memory(fpath, sr=16000)
+                if pcm_tmp is not None:
+                    prof = analyze_audio_loudness_profile(pcm_tmp, sr=16000, target_lufs=-16.0)
+            except Exception:
+                prof = None
+        live_audio_profiles[fpath] = prof if isinstance(prof, dict) else None
+        return live_audio_profiles[fpath]
+
     for idx, seg_spec in enumerate(video_segments):
         file_path = seg_spec["file_path"]
         w, h, full_dur_us = _probe_video_specs(file_path, probe_cache)
@@ -854,11 +904,107 @@ def build_capcut_project(
         )
         has_lut = bool(seg_spec.get("pre_lut_id"))
         req_vol = seg_spec.get("volume")
+        req_vol_db = seg_spec.get("volume_db")
+        vol_offset_db = float(seg_spec.get("volume_offset_db") or 0.0)
+        spike_kfs: List[Dict[str, Any]] = []
         if is_mute:
             seg["volume"] = 0.0
             seg["last_nonzero_volume"] = 1.0
+        elif req_vol_db is not None:
+            # Explicit dB override (e.g. from Director/User) with unlocked +12 dB CapCut ceiling
+            db_val = max(-36.0, min(12.0, float(req_vol_db)))
+            v_lin = round(10.0 ** (db_val / 20.0), 4)
+            seg["volume"] = v_lin
+            seg["last_nonzero_volume"] = max(0.1, v_lin)
+        elif auto_gain_enabled:
+            prof = _get_audio_profile(file_path)
+            in_ms_seg = int(seg_spec.get("in_ms", 0) or 0)
+            out_ms_seg = int(seg_spec.get("out_ms", 0) or 0)
+            tl_ms0 = int(seg_spec.get("timeline_start_ms", 0) or 0)
+            tl_ms1 = tl_ms0 + int(round(target_dur_us / 1000.0))
+            if is_asmr_clip:
+                over_speech = any(not (tl_ms1 <= a0 or tl_ms0 >= a1) for a0, a1 in aroll_spoken_spans)
+                asmr_target = -30.0 if over_speech else -20.0
+                ginfo = compute_segment_auto_gain(
+                    prof, in_ms_seg, out_ms_seg,
+                    target_lufs=asmr_target, max_boost_db=12.0, max_cut_db=-18.0, ceiling_db=-2.0, offset_db=vol_offset_db,
+                ) if prof else None
+                if ginfo:
+                    v_lin = float(ginfo["volume"])
+                    seg["volume"] = round(v_lin, 4)
+                    seg["last_nonzero_volume"] = max(0.1, round(v_lin, 4))
+                    log("AudioGain", f"ASMR #{idx+1} ({Path(file_path).name}, {'over-speech' if over_speech else 'solo'}): {ginfo['seg_lufs']:.1f} -> {ginfo['target_lufs']:.1f} LUFS | {ginfo['gain_db']:+.1f} dB (vol={v_lin:.2f})")
+                else:
+                    raw_v = float(req_vol) if req_vol is not None else (0.28 if over_speech else 0.45)
+                    v_clamped = max(0.15, min(0.80, raw_v))
+                    seg["volume"] = round(v_clamped, 3)
+                    seg["last_nonzero_volume"] = round(v_clamped, 3)
+                fade_us = min(180_000, max(50_000, target_dur_us // 4))
+                fade_obj = {
+                    "id": _new_uuid(),
+                    "type": "audio_fade",
+                    "fade_type": 0,
+                    "fade_in_duration": int(fade_us),
+                    "fade_out_duration": int(fade_us),
+                }
+                draft_info["materials"].setdefault("audio_fades", []).append(fade_obj)
+                seg["extra_material_refs"].append(fade_obj["id"])
+            else:
+                ginfo = compute_segment_auto_gain(
+                    prof, in_ms_seg, out_ms_seg,
+                    target_lufs=-16.0, max_boost_db=12.0, max_cut_db=-12.0, ceiling_db=-1.5, offset_db=vol_offset_db,
+                ) if prof else None
+                if ginfo:
+                    v_lin = float(ginfo["volume"])
+                    seg["volume"] = round(v_lin, 4)
+                    seg["last_nonzero_volume"] = max(0.1, round(v_lin, 4))
+                    sp_list = ginfo.get("spikes") or []
+                    if sp_list:
+                        kf_pts: List[Dict[str, Any]] = []
+                        last_t = -1
+                        for sp in sp_list:
+                            s0_us = int(round(int(sp["in_ms"]) * 1000 / clip_speed))
+                            s1_us = int(round(int(sp["out_ms"]) * 1000 / clip_speed))
+                            duck_v = float(sp["duck_vol"])
+                            for t_off, v_val in (
+                                (max(0, s0_us - 80_000), v_lin),
+                                (max(0, s0_us), duck_v),
+                                (min(target_dur_us, s1_us), duck_v),
+                                (min(target_dur_us, s1_us + 150_000), v_lin),
+                            ):
+                                if t_off <= last_t:
+                                    t_off = last_t + 1000
+                                if t_off > target_dur_us:
+                                    continue
+                                last_t = t_off
+                                kf_pts.append({
+                                    "id": _new_uuid(),
+                                    "curveType": "Line",
+                                    "time_offset": int(t_off),
+                                    "left_control": {"x": 0.0, "y": 0.0},
+                                    "right_control": {"x": 0.0, "y": 0.0},
+                                    "values": [float(v_val)],
+                                    "string_value": "",
+                                    "graphID": "",
+                                })
+                        if len(kf_pts) >= 2:
+                            spike_kfs.append({
+                                "id": _new_uuid(),
+                                "material_id": "",
+                                "property_type": "KFTypeVolume",
+                                "keyframe_list": kf_pts,
+                            })
+                    sp_note = f" | {len(sp_list)} spike ducked" if sp_list else ""
+                    log("AudioGain", f"Seg #{idx+1} ({Path(file_path).name}): {ginfo['seg_lufs']:.1f} -> {ginfo['target_lufs']:.1f} LUFS | {ginfo['gain_db']:+.1f} dB (vol={v_lin:.2f}){sp_note}")
+                elif req_vol is not None:
+                    v_clamped = max(0.0, min(3.981, float(req_vol)))
+                    seg["volume"] = round(v_clamped, 4)
+                    seg["last_nonzero_volume"] = max(0.1, round(v_clamped, 4))
+                else:
+                    seg["volume"] = 1.0
+                    seg["last_nonzero_volume"] = 1.0
         elif is_asmr_clip:
-            # Smart ASMR normalization (0.35..0.55) + native CapCut 180ms fade-in/out (zero harsh cut pops!)
+            # Smart ASMR normalization (0.30..0.55) + native CapCut 180ms fade-in/out when Auto-Gain is OFF
             raw_v = float(req_vol) if req_vol is not None else 0.42
             v_clamped = max(0.30, min(0.55, raw_v))
             seg["volume"] = round(v_clamped, 3)
@@ -874,9 +1020,9 @@ def build_capcut_project(
             draft_info["materials"].setdefault("audio_fades", []).append(fade_obj)
             seg["extra_material_refs"].append(fade_obj["id"])
         elif req_vol is not None:
-            v_clamped = max(0.0, min(1.0, float(req_vol)))
-            seg["volume"] = v_clamped
-            seg["last_nonzero_volume"] = max(0.1, v_clamped)
+            v_clamped = max(0.0, min(3.981, float(req_vol)))
+            seg["volume"] = round(v_clamped, 4)
+            seg["last_nonzero_volume"] = max(0.1, round(v_clamped, 4))
         else:
             seg["volume"] = 1.0
             seg["last_nonzero_volume"] = 1.0
@@ -930,6 +1076,8 @@ def build_capcut_project(
             zoom_clips_count += 1
         else:
             seg["common_keyframes"] = []
+        if spike_kfs:
+            seg["common_keyframes"].extend(spike_kfs)
 
         if seg_spec.get("pre_lut_id"):
             seg["_caedit_pre_lut_id"] = str(seg_spec.get("pre_lut_id")).strip()

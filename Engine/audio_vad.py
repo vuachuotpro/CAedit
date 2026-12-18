@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
 from difflib import SequenceMatcher
+import math
 import re
 import subprocess
 import threading
@@ -1026,3 +1027,157 @@ def generate_audio_ducking_keyframes(
         keyframes.append({"time_ms": end_ms, "volume_db": duck_db})
         keyframes.append({"time_ms": end_ms + ramp_ms, "volume_db": normal_db})
     return keyframes
+
+
+def analyze_audio_loudness_profile(
+    pcm: Optional[object],
+    sr: int = 16000,
+    speech_segments: Optional[List[SpeechSegment]] = None,
+    target_lufs: float = -16.0,
+    window_ms: int = 250,
+) -> Optional[Dict[str, object]]:
+    """
+    Fast in-RAM Speech-gated LUFS/RMS & True-Peak loudness profiler (zero intermediate files).
+    Stores compact 250ms RMS & Peak envelopes so capcut_engine.py can compute exact per-segment
+    volume gain AND auto-duck isolated spikes (table slaps / loud laughs) via native KFTypeVolume!
+    """
+    if np is None or pcm is None:
+        return None
+    arr = np.asarray(pcm, dtype=np.float32)
+    if arr.ndim > 1:
+        arr = arr.mean(axis=1)
+    n = int(len(arr))
+    if n < sr // 10:
+        return None
+
+    win_samples = max(400, int(sr * window_ms / 1000))
+    n_wins = max(1, (n + win_samples - 1) // win_samples)
+    win_rms_db: List[float] = []
+    win_peak_db: List[float] = []
+
+    for i in range(n_wins):
+        seg = arr[i * win_samples : min(n, (i + 1) * win_samples)]
+        if len(seg) == 0:
+            win_rms_db.append(-72.0)
+            win_peak_db.append(-72.0)
+            continue
+        rms = float(np.sqrt(np.mean(seg * seg)))
+        pk = float(np.max(np.abs(seg)))
+        win_rms_db.append(round(max(-72.0, 20.0 * math.log10(rms + 1e-7)), 1))
+        win_peak_db.append(round(max(-72.0, 20.0 * math.log10(pk + 1e-7)), 1))
+
+    # Speech-gated mask: prefer verified KEEP speech windows; fall back to active windows > -42 dBFS
+    active_rms: List[float] = []
+    active_peaks: List[float] = []
+    if speech_segments:
+        keep_ranges = [(s.start_ms, s.end_ms) for s in speech_segments if getattr(s, "take_status", "KEEP") != "DROP_BAD_TAKE"]
+        for i, (r_db, p_db) in enumerate(zip(win_rms_db, win_peak_db)):
+            t_mid = i * window_ms + window_ms // 2
+            if r_db > -46.0 and any(a <= t_mid <= b for a, b in keep_ranges):
+                active_rms.append(r_db)
+                active_peaks.append(p_db)
+    if not active_rms:
+        for r_db, p_db in zip(win_rms_db, win_peak_db):
+            if r_db > -42.0:
+                active_rms.append(r_db)
+                active_peaks.append(p_db)
+    if not active_rms:
+        return None
+
+    # ITU-R BS.1770 speech-gated mean energy approximation (+0.5 dB voice K-weighting compensation)
+    lin_pow = [10.0 ** (r / 10.0) for r in active_rms]
+    mean_rms_db = 10.0 * math.log10(sum(lin_pow) / len(lin_pow) + 1e-12)
+    speech_lufs = round(mean_rms_db + 0.5, 1)
+    true_peak_db = round(max(win_peak_db), 1)
+    p98_peak_db = round(float(np.percentile(active_peaks, 98)), 1)
+
+    desired_db = max(-12.0, min(12.0, target_lufs - speech_lufs))
+    safe_db = min(desired_db, -1.5 - p98_peak_db)
+    rec_db = round(max(-12.0, min(12.0, safe_db)), 2)
+
+    return {
+        "window_ms": window_ms,
+        "speech_lufs": speech_lufs,
+        "true_peak_db": true_peak_db,
+        "p98_peak_db": p98_peak_db,
+        "target_lufs": target_lufs,
+        "recommended_gain_db": rec_db,
+        "win_rms_db": win_rms_db,
+        "win_peak_db": win_peak_db,
+    }
+
+
+def compute_segment_auto_gain(
+    audio_profile: Optional[Dict[str, object]],
+    in_ms: int,
+    out_ms: int,
+    target_lufs: float = -16.0,
+    max_boost_db: float = 12.0,
+    max_cut_db: float = -12.0,
+    ceiling_db: float = -1.5,
+    offset_db: float = 0.0,
+) -> Optional[Dict[str, object]]:
+    """
+    Compute exact per-segment linear gain (`volume = 10^(gain_db/20)`) for `[in_ms, out_ms]`
+    plus smooth spike-ducking windows for isolated loud transients (table slaps / laughs).
+    """
+    if not isinstance(audio_profile, dict):
+        return None
+    win_ms = max(50, int(audio_profile.get("window_ms") or 250))
+    win_rms = audio_profile.get("win_rms_db") or []
+    win_pk = audio_profile.get("win_peak_db") or []
+    if not isinstance(win_rms, list) or not isinstance(win_pk, list) or not win_rms:
+        return None
+
+    i0 = max(0, int(in_ms // win_ms))
+    i1 = min(len(win_rms), max(i0 + 1, int((out_ms + win_ms - 1) // win_ms)))
+    sl_rms = [float(x) for x in win_rms[i0:i1]]
+    sl_pk = [float(x) for x in win_pk[i0:i1]]
+
+    active_pairs = [(r, p) for r, p in zip(sl_rms, sl_pk) if r > -46.0]
+    if active_pairs:
+        # Trim top 10% outlier windows (table slaps / loud laughs) when measuring spoken loudness & headroom
+        rms_sorted = sorted(r for r, _ in active_pairs)
+        pks_sorted = sorted(p for _, p in active_pairs)
+        trim_n = max(1, int(round(len(rms_sorted) * 0.90)))
+        trimmed_rms = rms_sorted[:trim_n]
+        lin_pow = [10.0 ** (r / 10.0) for r in trimmed_rms]
+        seg_lufs = round(10.0 * math.log10(sum(lin_pow) / len(lin_pow) + 1e-12) + 0.5, 1)
+        p90_idx = min(len(pks_sorted) - 1, max(0, trim_n - 1))
+        p98_peak = pks_sorted[p90_idx]
+    else:
+        seg_lufs = float(audio_profile.get("speech_lufs") or target_lufs)
+        p98_peak = float(audio_profile.get("p98_peak_db") or -6.0)
+
+    # Compute desired gain bounded by [max_cut_db, max_boost_db] and P98 headroom ceiling
+    desired_db = (target_lufs + float(offset_db)) - seg_lufs
+    desired_db = max(max_cut_db, min(max_boost_db, desired_db))
+    safe_db = min(desired_db, ceiling_db - p98_peak)
+    gain_db = round(max(max_cut_db, min(max_boost_db, safe_db)), 2)
+    base_vol = round(10.0 ** (gain_db / 20.0), 4)
+
+    # Detect isolated spike windows that still exceed ceiling_db + 0.3 dB after applying gain_db
+    raw_spikes: List[Tuple[int, int, float]] = []
+    seg_dur_ms = max(1, out_ms - in_ms)
+    for k, pk_db in enumerate(sl_pk):
+        projected_pk = pk_db + gain_db
+        if projected_pk > ceiling_db + 0.35:
+            safe_spike_db = max(max_cut_db, ceiling_db - pk_db)
+            duck_vol = round(max(0.05, min(base_vol, 10.0 ** (safe_spike_db / 20.0))), 4)
+            if duck_vol < base_vol * 0.92:
+                rel0 = max(0, (i0 + k) * win_ms - in_ms)
+                rel1 = min(seg_dur_ms, rel0 + win_ms)
+                if raw_spikes and rel0 <= raw_spikes[-1][1] + win_ms:
+                    prev0, prev1, prev_v = raw_spikes[-1]
+                    raw_spikes[-1] = (prev0, max(prev1, rel1), min(prev_v, duck_vol))
+                else:
+                    raw_spikes.append((rel0, rel1, duck_vol))
+
+    return {
+        "gain_db": gain_db,
+        "volume": base_vol,
+        "seg_lufs": seg_lufs,
+        "target_lufs": round(target_lufs + float(offset_db), 1),
+        "p98_peak_db": round(p98_peak, 1),
+        "spikes": [{"in_ms": a, "out_ms": b, "duck_vol": v} for a, b, v in raw_spikes],
+    }

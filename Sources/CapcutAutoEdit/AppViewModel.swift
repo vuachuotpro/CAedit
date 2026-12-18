@@ -55,6 +55,25 @@ final class AppViewModel: ObservableObject {
             UserDefaults.standard.set(selectedThemePackId, forKey: "caedit_selected_theme_pack_id")
         }
     }
+    @Published var autoGainEnabled: Bool = (UserDefaults.standard.object(forKey: "caedit_auto_gain_enabled") as? Bool) ?? true {
+        didSet {
+            UserDefaults.standard.set(autoGainEnabled, forKey: "caedit_auto_gain_enabled")
+            syncAutoGainPrefToSharedCache(autoGainEnabled)
+        }
+    }
+    private func syncAutoGainPrefToSharedCache(_ enabled: Bool) {
+        let prefsURL = caeditDataRootURL.appendingPathComponent("Cache/ui_prefs.json")
+        try? FileManager.default.createDirectory(at: prefsURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+        var obj: [String: Any] = [:]
+        if let raw = try? Data(contentsOf: prefsURL),
+           let parsed = try? JSONSerialization.jsonObject(with: raw) as? [String: Any] {
+            obj = parsed
+        }
+        obj["auto_gain"] = enabled
+        if let out = try? JSONSerialization.data(withJSONObject: obj, options: [.prettyPrinted]) {
+            try? out.write(to: prefsURL, options: .atomic)
+        }
+    }
     @Published var directorTarget: DirectorOutputTarget = .aiAgent
     @Published var selectedVLMTier: String = UserDefaults.standard.string(forKey: "caedit_vlm_tier") ?? "4b" {
         didSet {
@@ -1179,6 +1198,7 @@ final class AppViewModel: ObservableObject {
         env["CAEDIT_MOTION_CACHE_DIR"] = writableMotionCacheURL.path
         env["CAEDIT_STYLE_PROFILES_DIR"] = writableStyleProfilesURL.path
         env["CAEDIT_THEME_PACK_ID"] = selectedThemePackId
+        env["CAEDIT_AUTO_GAIN"] = autoGainEnabled ? "1" : "0"
         env["CAEDIT_VLM_TIER"] = selectedVLMTier
         env["CAEDIT_LIVE_FROM_GUI"] = "1"
 

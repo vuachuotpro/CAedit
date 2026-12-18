@@ -471,6 +471,15 @@
             <button class="btn-manage" id="btnManagePacks" onclick="switchTab('packs', document.getElementById('tabBtnPacks'))">Quản lý</button>
           </div>
 
+          <!-- AUTO-GAIN (-16 LUFS) SIMPLE ON / OFF BAR (Matches macOS) -->
+          <div class="pack-bar" id="autoGainBar" style="justify-content:space-between;padding:5px 10px">
+            <span id="lblAutoGain" style="font-size:11.5px;font-weight:600;color:rgba(255,255,255,0.88)">Tự động cân âm (-16 LUFS)</span>
+            <div class="lang-toggle" style="margin:0">
+              <button class="lang-btn active" id="gainOnBtn" onclick="setAutoGain(true)">Bật</button>
+              <button class="lang-btn" id="gainOffBtn" onclick="setAutoGain(false)">Tắt</button>
+            </div>
+          </div>
+
           <!-- BRIEF BOX -->
           <div class="brief-wrap">
             <div class="brief-hdr">
@@ -639,6 +648,7 @@
 
     let state = {
       lang: 'en',
+      autoGain: true,
       mode: 'review',
       target: 'ai_agent',
       vlmTier: '4b',
@@ -662,6 +672,7 @@
         step1: 'Nguồn & Phong cách', pickEmpty: 'Chọn thư mục video', pickSub: 'Hỗ trợ MP4, MOV, MXF, WAV',
         btnChoose: 'Chọn', btnChange: 'Đổi', analyzedBadge: 'Đã phân tích',
         nameFood: 'Ẩm thực', manage: 'Quản lý',
+        autoGainLbl: 'Tự động cân âm (-16 LUFS)', gainOn: 'Bật', gainOff: 'Tắt',
         packAutoAgent: 'Bộ Chủ Đề: Để AI Agent tự đề xuất', packAutoChat: 'Bộ Chủ Đề: Tự động (theo Sub)',
         briefTitle: 'Ghi chú / Brief (Tùy chọn)', clear: 'Xóa',
         briefPh: 'Ghi chú thêm: điểm cần nhấn mạnh, đoạn muốn giữ hoặc cắt bỏ, tên riêng / thuật ngữ...',
@@ -693,6 +704,7 @@
         step1: 'Footage & Style', pickEmpty: 'Select footage folder', pickSub: 'Supports MP4, MOV, MXF, WAV',
         btnChoose: 'Browse', btnChange: 'Change', analyzedBadge: 'Analyzed',
         nameFood: 'Food', manage: 'Manage',
+        autoGainLbl: 'Auto-Gain (-16 LUFS)', gainOn: 'On', gainOff: 'Off',
         packAutoAgent: 'Theme Pack: AI Agent Auto', packAutoChat: 'Theme Pack: Auto (by Sub)',
         briefTitle: 'Director Notes / Brief (Optional)', clear: 'Clear',
         briefPh: 'Optional notes: key points to highlight, parts to keep or cut, proper nouns or terms...',
@@ -741,6 +753,9 @@
       document.getElementById('lblStep1').textContent = tr('step1');
       document.getElementById('nameFood').textContent = tr('nameFood');
       document.getElementById('btnManagePacks').textContent = tr('manage');
+      document.getElementById('lblAutoGain').textContent = tr('autoGainLbl');
+      document.getElementById('gainOnBtn').textContent = tr('gainOn');
+      document.getElementById('gainOffBtn').textContent = tr('gainOff');
       document.getElementById('lblBriefTitle').textContent = tr('briefTitle');
       document.getElementById('btnClearBrief').textContent = tr('clear');
       document.getElementById('briefInput').placeholder = tr('briefPh');
@@ -808,6 +823,19 @@
       applyLanguage(lang);
       if (window.pywebview && window.pywebview.api && window.pywebview.api.set_language) {
         await window.pywebview.api.set_language(state.lang);
+      }
+    }
+
+    function applyAutoGainUI(enabled) {
+      state.autoGain = !!enabled;
+      document.getElementById('gainOnBtn').classList.toggle('active', state.autoGain);
+      document.getElementById('gainOffBtn').classList.toggle('active', !state.autoGain);
+    }
+
+    async function setAutoGain(enabled) {
+      applyAutoGainUI(enabled);
+      if (window.pywebview && window.pywebview.api && window.pywebview.api.set_auto_gain) {
+        await window.pywebview.api.set_auto_gain(state.autoGain);
       }
     }
 
@@ -1004,6 +1032,7 @@
       if (!window.pywebview || !window.pywebview.api) return;
       const s = await window.pywebview.api.get_initial_state();
       applyLanguage(s.language || 'en');
+      applyAutoGainUI(s.auto_gain !== false);
       document.getElementById('verBadge').textContent = 'v' + (s.version || '2.1.1');
       state.dataRoot = s.data_root || '';
       state.capcutRoot = s.capcut_drafts_root || '';

@@ -765,6 +765,48 @@ struct ContentView: View {
                 .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(Color.white.opacity(0.14), lineWidth: 0.8))
             }
 
+            // Auto-Gain (-16 LUFS) Simple ON / OFF Bar right below Theme Pack
+            HStack(spacing: 8) {
+                Image(systemName: "waveform.circle.fill")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundColor(vm.autoGainEnabled ? styleAccent : .white.opacity(0.45))
+                Text(vm.t("Tự động cân âm (-16 LUFS)", "Auto-Gain (-16 LUFS)"))
+                    .font(.system(size: 11.5, weight: .semibold))
+                    .foregroundColor(.white.opacity(0.88))
+                    .lineLimit(1)
+                Spacer()
+                HStack(spacing: 2) {
+                    Button {
+                        vm.autoGainEnabled = true
+                    } label: {
+                        Text(vm.t("Bật", "On"))
+                            .font(.system(size: 10.5, weight: .bold))
+                            .foregroundColor(vm.autoGainEnabled ? .black : .white.opacity(0.62))
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 3.5)
+                            .background(Capsule().fill(vm.autoGainEnabled ? Color.white : Color.clear))
+                    }
+                    .buttonStyle(.plain)
+                    Button {
+                        vm.autoGainEnabled = false
+                    } label: {
+                        Text(vm.t("Tắt", "Off"))
+                            .font(.system(size: 10.5, weight: .bold))
+                            .foregroundColor(!vm.autoGainEnabled ? .black : .white.opacity(0.62))
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 3.5)
+                            .background(Capsule().fill(!vm.autoGainEnabled ? Color.white : Color.clear))
+                    }
+                    .buttonStyle(.plain)
+                }
+                .padding(2)
+                .background(Capsule().fill(Color.white.opacity(0.08)))
+            }
+            .padding(.horizontal, 11)
+            .padding(.vertical, 6.5)
+            .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(Color.white.opacity(0.05)))
+            .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(Color.white.opacity(0.12), lineWidth: 0.8))
+
             // Smart Auto-Analyzed Footage Summary Strip (replaces manual B-Roll density slider)
             if let info = vm.analyzedFootageSummary {
                 VStack(alignment: .leading, spacing: 6) {
