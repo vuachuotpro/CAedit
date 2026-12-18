@@ -1085,21 +1085,34 @@ def analyze_audio_loudness_profile(
         return None
 
     # ITU-R BS.1770 speech-gated mean energy approximation (+0.5 dB voice K-weighting compensation)
-    lin_pow = [10.0 ** (r / 10.0) for r in active_rms]
+    rms_sorted_all = sorted(active_rms)
+    trim_all = max(1, int(round(len(rms_sorted_all) * 0.90)))
+    lin_pow = [10.0 ** (r / 10.0) for r in rms_sorted_all[:trim_all]]
     mean_rms_db = 10.0 * math.log10(sum(lin_pow) / len(lin_pow) + 1e-12)
     speech_lufs = round(mean_rms_db + 0.5, 1)
     true_peak_db = round(max(win_peak_db), 1)
-    p98_peak_db = round(float(np.percentile(active_peaks, 98)), 1)
+    p90_peak_db = round(float(np.percentile(active_peaks, 90)), 1)
+    # Estimate true room noise floor ONLY from quiet non-speech windows (< -36 dBFS);
+    # if a clip is non-stop speech with no quiet pauses, default to -60 dBFS so we never falsely throttle boost.
+    quiet_wins = [r for r in win_rms_db if r < -36.0]
+    if quiet_wins:
+        noise_floor_db = round(max(-72.0, min(-36.0, float(np.percentile(quiet_wins, 25)))), 1)
+    else:
+        noise_floor_db = -60.0
 
     desired_db = max(-12.0, min(12.0, target_lufs - speech_lufs))
-    safe_db = min(desired_db, -1.5 - p98_peak_db)
+    safe_db = min(desired_db, -1.5 - p90_peak_db)
+    # Noise-floor guard for A-Roll baseline: never push room hum above -42 dBFS
+    if safe_db > 0.0:
+        safe_db = min(safe_db, max(0.0, -42.0 - noise_floor_db))
     rec_db = round(max(-12.0, min(12.0, safe_db)), 2)
 
     return {
         "window_ms": window_ms,
         "speech_lufs": speech_lufs,
         "true_peak_db": true_peak_db,
-        "p98_peak_db": p98_peak_db,
+        "p98_peak_db": p90_peak_db,
+        "noise_floor_db": noise_floor_db,
         "target_lufs": target_lufs,
         "recommended_gain_db": rec_db,
         "win_rms_db": win_rms_db,
@@ -1116,10 +1129,16 @@ def compute_segment_auto_gain(
     max_cut_db: float = -12.0,
     ceiling_db: float = -1.5,
     offset_db: float = 0.0,
+    max_clip_dev_db: float = 3.5,
+    max_noise_floor_db: float = -42.0,
 ) -> Optional[Dict[str, object]]:
     """
-    Compute exact per-segment linear gain (`volume = 10^(gain_db/20)`) for `[in_ms, out_ms]`
-    plus smooth spike-ducking windows for isolated loud transients (table slaps / laughs).
+    Compute exact per-segment linear gain (`volume = 10^(gain_db/20)`) for A-Roll `[in_ms, out_ms]`
+    with:
+      1. Trimmed P90 speech loudness (isolated table slaps/laughs don't crush the segment)
+      2. Jump-cut room-tone continuity (+-3.5 dB max deviation from source clip's baseline gain)
+      3. Noise-floor guard (never boost room hum above -42 dBFS)
+      4. Smooth spike-ducking windows for isolated loud transients via KFTypeVolume.
     """
     if not isinstance(audio_profile, dict):
         return None
@@ -1136,7 +1155,6 @@ def compute_segment_auto_gain(
 
     active_pairs = [(r, p) for r, p in zip(sl_rms, sl_pk) if r > -46.0]
     if active_pairs:
-        # Trim top 10% outlier windows (table slaps / loud laughs) when measuring spoken loudness & headroom
         rms_sorted = sorted(r for r, _ in active_pairs)
         pks_sorted = sorted(p for _, p in active_pairs)
         trim_n = max(1, int(round(len(rms_sorted) * 0.90)))
@@ -1144,19 +1162,31 @@ def compute_segment_auto_gain(
         lin_pow = [10.0 ** (r / 10.0) for r in trimmed_rms]
         seg_lufs = round(10.0 * math.log10(sum(lin_pow) / len(lin_pow) + 1e-12) + 0.5, 1)
         p90_idx = min(len(pks_sorted) - 1, max(0, trim_n - 1))
-        p98_peak = pks_sorted[p90_idx]
+        p90_peak = pks_sorted[p90_idx]
     else:
         seg_lufs = float(audio_profile.get("speech_lufs") or target_lufs)
-        p98_peak = float(audio_profile.get("p98_peak_db") or -6.0)
+        p90_peak = float(audio_profile.get("p98_peak_db") or -6.0)
 
-    # Compute desired gain bounded by [max_cut_db, max_boost_db] and P98 headroom ceiling
+    noise_floor_db = float(audio_profile.get("noise_floor_db") if audio_profile.get("noise_floor_db") is not None else -60.0)
+
+    # 1. Raw desired gain toward target_lufs
     desired_db = (target_lufs + float(offset_db)) - seg_lufs
     desired_db = max(max_cut_db, min(max_boost_db, desired_db))
-    safe_db = min(desired_db, ceiling_db - p98_peak)
+
+    # 2. Jump-cut room-tone continuity: anchor within +-max_clip_dev_db of source clip's baseline gain
+    clip_base = audio_profile.get("recommended_gain_db")
+    if clip_base is not None and max_clip_dev_db > 0.0 and abs(float(offset_db)) < 0.01:
+        cb = float(clip_base)
+        desired_db = max(cb - max_clip_dev_db, min(cb + max_clip_dev_db, desired_db))
+
+    # 3. Headroom ceiling + Noise-floor guard
+    safe_db = min(desired_db, ceiling_db - p90_peak)
+    if safe_db > 0.0:
+        safe_db = min(safe_db, max(0.0, max_noise_floor_db - noise_floor_db))
     gain_db = round(max(max_cut_db, min(max_boost_db, safe_db)), 2)
     base_vol = round(10.0 ** (gain_db / 20.0), 4)
 
-    # Detect isolated spike windows that still exceed ceiling_db + 0.3 dB after applying gain_db
+    # 4. Detect isolated spike windows that still exceed ceiling_db + 0.35 dB after applying gain_db
     raw_spikes: List[Tuple[int, int, float]] = []
     seg_dur_ms = max(1, out_ms - in_ms)
     for k, pk_db in enumerate(sl_pk):
@@ -1178,6 +1208,72 @@ def compute_segment_auto_gain(
         "volume": base_vol,
         "seg_lufs": seg_lufs,
         "target_lufs": round(target_lufs + float(offset_db), 1),
-        "p98_peak_db": round(p98_peak, 1),
+        "p98_peak_db": round(p90_peak, 1),
+        "noise_floor_db": round(noise_floor_db, 1),
         "spikes": [{"in_ms": a, "out_ms": b, "duck_vol": v} for a, b, v in raw_spikes],
+    }
+
+
+def compute_asmr_auto_gain(
+    audio_profile: Optional[Dict[str, object]],
+    in_ms: int,
+    out_ms: int,
+    over_speech: bool = False,
+    offset_db: float = 0.0,
+    max_boost_db: float = 16.0,
+    max_cut_db: float = -24.0,
+    max_noise_floor_db: float = -46.0,
+    ceiling_db: float = -2.0,
+) -> Optional[Dict[str, object]]:
+    """
+    Noise-floor-aware transient peak leveling for B-Roll ASMR (clicks, unboxing, cooking sizzles):
+      - Standalone ASMR: targets active transient peak ~ -11.0 dBFS (crisp, natural beside -16 LUFS voice).
+      - Over-speech ASMR: targets active transient peak ~ -23.0 dBFS (tactile texture without masking voice).
+      - Allows up to +16 dB boost on clean quiet ASMR, strictly guarded so room hiss never exceeds -46 dBFS.
+    """
+    if not isinstance(audio_profile, dict):
+        return None
+    win_ms = max(50, int(audio_profile.get("window_ms") or 250))
+    win_rms = audio_profile.get("win_rms_db") or []
+    win_pk = audio_profile.get("win_peak_db") or []
+    if not isinstance(win_rms, list) or not isinstance(win_pk, list) or not win_pk:
+        return None
+
+    i0 = max(0, int(in_ms // win_ms))
+    i1 = min(len(win_pk), max(i0 + 1, int((out_ms + win_ms - 1) // win_ms)))
+    sl_rms = sorted(float(x) for x in win_rms[i0:i1])
+    sl_pk = sorted(float(x) for x in win_pk[i0:i1])
+
+    # Segment noise floor (P20 of RMS) and active transient peak (mean of top 20% peaks)
+    nf_idx = min(len(sl_rms) - 1, max(0, int(round(0.20 * (len(sl_rms) - 1)))))
+    seg_nf = sl_rms[nf_idx]
+    clip_nf = float(audio_profile.get("noise_floor_db") if audio_profile.get("noise_floor_db") is not None else seg_nf)
+    noise_floor_db = round(min(seg_nf, clip_nf), 1)
+
+    # Measure active transient peak ONLY from windows clearly above the room noise floor (+6 dB)
+    active_pks = [p for p in sl_pk if p > noise_floor_db + 6.0]
+    if active_pks:
+        top_k = max(1, int(round(len(active_pks) * 0.25)))
+        top_peaks = active_pks[-top_k:]
+    else:
+        top_peaks = sl_pk[-1:]
+    active_peak_db = round(sum(top_peaks) / len(top_peaks), 1)
+    true_peak_db = sl_pk[-1]
+
+    target_peak_db = (-23.0 if over_speech else -11.0) + float(offset_db)
+    desired_db = max(max_cut_db, min(max_boost_db, target_peak_db - active_peak_db))
+
+    # Guard against clipping true peak AND guard against lifting mic hiss above -46 dBFS
+    safe_db = min(desired_db, ceiling_db - true_peak_db)
+    if safe_db > 0.0:
+        safe_db = min(safe_db, max(0.0, max_noise_floor_db - noise_floor_db))
+    gain_db = round(max(max_cut_db, min(max_boost_db, safe_db)), 2)
+    base_vol = round(10.0 ** (gain_db / 20.0), 4)
+
+    return {
+        "gain_db": gain_db,
+        "volume": base_vol,
+        "active_peak_db": active_peak_db,
+        "target_peak_db": round(target_peak_db, 1),
+        "noise_floor_db": noise_floor_db,
     }

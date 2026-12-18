@@ -28,7 +28,7 @@ if _BUNDLE_SITE.is_dir() and str(_BUNDLE_SITE) not in sys.path:
 if str(_ENGINE_DIR) not in sys.path:
     sys.path.insert(0, str(_ENGINE_DIR))
 
-from audio_vad import analyze_audio_loudness_profile, compute_segment_auto_gain, extract_audio_pcm_in_memory
+from audio_vad import analyze_audio_loudness_profile, compute_asmr_auto_gain, compute_segment_auto_gain, extract_audio_pcm_in_memory
 from layout_engine import (
     apply_3layer_sound_design,
     apply_editor_polish,
@@ -718,7 +718,7 @@ def build_capcut_project(
             spd = max(0.25, float(s_sp.get("speed", 1.0) or 1.0))
             aroll_spoken_spans.append((ts0, ts0 + int(round(sd_ms / spd))))
     if auto_gain_enabled:
-        log("AudioGain", "Auto-Gain (-16.0 LUFS voice | -20/-30 LUFS ASMR | +12 dB cap + spike ducking) ENABLED")
+        log("AudioGain", "Auto-Gain (-16.0 LUFS voice +-3.5dB continuity | ASMR -11/-23 dBFS peak + noise-floor guard) ENABLED")
     else:
         log("AudioGain", "Auto-Gain DISABLED (keeping original 0 dB gain)")
 
@@ -924,16 +924,16 @@ def build_capcut_project(
             tl_ms1 = tl_ms0 + int(round(target_dur_us / 1000.0))
             if is_asmr_clip:
                 over_speech = any(not (tl_ms1 <= a0 or tl_ms0 >= a1) for a0, a1 in aroll_spoken_spans)
-                asmr_target = -30.0 if over_speech else -20.0
-                ginfo = compute_segment_auto_gain(
+                ginfo = compute_asmr_auto_gain(
                     prof, in_ms_seg, out_ms_seg,
-                    target_lufs=asmr_target, max_boost_db=12.0, max_cut_db=-18.0, ceiling_db=-2.0, offset_db=vol_offset_db,
+                    over_speech=over_speech, offset_db=vol_offset_db,
+                    max_boost_db=16.0, max_cut_db=-24.0, max_noise_floor_db=-46.0, ceiling_db=-2.0,
                 ) if prof else None
                 if ginfo:
                     v_lin = float(ginfo["volume"])
                     seg["volume"] = round(v_lin, 4)
                     seg["last_nonzero_volume"] = max(0.1, round(v_lin, 4))
-                    log("AudioGain", f"ASMR #{idx+1} ({Path(file_path).name}, {'over-speech' if over_speech else 'solo'}): {ginfo['seg_lufs']:.1f} -> {ginfo['target_lufs']:.1f} LUFS | {ginfo['gain_db']:+.1f} dB (vol={v_lin:.2f})")
+                    log("AudioGain", f"ASMR #{idx+1} ({Path(file_path).name}, {'over-speech' if over_speech else 'solo'}): pk {ginfo['active_peak_db']:.1f} -> {ginfo['target_peak_db']:.1f} dBFS | {ginfo['gain_db']:+.1f} dB (vol={v_lin:.2f}, nf={ginfo['noise_floor_db']:.1f}dB)")
                 else:
                     raw_v = float(req_vol) if req_vol is not None else (0.28 if over_speech else 0.45)
                     v_clamped = max(0.15, min(0.80, raw_v))
