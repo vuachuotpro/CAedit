@@ -184,7 +184,7 @@ def cmd_inspect_catalog(_args: argparse.Namespace) -> None:
         "skills_dir": str(get_skills_dir()),
         "hyperframes_enabled": False,
         "hyperframes_notice": "HyperFrames tạm gỡ để tối ưu và sẽ phát hành lại ở bản sau. Chỉ sử dụng hiệu ứng CapCut thuần.",
-        "preferred_fonts": ["iCiel Panton Black", "iCiel Panton Black Italic", "Oswald-Bold", "Oswald-SemiBold"],
+        "preferred_fonts": ["iCiel Panton Black", "iCiel Panton Black Italic", "iCiel Panton Light", "Oswald-Bold", "Oswald-SemiBold"],
         "preferred_sfx": ["pop", "ding", "cutlin", "swish", "transition_sfx", "camera_shutter", "ui_hint", "ui_prompt", "wrong", "wrong_soft"],
         "theme_packs": pack_summary,
         "curated_assets": lib_items,
