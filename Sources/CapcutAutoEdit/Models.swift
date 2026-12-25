@@ -539,6 +539,7 @@ struct PromptBuilder {
            - Follow the **Active Theme Pack** below for locked visual styles, transitions, and sound restraint (keep auxiliary `lower_third` notes silent: `sfx_type: null`). Cross-check `product_hints` against ASR so brand names & numbers are spelled accurately.
         4. **PURE CAPCUT TYPOGRAPHY, VARIED TEXT ROLES & SOUND DESIGN (NO HYPERFRAMES)**:
            - Use **ONLY** `iCiel Panton` (`Black`, `Black Italic`, `Light`) and `Oswald` (`Oswald-Bold`, `Oswald-SemiBold`). Avoid boxed/pill text backgrounds (`bg_pill: false`) to keep Vietnamese typography crisp and glitch-free.
+           - **HUMAN PUNCTUATION RULE (MANDATORY)**: NEVER use long dashes (`em-dash`/`en-dash`) -> always use standard `-`. NEVER use single middle dots/bullets as separators -> always use `:` (e.g. `TEST THỰC TẾ: PIN CON Ó`, `Pin 6000mAh - Sạc 100W`).
            - For **Review** videos, vary across rich text roles so the video never feels flat: `hook_title`, `chapter_title`, `popup_callout` (bouncy Popup + `pop` SFX), `spec_callout` (`cutlin`), `stat_metric` (`ding`), `pro_point` (`ding`), `con_warning` (gentle `wrong` / `wrong_soft` SFX — NEVER harsh siren), `compare_label`, `quote_highlight`, `price_highlight` (`pop`), `lower_third` (silent), `cta_badge`.
            - Priority SFX: `pop` (paired with popup text), `ding`, `cutlin`, `swish`, `camera_shutter`, `ui_hint`, `wrong` / `wrong_soft` (soft warning for cons/mistakes).
         \(themePackSection)
@@ -732,6 +733,7 @@ struct PromptBuilder {
 
         ## 2. BỘ CHỦ ĐỀ & QUY TẮC DỰNG ÁP DỤNG
         - **`theme_pack_id`**: `\(resolvedPackId)`
+        - **Quy tắc dấu câu Text (BẮT BUỘC)**: KHÔNG dùng dấu gạch dài (luôn thay bằng `-`), KHÔNG dùng dấu chấm đơn ngăn cách ý (luôn thay bằng `:`, ví dụ `TEST THỰC TẾ: PIN CON Ó`).
         \(themePackSection.isEmpty ? "- **Toàn quyền AI Agent tự đề xuất**: Chủ kênh đang để `Tự động` — hãy tự xem tỷ lệ khung hình (`\(aspectRatio)`), nội dung thoại và chạy `inspect-catalog` để chọn 1 trong 4 Bộ Chủ Đề chuẩn (`review`, `vlog`, `recap`, `am_thuc`) phù hợp nhất!" : themePackSection)
         - **Nguyên tắc chế độ `\(mode.label)`**:
         \(mode.systemRules)

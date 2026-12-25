@@ -49,6 +49,24 @@ from theme_packs import auto_select_theme_pack, get_theme_pack_by_id, resolve_or
 from timeline_compiler import compile_timeline
 
 
+def _sanitize_human_text_punctuation(text: str) -> str:
+    """Core human typography rule: replace long dashes (em/en dash) with '-' and single middle dots/bullets with ':'."""
+    if not text:
+        return text
+    out_lines: List[str] = []
+    for line in text.splitlines():
+        s = line
+        # Numeric ranges like 5-10 stay tight without spaces; word dashes get clean ' - '
+        s = re.sub(r"(?<=\d)[\u2014\u2013\u2015](?=\d)", "-", s)
+        s = re.sub(r"\s*[\u2014\u2013\u2015]\s*", " - ", s)
+        # Leading middle-dot bullet -> '-', mid-line single dot / bullet separator -> ': '
+        s = re.sub(r"^\s*[\u00b7\u2022\u2219\u2027]\s*", "- ", s)
+        s = re.sub(r"\s*[\u00b7\u2022\u2219\u2027]\s*", ": ", s)
+        s = re.sub(r" {2,}", " ", s).strip()
+        out_lines.append(s)
+    return "\n".join(out_lines)
+
+
 def log(tag: str, message: str) -> None:
     print(f"[{tag}] {message}", flush=True)
 
@@ -1599,7 +1617,7 @@ def build_capcut_project(
             text_tracks_list.append(new_tr)
 
         for idx_t, tspec in enumerate(text_segments_spec):
-            txt_str = str(tspec.get("text", "")).strip()
+            txt_str = _sanitize_human_text_punctuation(str(tspec.get("text", "")).strip())
             if not txt_str:
                 continue
             t_start_ms = int(tspec.get("start_ms") if tspec.get("start_ms") is not None else tspec.get("timeline_start_ms", 0))

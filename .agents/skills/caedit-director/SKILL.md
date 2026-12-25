@@ -36,3 +36,7 @@ Khi `analysis_<mode>.json` có `"archive_mode": true`, **KHÔNG** đọc toàn b
 - Khi AI Agent chuyển sang bước lập kế hoạch dài hoặc bắt đầu dựng từng chương (`ch_01..ch_N`), hãy gọi thêm lệnh siêu nhẹ `agent-status` để người dùng luôn thấy chính xác Agent đang dựng đến chương nào:
   `<python> Engine/agent_toolkit.py agent-status --stage planning --step 3 --progress 0.65 --title "Đang dựng Chương 3/8: Đà Lạt" --detail "Đang ghép 18 clip B-Roll + chữ"`
 - Khi đã hoàn tất toàn bộ và pass `qc-draft`, gọi `agent-status --stage done --step 5 --progress 1.0 --title "Hoàn tất dự án CapCut" --done` để đóng trạng thái chạy.
+
+## 5. QUY TẮC CỐT LÕI KHI VIẾT TEXT TRÊN VIDEO (BẮT BUỘC)
+- **KHÔNG dùng dấu gạch dài** (`em-dash` / `en-dash`) trong mọi text chèn lên video -> luôn thay bằng dấu gạch nối thường **`-`** (ví dụ: `5-10 phút`, `Pin 6000mAh - Sạc 100W`).
+- **KHÔNG dùng dấu chấm đơn giữa dòng** (`middle dot` / `bullet`) để ngăn cách ý -> luôn thay bằng dấu hai chấm **`:`** (ví dụ: `TEST THỰC TẾ: PIN CON Ó`, `Chống ồn: 48dB`) để tự nhiên đúng cách người Việt viết.

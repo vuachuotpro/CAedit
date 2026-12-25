@@ -1006,6 +1006,7 @@ Hãy đóng vai **Đạo diễn & Tổng biên tập dựng phim chuyên nghiệ
 ## 2. BỘ CHỦ ĐỀ & QUY CHUẨN CHỮ / ÂM THANH
 - **`theme_pack_id`**: `{theme_pack_id}` — {pack_note}
 - **Phông chữ duy nhất**: CHỈ dùng **`iCiel Panton`** (`Black`, `Black Italic`, `Light`) và **`Oswald`** (`Oswald-Bold`, `Oswald-SemiBold`). Hạn chế tối đa text đóng khung (`bg_pill: false`) để tối ưu tiếng Việt.
+- **Quy tắc dấu câu Text (BẮT BUỘC)**: KHÔNG dùng dấu gạch dài (luôn thay bằng `-`), KHÔNG dùng dấu chấm đơn ngăn cách ý (luôn thay bằng `:`, ví dụ `TEST THỰC TẾ: PIN CON Ó`).
 - **Đa dạng text cho Review (13 role)**: phối linh hoạt `hook_title`, `chapter_title`, `popup_callout` (kèm âm `pop`), `spec_callout` (`cutlin`), `stat_metric` (`ding`), `pro_point` (`ding`), `con_warning` (âm `wrong`/`wrong_soft` dịu tai), `compare_label`, `quote_highlight`, `price_highlight`, `lower_third` (im lặng), `cta_badge`.
 
 ## 3. QUY TRÌNH THỰC THI
@@ -1066,6 +1067,7 @@ VISUAL CONTACT SHEET & CAPCUT COORDINATES (CRITICAL FOR TEXT PLACEMENT):
 RULES (MANDATORY):
 1. Pure CapCut native effects ONLY (NO HyperFrames / motion_overlays).
 2. Fonts ONLY: `iCiel Panton` (`Black`, `Black Italic`, `Light`) and `Oswald` (`Oswald-Bold`, `Oswald-SemiBold`). Avoid boxed/pill backgrounds (`bg_pill: false`) for clean Vietnamese display.
+2b. HUMAN PUNCTUATION RULE (MANDATORY): NEVER use long dashes -> always use standard `-`. NEVER use single middle dots/bullets as separators -> always use `:` (e.g. `TEST THỰC TẾ: PIN CON Ó`).
 3. CLEAN ROUGH CUT: Cut out genuine false starts, aborted intro takes, countdowns (`1 2 3`, `lại`, `quên lại`), stutters, and dead pauses; keep full spoken sentences & action demos through the closing outro. Use `start_phrase` / `end_phrase` (2-4 exact words) when trimming inside a long cue.
 4. MANDATORY RICH EDIT:
    - `video_segments`: include BOTH Main A-Roll (`"track": "a_roll"`) AND B-Roll overlays (`"track": "b_roll"`, 2.5-4.5s, `mute: true` unless genuine ASMR) covering key talking points. Do NOT place visible transitions on A-Roll cuts hidden underneath B-Roll.
